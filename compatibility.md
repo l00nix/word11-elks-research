@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [W16 patch](w16/README.md) · [Hardware plan](README.md#hardware-and-installation-plan)
 
-[Greg suggested](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20745592) testing a publisher-supplied executable. **No retail executable has been tested yet.** The two files below came from the same local link of the Computer History Museum source. Both tests used QEMU.
+[Greg suggested](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20745592) testing a publisher-supplied executable. I tested [retail Word 1.1a](#retail-word-for-windows-11a) and two builds from the Computer History Museum source in QEMU. Revision 107 rejected both self-loading executables. Only the ordinary source build has completed a document test so far.
 
 ## Two builds, one loader decision
 
@@ -171,3 +171,21 @@ The actual startup procedure returned to W16 with 197 allocations and 791 addres
 I compared the guest memory with the reference build after applying ordinary relocations to the same target addresses. The five grouped and 192 deferred code segments accounted for **855,272 stored bytes and 2,190 relocation sites**. All matched. The two placements of each deferred segment gave identical contents. The 199 handles matched before and after the sweep. The staged executable also matched its input after shutdown.
 
 There are still stand-in addresses for calls the test never makes. The comparison excludes padding from the reference, the loader itself and automatic data. It says nothing yet about calling those addresses, paging while the editor runs or application shutdown. The test harness is private and specific to this build. Revision 107 still rejects self-loading executables.
+
+## Retail Word for Windows 1.1a
+
+![ELKS lists an 899408-byte WINWORD.EXE and reports an unsupported executable feature at ne.c line 278.](images/p3retail.png)
+
+I used privately obtained English 3½-inch 1.44 MB media. The setup disk dated 7 February 1991 stores the program compressed. I expanded the program with the disk's own decompressor under FreeDOS in an isolated QEMU guest. It reported success in bytes written but returned a nonzero status. I independently expanded the same file with libmspack 0.11. Both outputs matched byte for byte. I did not run the product installer or add registration information.
+
+| Extracted executable | Result |
+| --- | --- |
+| File length | 899,408 bytes |
+| SHA-256 | `bf1fe2d76ba8856b365d8793e8c85e8276438373fe3fcabfc062ebc7de33da18` |
+| NE flags | `0x0812` including the custom-loader bit |
+| Layout | 199 segments, five module references, 3,956 entry-table bytes |
+| W16 revision 107 | Rejected before startup at the self-loading check |
+
+The retail file is 64 bytes smaller than the local custom-loader build. Of the 199 segment records, 105 have different file offsets and seven have different lengths. The entry tables have equal length but different contents. I compared each segment's declared stored bytes independently of its file offset. 186 of the 199 matched. The loader itself is among the 13 that differ.
+
+I copied only the executable from the media to a fresh ELKS disk alongside W16, Nano-X and the launcher. I verified all four files before and after the run. No application keys were sent. This run stopped too early to determine which companion files an editor session might require. Word 1.0a remains untested.
