@@ -41,7 +41,7 @@ The offline VM used CGA, a 486 CPU, 8 MiB RAM, 639 KiB conventional memory and a
 
 ## Private document test
 
-Use only a locally licensed build and synthetic input. Start from a clean copy of a writable guest disk with networking off. Experiment 27 used `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on`, one option per line. The save session used the same recipe above with `NANOX_HEAP=0x2000`. The reopen session used `0x3000`. Keep the Nano-X region settings identical. The W16 heap is separate at 19 KiB.
+Use only a locally licensed build and synthetic input. Start from a clean copy of a writable guest disk with networking off. Experiment 27 used `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on`, one option per line. Experiment 28 used the recipe above with `NANOX_HEAP=0x3000` for both boots. Experiment 27 used `0x2000` for the initial save. Keep the Nano-X region settings identical. The W16 heap is separate at 19 KiB.
 
 1. From the private application's directory run `export MODE=CGA`, then `exec w16 -e -t -P 10 -X winword.exe 2>log`. This replaces the shell to free memory. The smaller profile omits most call tracing even with `-t`. Use `-e` only in the emulator with a debug port.
 2. Enter synthetic name and initials using Tab and Enter. Wait for Document1, type `test` and press F12. If a low-memory warning appears, dismiss it and retry once. Enter `page`, press Enter and accept the summary. Check the title and text.

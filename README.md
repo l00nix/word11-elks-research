@@ -2,18 +2,18 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [The original build reopened a saved document in QEMU](native.md#experiment-27-reopening-after-a-fresh-boot). Word showed `test` in PAGE.DOC after a fresh boot. Both sessions exited with code 0. I increased Nano-X’s heap between sessions. The hardware tests remain separate.
+**25 December 2026** · [The original Word build passed a save and reopen test in QEMU](native.md#experiment-28-one-configuration-across-both-boots). With a 12 KiB Nano-X heap throughout, Word displayed `test` after a fresh boot. Both sessions exited with code 0. Saving required a retry.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | Visible typing with scancode and translated input | Reliable code bank loads, save and reopen |
-| QEMU, kernel in high memory | Edit, save, exit, reboot, reopen and exit | Repeat with one memory profile |
+| QEMU, conventional memory | Visible typing, save and exit | Reliable code bank loads and restart |
+| QEMU, kernel in high memory | Edit, save, exit, reboot, reopen and exit | Remove warning and failed bank load |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
 [Experiment 27 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Microsoft Word for Windows 1.1a showing test in the reopened PAGE.DOC at column 1](images/reopen.png)
+![Microsoft Word for Windows 1.1a showing test in the reopened PAGE.DOC at column 1](images/repeat.png)
 
 *QEMU 486, 8 MiB, ELKS kernel in high memory, monochrome CGA and experimental W16. The physical machines have different memory limits.*
 

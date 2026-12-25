@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–27 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–28 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -317,3 +317,22 @@ I added USER.2 as a separate zero-argument entry that shares the session query a
 **Why the change?** On copies of the earlier experiment 26 disk, the 8 KiB server reported an invalid graphics context (1000) during GrSetGCForeground. W16 then returned to login. With 12 and 16 KiB, the same runtime reopened PAGE.DOC and exited with code 0. The 8 and 12 KiB server binaries differed only in their executable heap header. This comparison isolates a memory-sensitive failure. It does not identify how the drawing context was lost.
 
 This verifies persistence for a short synthetic document. The warning, partial toolbar repaints, and W16's demand for contiguous memory remain open. One 404 KiB conventional-memory run with the larger server stopped at depth five while loading an 8,638-byte segment.
+
+## Experiment 28. One configuration across both boots
+
+I repeated the [private document test](w16/README.md#private-document-test) with the 12 KiB server throughout. I copied the first disk after a clean Word exit and `sync`, then booted the copy without replacing any files. From the new Document1 I opened PAGE.DOC through Ctrl+F12. [The text returned at column 1](images/repeat.png).
+
+I compared the application, W16 and Nano-X from inside both disk images against their local build outputs. Each comparison matched byte for byte. The two copies of PAGE.DOC also matched, at 1,711 bytes. Both sessions ended with code 0. The first session needed a retry after a low-memory warning and logged one failed W16 bank load. The second logged none.
+
+### What happens closer to the hardware limit?
+
+For the next runs I disabled XMS, omitted the high-memory kernel option and reduced the guest to `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0`. The [shell measurement](images/leanmem.png) showed 411 KiB free and a largest block of 394,480 bytes. These settings were tested only on disposable QEMU disks.
+
+| W16 page limit | Failed bank loads during first session | Save and exit | Next boot |
+| --- | ---: | --- | --- |
+| 10 | 13 | 1,711 bytes, exit 0 | Stopped at segment 196 |
+| 8 | 35 | 1,711 bytes, exit 0 | Stopped at segment 196 |
+
+![Conventional-memory save showing PAGE.DOC and test under QEMU](images/leansave.png)
+
+In both cases the next launch needed 7,652 bytes for segment 196. The failure occurred before I could select the saved file. Reducing the page limit alone did not solve it.
