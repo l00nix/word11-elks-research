@@ -1,0 +1,57 @@
+"""Create small 8086 Win16 tests for movable code. Python 3, no SDK."""
+from pathlib import Path
+from struct import pack, pack_into
+
+def make(name, nested=False, direct=False):
+    # One resident caller, two or three movable procedures, one DGROUP.
+    n = 3 if nested else 2
+    image = bytearray((n + 3) * 512)
+    def word(off, val):
+        pack_into('<H', image, off, val)
+    image[:2] = b'MZ'
+    word(24, 64)
+    word(60, 64)
+    image[64:66] = b'NE'
+    entries = bytes([n, 255]) + b''.join(pack('<BBBBH', 0, 205, 63, s, 0)
+                                         for s in range(2, n + 2)) + bytes(2)
+    for k, v in [(4, 120), (6, len(entries)), (12, 2), (14, n+2), (18, 1024),
+                 (22, 1), (26, n+2), (28, n+2), (34, 64), (36, 104),
+                 (38, 108), (40, 112), (42, 112), (50, 4), (54, 2)]:
+        word(64 + k, v)
+    image[184:184+len(entries)] = entries
+
+    def segment(i, flags, body, reloc=()):
+        p = i * 512
+        pack_into('<4H', image, 128+8*(i-1), p//16, len(body),
+                  flags | (0x100 if reloc else 0), len(body))
+        image[p:p+len(body)] = body
+        p += len(body)
+        if reloc:
+            word(p, len(reloc))
+            for j, rec in enumerate(reloc):
+                pack_into('<BBHHH', image, p+2+8*j, 3, 0, *rec)
+    call = bytes.fromhex('9a ff ff 00 00')
+    # Capture SP in BP. Check AX after each far call. Exit 42 on a mismatch.
+    body = bytearray.fromhex('89 e5')
+    records = []
+    for ordinal, result in ([(1, 0x111)] if nested else [(1, 2), (2, 3), (1, 2)]):
+        records.append((len(body)+1, 2, 0) if direct else (len(body)+1, 255, ordinal))
+        body += call + b'\x3d' + pack('<H', result) + bytes.fromhex('74 05 b8 2a 4c cd 21')
+    body += bytes.fromhex('39 ec 74 05 b8 2b 4c cd 21 b8 00 4c cd 21')
+    segment(1, 0x40, body, records)
+    if nested:
+        segment(2, 0x1010, call + bytes.fromhex('05 00 01 cb'), [(1,255,2)])
+        segment(3, 0x1010, call + bytes.fromhex('05 10 00 cb'), [(1,255,3)])
+        segment(4, 0x1010, bytes.fromhex('b8 01 00 cb'))
+    else:
+        for i in (2, 3):
+            # CALL FAR [CS:6], RETF, far pointer to a local helper, MOV AX,id, RETF.
+            helper = bytes.fromhex('2e ff 1e 06 00 cb ff ff 00 00 b8') + pack('<H', i) + b'\xcb'
+            segment(i, 0x1010, helper, [(6, i, 10)])
+    segment(n+2, 0x41, bytes(64))
+    with Path(name).open("xb") as output:
+        output.write(image)
+
+make('cycle.exe')
+make('deep.exe', nested=True)
+make('direct.exe', direct=True)

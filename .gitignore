@@ -26,3 +26,12 @@
 !/images/fit-exec.png
 !/images/openfile.png
 !/images/selector.png
+!/images/api-combined.png
+!/images/api-ofs.png
+!/images/api-pid.png
+!/images/native-cycle.png
+!/images/native-limit.png
+!/images/native-nested.png
+!/images/native-direct.png
+!/native.md
+!/probe/native.py
