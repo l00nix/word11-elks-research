@@ -108,3 +108,30 @@ I returned to the successful 636 KiB run with the 4,960-byte startup bank. I kep
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. This is the reopened document on the fourth boot, QEMU 486, CGA, 636 KiB, XMS off.*
 
 The edited file contains the inserted text and the original four lines in separate regions. Searching for the complete new first line as a contiguous string would have failed. I checked the reopened text area pixel for pixel against the screen just after saving. I also compared the full document bytes across the last two boots. All four sessions returned 0 with the guard checks intact and no reported bank failures. The last two sessions took 777 and 557 loads.
+
+## Reducing the size of individual allocations
+
+A 620 KiB test could not allocate the 14,032-byte graphics bank. I moved image scaling and DIB creation into their own bank. When a later test could not allocate the 11,136-byte document bank, I separated settings work from document handling. I kept the bank code and its relocation records in the W16 file. The linker caught a dependency between the beep handler and the profile code, so I kept those together.
+
+I checked the log even when Word saved a file and returned 0. One save left two failed bank requests and a subsequent build left one. I excluded both from the pass count.
+
+I then tried the 269,226-byte build with a 14-page limit. The kernel heap is a separate setting from the W16 and Nano-X heaps.
+
+| Conventional memory | Kernel heap | First boot | Second boot |
+| --- | --- | --- | --- |
+| 636 KiB | 24 KiB | Saved, 856 loads | Reopened, 510 loads, exit 0 |
+| 620 KiB | 24 KiB | Saved, 2,174 loads | Stopped on segment 80 with three pages resident |
+| 620 KiB | 20 KiB | Saved, 1,867 loads | Stopped on segment 80 with three pages resident |
+| 620 KiB | 16 KiB | Word reported a window error | No saved disk to reopen |
+
+![The retail program showing Cannot open window during a 620 KiB trial](images/p4window.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. This run used a 16 KiB kernel heap. The dialog alone does not identify the cause.*
+
+I verified each saved file after the second boot, including both failures. Each file still contained the four lines and matched its first-boot copy byte for byte. Changing when W16 releases memory can affect which requests succeed. A smaller kernel heap alone is no guarantee.
+
+## Checks before running the entry point
+
+With a later 269,490-byte build I ran seven inputs from an independent test generator. The five-segment control completed its load and exited with code 0. Six single-change variants stopped before executing the application entry point. They covered inconsistent stored and allocated code lengths, a missing procedure callback, the wrong relocation type, a callback past the end of the loader, overlapping segments and a relocation table that ran into the next segment.
+
+Some checks happen during loader callbacks. The test checks the expected protocol. The loader can still execute arbitrary real-mode instructions. I use local, hash-checked programs in an offline guest.
