@@ -37,7 +37,7 @@ The emulator launch command was `./w16 -e -t -P 10 -X winword.exe 2>log`. I chec
 
 Record the release and media provenance separately for Word for Windows 1.1a and 1.0a. Check the original executable’s header before launching it and compare the guest copy with the supplied file. Keep registration information and media private. Record any companion files required. For a document test, type a visible marker, save, exit, sync and reopen after a fresh boot. Check the text, the saved bytes, both exits and the W16 diagnostics.
 
-A future EPT installer could take input from the user's own media. No Word package is available here. Please do not post installation disks, product keys, executables or source files to GitHub.
+A future EPT installer could take input from media the user is licensed to use. No Word package is available here. Please do not post installation disks, product keys, executables or source files to GitHub.
 
 ## Reopening the control document
 
@@ -47,7 +47,7 @@ I saved the reference document as SOURCE.DOC, exited Word and ran `sync`. With Q
 
 ## Check a local executable without sharing it
 
-Run the small [header reader](probe/neinfo.py) on a host with Python 3. Use an installed executable from your own media. It opens the file read-only and requests the 64-byte DOS header and the 64-byte NE header. It prints no file path, code, serial number or registration string.
+Run the small [header reader](probe/neinfo.py) on a host with Python 3. Use an installed executable from media you are licensed to use. It opens the file read-only and requests the 64-byte DOS header and the 64-byte NE header. It prints no file path, code, serial number or registration string.
 
 ```sh
 python3 probe/neinfo.py /path/to/WINWORD.EXE
@@ -174,6 +174,10 @@ There are still stand-in addresses for calls the test never makes. The compariso
 
 ## Retail Word for Windows 1.1a
 
+I tested Microsoft Word for Windows 1.1a privately under separate retail rights. The [museum agreement](https://computerhistory.org/blogs/microsoft-research-license-agreement-msword-v-1-1a/) covers the source release. This project supplies no Word software or right to redistribute it.
+
+Microsoft Word for Windows 1.1a retail screenshots. Used with permission from Microsoft. [Screenshot guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/copyright/permissions)
+
 ![ELKS lists an 899408-byte WINWORD.EXE and reports an unsupported executable feature at ne.c line 278.](images/p3retail.png)
 
 I used privately obtained English 3½-inch 1.44 MB media. The setup disk dated 7 February 1991 stores the program compressed. I expanded the program with the disk's own decompressor under FreeDOS in an isolated QEMU guest. It reported success in bytes written but returned a nonzero status. I independently expanded the same file with libmspack 0.11. Both outputs matched byte for byte. I did not run the product installer or add registration information.
@@ -198,13 +202,13 @@ I repeated the guarded test with the actual retail executable. I changed the pri
 
 I ran the retail loader separately in the host simulator using the same addresses for the resident groups and the same stand-ins for uncalled functions. I compared 42,480 bytes from the five grouped code segments, 812,915 bytes from the deferred segments and 20,272 bytes of automatic data with the QEMU run. All compared bytes matched. These figures use the retail segment lengths, including padding. The comparison is between two runs of the retail loader. It does not assume the local build is identical.
 
-**Scope** — The diagnostic stops before transferring control to the editor. The next experiment needs callable W16 targets, correct application stack handling and a way to request code while the application is already running.
+**Scope** — The diagnostic stops before transferring control to the editor. The [next experiment](#retail-word-reaches-the-editor) connects the loader to W16 while the application is running.
 
 ## Retail Word reaches the editor
 
 ![The unchanged retail executable displays etail word on elks in Document1 on a monochrome CGA screen.](images/p3edit.png)
 
-*QEMU 486, 636 KiB conventional memory, XMS off. I sent `retail word on elks` with the translated keyboard. The first character is missing. Checking the saved file confirmed it contains `etail word on elks`. I am counting this as a failed input test. This is the 899,408-byte retail program. The experimental W16 executable is private.*
+*QEMU 486, 636 KiB conventional memory, XMS off. I sent `retail word on elks` with the translated keyboard. The first character is missing. Checking the saved file confirmed it contains `etail word on elks`. This was a failed input test. The incomplete text persisted across a reboot. Both sessions returned 0, and the 1,713-byte file remained identical. This is the 899,408-byte retail program. The experimental W16 executable is private.*
 
 I replaced the stand-ins with W16 API addresses and stable call targets for movable procedures. An unresolved import receives a handler that stops execution if called. The application loader runs on a reserved part of the data segment above the application’s growth allowance. I check its stack on return. This lets W16 request a missing code segment while the editor is running and resume the suspended caller.
 
