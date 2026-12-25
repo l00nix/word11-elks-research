@@ -267,3 +267,29 @@ The smaller settings tested reopening an existing document and profile. They do 
 I removed the ordinary executable-loading path from a dedicated private test build. The lab checks the selected executable’s full SHA-256 before staging it. The private guest build also checks its name, length and selected header fields. It cannot replace a general W16 installation. I also fixed cleanup when startup fails before the shared allocation splits. W16 must release the owning allocation once, without freeing the three internal segment addresses individually.
 
 I typed four lines separated by Enter, saved FOUR.DOC and reopened it in a fresh guest. The 105 × 105 pixel region containing the four lines matched before saving, after saving and after reboot. The file contained all four lines in order and remained byte-identical at 1,713 bytes. The two sessions exited with code 0 after 1,776 and 638 segment loads respectively. Neither reported a failed bank load or a dropped message.
+
+## A smaller W16 build at 620 and 636 KiB
+
+I added checks on the handle index, the expected segment and the destination before writing to the handle table. I also changed cleanup to report an error when a guard or file close check fails. I interrupted a separate diagnostic build immediately after startup while the three movable segments still shared one block. The cleanup path reported one release of that block and returned to ELKS before the editor started.
+
+Two independent builds of this private W16 experiment matched byte for byte at 257,778 bytes. The executable, Nano-X, launcher and retail program together occupied 1,228,461 bytes before filesystem overhead. I kept using the same retail input. The smaller runtime omits the general executable-loading path.
+
+I repeated the one-line document test with XMS off. A 620 KiB guest with a 20 KiB kernel heap saved the full marker, exited with code 0 and left a 1,713-byte document. The loader counted 2,336 loads in that first session. I used fresh copies of the saved disk for the following checks, changing only the kernel heap option for the controls.
+
+| Conventional memory | Kernel heap | Reopen result |
+| --- | --- | --- |
+| 620 KiB | 24 KiB | Stopped during startup at segment 80, 8,638 bytes |
+| 620 KiB | 20 KiB | Stopped during Open at segment 193, 7,306 bytes |
+| 620 KiB | 16 KiB | Stopped during startup at segment 80, 8,638 bytes |
+
+![The 16 KiB heap control stops at segment 80 and ELKS lists the original 1713-byte RETAIL.DOC.](images/p3stop.png)
+
+*Console capture after the 16 KiB kernel heap test. The file listing confirms the size. I checked the contents independently after shutdown.*
+
+All three returned 14. The saved document stayed byte-identical on all three disks. A successful save alone would have hidden the failed Open.
+
+At 636 KiB with a 24 KiB kernel heap this build completed both boots. The first session took 804 segment loads and the second took 609. The full 19-character marker appeared in the 1,713-byte file and on screen after reopening. Both sessions returned 0 with the guard checks intact and no failed bank loads or dropped messages. I kept the earlier 628 and 632 KiB results separate because they used the 264,338-byte runtime.
+
+### What a private installer would need
+
+For this experiment I only needed WINWORD.EXE from the installation media. That is enough evidence for the document test above. I have not checked spelling, printing, help, converters or templates. A future private EPT test would install the runtime and launcher separately from a locally supplied executable. It should identify the user's file before launch, leave it unchanged and preserve settings and documents on removal. I have not packaged or installed Word on either physical machine.
