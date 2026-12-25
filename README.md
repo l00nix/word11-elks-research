@@ -44,6 +44,14 @@ I set the BIOS conventional-memory count to 512 KiB in QEMU before the boot sect
 
 This is a useful control for the PPC512. Opening the program selector alone tells us little about how much room remains for an application. The check does not execute Pinball or establish that Word fits.
 
+### Running with graphics
+
+The next command was `exec w16 pinball.exe`. With a 512 KiB BIOS limit, the loader could not connect to Nano-X. On the same disk with the normal BIOS memory setting (639 KiB reported), the game drew its board and Alt+F4 returned exit code 0. This is a reason to record the actual conventional RAM on each machine, even when it also has expanded memory.
+
+| 512 KiB BIOS limit | Normal BIOS setting |
+| --- | --- |
+| ![W16 cannot connect to Nano-X at 512 KiB](images/512-graphics.png) | ![W16 renders its bundled control on CGA](images/cga-control.png) |
+
 ## Experiment 3 · Reconstruct the DOS build
 
 I used the museum archive with SHA-256 `b424c3c1c1d7083cc74c9b1b77823eb511739c4237cb7a2f1650b75391f43ff6`. Keep an untouched copy and work on a private duplicate. The archive contains the period tools, including the CSL compiler and the assembler. [Richard Lewis's DOS build notes](https://richardlewis.org/blog/2020/7/31/opus-compiling-word-for-windows-1-1a) provide useful context.
