@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–58 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
+Experiments 11–20, 22–44 and 46–59 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -1021,7 +1021,7 @@ I applied the [published revision 107 patch](https://github.com/l00nix/word11-el
 
 I started from two copies of the same disk. Each held the one-word document saved at 636 KiB in [experiment 55](#experiment-55-releasing-idle-startup-code). I set one virtual machine to 620 KiB and the other to 636 KiB. Both used W16 revision 107, a translated keyboard, the high-contrast server and no mouse.
 
-I opened PAGE.DOC and left the caret before the original word `test`. I typed three lines, pressing Enter after each one, then typed `keyboard` and a space. For each disk I saved with Alt-F then S, exited, ran sync and booted a copy with the same memory setting.
+I opened PAGE.DOC and left the caret before the original word `test`. I typed `word on elks`, `qemu with no mouse` and `save and reopen`, pressing Enter after each line, then typed `keyboard` and a space. For each disk I saved with Alt-F then S, exited, ran sync and booted a copy with the same memory setting.
 
 ![The four lines in Word after a second boot at 620 KiB.](images/notes620.png)
 
@@ -1052,3 +1052,28 @@ I booted a fresh copy of the 620 KiB four-line disk with revision 107. After Ope
 I exited without saving. Word returned 0 without failed bank loads or dropped messages. After sync, the 2,048-byte document matched the file from before this experiment byte for byte.
 
 The menu screenshots also show a rendering limitation. Several rows are blank, and the menu reaches into the title bar. These checks cover the visible Undo command and its effect on this particular edit. They do not establish that every Edit menu item is usable.
+
+## Experiment 59. What does the missing-file alert mean?
+
+[Experiment 55](#experiment-55-releasing-idle-startup-code) varied memory on the second boot of a shared disk. This time I started from **fresh disks**, using the same memory setting on both boots of each trial. I ran revision 107 from the private directory with the original CGA palette, translated input, no mouse and no debug or trace options. W16, the display server, the locally built application and the launcher occupied 1,235,304 bytes before filesystem overhead or saved files.
+
+| BIOS memory | Create, save and close | First Open after reboot | Second exit | Failed bank loads |
+| --- | --- | --- | --- | --- |
+| 636 KiB | Exit 0 | Opened | 0 | 0 |
+| 620 KiB | Exit 0 | Opened | 0 | 0 |
+| 612 KiB | Exit 0 | Opened | 0 | 0 |
+| 608 KiB | Exit 0 | Alert, then opened on retry | 0 | 1 |
+
+At 608 KiB I dismissed the alert with Enter, typed `page.doc` again in the same dialog and pressed Enter. The title and text appeared. I repeated this recovery on two more disk copies from experiment 53, once with each palette. The alert and recovered page in the high-contrast run matched the two [screens above](#the-same-disk-four-more-kib) pixel for pixel.
+
+All three 608 KiB retries produced a normal exit and a byte-identical 1,711-byte document. All three logs also reported one failed allocation for the 11,360-byte W16 document bank. The alert cannot be taken as evidence that the file was deleted. The logs establish a memory failure during those sessions, although they do not prove the exact call that generated the alert. The 608 KiB runs remain partial results.
+
+### Direct launch checks
+
+On disposable QEMU disks only, I used the [private launch setup](w16/README.md#mouse-free-qemu-launch) with this final line in the script. Appending preserves both sessions for inspection.
+
+```sh
+exec ./w16 -P 10 -X winword.exe 2>>log
+```
+
+I compared the four inputs with their copies on both disks of each test. Before calling a run successful, check that both exit records are present, that the log has no unavailable banks or dropped messages and that the reopened document contains the expected text. These runs used no package manager. They do not certify a hardware installation.
