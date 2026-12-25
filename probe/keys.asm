@@ -98,6 +98,10 @@ mov ax,0x4c0c
 cmp word [created],1
 jne .exit
 inc ax
+%ifdef PATTERN
+cmp word [count],1
+jne .exit
+%else
 cmp word [count],3
 jne .exit
 inc ax
@@ -105,6 +109,7 @@ cmp word [chars],0x6261
 jne .exit
 cmp byte [chars+2],'3'
 jne .exit
+%endif
 xor al,al
 .exit:
 int 0x21
@@ -134,12 +139,16 @@ push word [bp+14]
 farptr ps
 user 39
 mov [dc],ax
+%ifdef PATTERN
+%include "pattern.inc"
+%else
 text 8,line1,32
 text 28,line2,7
 cmp word [count],0
 je .end
 text 46,chars,[count]
 .end:
+%endif
 push word [bp+14]
 farptr ps
 user 40

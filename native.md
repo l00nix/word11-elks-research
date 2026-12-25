@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–40 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–41 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -627,7 +627,7 @@ The 15 KiB run returned code 0. That is why the test checks the title, visible t
 
 ## Experiment 39. Two graphics calls and the remaining imports
 
-[Revision 92](w16/README.md) binds **242 of 267** distinct imports from the private Word build. In a diagnostic copy of revision 89 I printed the module and ordinal of each unresolved import as the loader set up its stop entries. I matched the 27 pairs against the [original import survey](imports.md). Two now bind. The new loader reports 25 remaining stops.
+[Revision 92](https://github.com/l00nix/word11-elks-research/tree/da756c7/w16) binds **242 of 267** distinct imports from the private Word build. In a diagnostic copy of revision 89 I printed the module and ordinal of each unresolved import as the loader set up its stop entries. I matched the 27 pairs against the [original import survey](imports.md). Two now bind. The new loader reports 25 remaining stops.
 
 ### Testing GDI without Word
 
@@ -676,3 +676,23 @@ In the earlier trials I changed the BIOS memory setting and the keyboard togethe
 | Scancodes | 0 / 0 | 0 / 4 |
 
 The diagonal results come from experiment 38. Each combination has only one trial. Both drivers worked at 636 KiB, and translated input also worked at 639 KiB. These guests cannot reproduce a physical machine's memory layout, keyboard timing or display.
+
+## Experiment 41. A pattern that should disappear on the second pass
+
+While opening the two-line document, Word requested eight narrow patterned rectangles. The trace showed widths of 19 or 20 pixels at height 1 and heights of 14 or 15 pixels at width 1. W16 logged a fallback to a flat fill for raster operation `00A50065`.
+
+[Microsoft’s raster operation table](https://learn.microsoft.com/en-us/windows/win32/gdi/ternary-raster-operations) identifies that operation as `PDxn`. On a one-bit display a zero pattern pixel should toggle the destination. A one should leave it alone. Applying the same pattern twice should restore the original image.
+
+[Revision 95](w16/README.md) uses the CGA driver's XOR drawing path. W16 looks up the device pixels for the two brush colours and builds a transparent mask using the brush origin. It also handles a solid brush. The change covers the monochrome display path. It does not implement this operation on memory bitmaps or colour displays.
+
+### How to see the difference
+
+I wrote a [small pattern probe](probe/pattern.inc) using a 16 by 8 monochrome bitmap. It starts with two opposite backgrounds. The first column is untouched, the middle receives one pass and the right receives two. The two middle patterns should be opposites. Press `q` to close the test.
+
+| Revision 92 | Revision 95 |
+| --- | --- |
+| ![The older build shows only one light rectangle. Both patterns and the light rectangle on the right are missing.](images/pattern0.png) | ![Two opposite checkerboards appear in the middle column. The right column matches the left.](images/pattern.png) |
+
+Both revisions returned code 0. To check the drawing, I compared all six 81 by 16 rectangles in the original QEMU screen dumps. QEMU doubles each scanline. That gives 15,552 displayed pixels. Revision 92 differed from the expected output at 5,184 pixels. Revision 95 had zero mismatches with either keyboard driver.
+
+The host brush test decoded 86,450,962 pattern pixels across the original copy tests and the new cases. It also checks reversed colours, equal colours, bad dimensions and failure to resolve a colour. The frame and menu tests, ten other host suites including the bank loader, and nine previous guest loader checks passed. The five packaged banks matched the linked image. Resident size was 216,256 bytes, 560 bytes above revision 92.

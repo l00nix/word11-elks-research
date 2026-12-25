@@ -6,12 +6,15 @@ from struct import pack, pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
-if sys.argv[1:] not in ([], ['edit'], ['draw']):
-    raise SystemExit('usage: keys.py [edit|draw]')
+if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern']):
+    raise SystemExit('usage: keys.py [edit|draw|pattern]')
 stem = sys.argv[1] if len(sys.argv) == 2 else 'keys'
 with TemporaryDirectory() as temp:
     binary = Path(temp) / 'keys.bin'
-    run(['nasm','-f','bin',Path(__file__).with_name(stem + '.asm'),'-o',binary],check=True)
+    folder = Path(__file__).resolve().parent
+    flags = ['-DPATTERN', '-I', str(folder) + '/'] if stem == 'pattern' else []
+    source = folder / ('keys.asm' if flags else stem + '.asm')
+    run(['nasm','-f','bin',*flags,source,'-o',binary],check=True)
     code = bytearray(binary.read_bytes())
 
 refs = []
@@ -37,6 +40,11 @@ if stem == 'edit':
     data = [(112,b'EditTest'), (128,b'W16 multiline check'),
             (160,b'Read back A and B. Quit with q'), (275,b'EDIT'),
             (400,b'Two lines verified. Press Enter.')]
+elif stem == 'pattern':
+    label = b'OriginalOne passTwo passes'
+    data = [(112,b'Pattern'), (128,b'W16 pattern test   q to close'),
+            (160,label),
+            (416,b'\xf0'*8 + b'\x0f'*8)]
 elif stem == 'draw':
     data = []
 else:

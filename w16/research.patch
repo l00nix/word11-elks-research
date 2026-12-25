@@ -1506,7 +1506,7 @@ index 8bb366c..3cf86f9 100644
  static int span(u16 s,u16 o,u16 n)
  {return (s||o)&&(u32)o+n<=65536UL&&((u32)s<<4)+o+n<=0x100000UL;}
 diff --git a/src/gdi.c b/src/gdi.c
-index ab4f5f6..cda6b28 100644
+index ab4f5f6..302ee9f 100644
 --- a/src/gdi.c
 +++ b/src/gdi.c
 @@ -18,8 +18,6 @@
@@ -1556,7 +1556,142 @@ index ab4f5f6..cda6b28 100644
  }
  
  /* Validate ownership transfer, or release an unselected clipboard object. */
-@@ -1306,6 +1315,17 @@ u32 g_MulDiv(u16 ss,u16 ap)
+@@ -517,7 +526,7 @@ u32 g_DeleteObject(u16 ss, u16 ap)
+             vlog("w16: DeleteObject %04x refused: still selected\n", h);
+             return 0;
+         }
+-    if(o->type==OBJ_BRUSH&&o->style==BS_PATTERN)bmps[o->width].used=0;
++    if(o->type==OBJ_BRUSH&&o->style==BS_PATTERN&&o->width<MAXBMP)bmps[o->width].used=0;
+     o->used = 0;
+     return 1;
+ }
+@@ -603,7 +612,7 @@ static int brush_of(struct dc *d, GR_COLOR *c)
+ static int brush_pat(struct dc *d)
+ {
+     struct gobj *o = obj_get(d->brush);
+-    return o && o->type == OBJ_BRUSH && o->style == BS_PATTERN && bmps[o->width].used ? o->width : -1;
++    return o && o->type == OBJ_BRUSH && o->style == BS_PATTERN && o->width < MAXBMP && bmps[o->width].used ? o->width : -1;
+ }
+ 
+ /* Sample a validated solid or snapshotted pattern brush in device coordinates.
+@@ -623,10 +632,15 @@ int gdi_pattern_color(struct dc*d,int x,int y,u32*color)
+ 
+ /* Monochrome pattern phase is relative to the DC brush origin. Scratch holds
+  * bounded rows; each packet leaves room for the Nano-X request header. */
+-static int pat_fill(struct dc *d, int x, int y, int w, int h, int bi)
++static int pat_fill(struct dc *d, int x, int y, int w, int h, int bi, int xnor)
+ {
+     GR_BITMAP *buf = (GR_BITMAP *)w16_scratch;      /* at most1280 bytes */
+-    int wpr, batch, r, k, y0, bw = bmps[bi].w, bh = bmps[bi].h, same = 16 % bw == 0;
++    u16 flip=0;
++    int wpr, batch, r, k, y0, bw, bh, same;
++    if((unsigned)bi>=MAXBMP)return 0;
++    bw=bmps[bi].w;bh=bmps[bi].h;
++    if(bw<1||bw>16||bh<1||bh>16)return 0;
++    same=16%bw==0;
+     if (w <= 0 || h <= 0)return 1;
+     if (w>640||h>480||(long)x+w-1>32767L||(long)y+h-1>32767L)return 0;
+     wpr = (w + 15) / 16;
+@@ -635,10 +649,26 @@ static int pat_fill(struct dc *d, int x, int y, int w, int h, int bi)
+      * spare here so neither exact-512 payloads nor full-width rows kill it. */
+     batch = 480 / (2 * wpr);
+     if (batch > 16) batch = 16;
+-    gs_mode(GS(d), GR_MODE_COPY);
+-    gs_fg(GS(d), rgb_to_gr(bmps[bi].mono?d->bkcolor:bmps[bi].colors[1]));
+-    gs_bg(GS(d), rgb_to_gr(bmps[bi].mono?d->textcolor:bmps[bi].colors[0]));
+-    gs_usebg(GS(d), 1);
++    if(xnor){
++        GR_PIXELVAL one=2,zero=2;
++        /* CGA implements XOR. A zero brush bit toggles the destination
++         * for PDxn, a one leaves it alone. Respect the device palette. */
++        if(invert_mask!=1)return 0;
++        GrFindColor(rgb_to_gr(bmps[bi].mono?d->bkcolor:bmps[bi].colors[1]),&one);
++        GrFindColor(rgb_to_gr(bmps[bi].mono?d->textcolor:bmps[bi].colors[0]),&zero);
++        if(one>1||zero>1)return 0;
++        gs_invert(GS(d));gs_usebg(GS(d),0);
++        if(one==zero){
++            if(!one)GrFillRect(d->wid,d->gc,x,y,w,h);
++            return 1;
++        }
++        if(one)flip=0xffffu;
++    }else{
++        gs_mode(GS(d), GR_MODE_COPY);
++        gs_fg(GS(d), rgb_to_gr(bmps[bi].mono?d->bkcolor:bmps[bi].colors[1]));
++        gs_bg(GS(d), rgb_to_gr(bmps[bi].mono?d->textcolor:bmps[bi].colors[0]));
++        gs_usebg(GS(d), 1);
++    }
+     for (y0 = 0; y0 < h; y0 += batch) {
+         int rows = h - y0 > batch ? batch : h - y0;
+         for (r = 0; r < rows; r++) {
+@@ -651,7 +681,7 @@ static int pat_fill(struct dc *d, int x, int y, int w, int h, int bi)
+                         if (pr & (0x8000u >> ((((long)x + 16 * k + px - d->brushx) % bw + bw) % bw)))
+                             word |= (u16)(0x8000u >> px);
+                 }
+-                buf[r * wpr + k] = word;
++                buf[r * wpr + k] = word ^ flip;
+             }
+         }
+         GrBitmap(d->wid, d->gc, x, y + y0, w, rows, buf);
+@@ -813,7 +843,7 @@ u32 g_Rectangle(u16 ss, u16 ap)
+         return 0;
+     pen = pen_of(d, &pc);
+     if ((bi = brush_pat(d)) >= 0) {             /* pattern brush inside the outline */
+-        if(!pat_fill(d, l + pen, t + pen, r - l - 2 * pen, b - t - 2 * pen, bi))return 0;
++        if(!pat_fill(d, l + pen, t + pen, r - l - 2 * pen, b - t - 2 * pen, bi, 0))return 0;
+         if (pen && set_rop(d, pc))
+             GrRect(d->wid, d->gc, l, t, r - l, b - t);
+         return 1;
+@@ -1008,7 +1038,7 @@ static int frame_band(struct dc*d,u16 h,struct gobj*brush,int bi,
+  else{GrGetScreenInfo(&si);width=si.cols;height=si.rows;}
+  if(l<0)l=0;if(t<0)t=0;if(r>width)r=width;if(b>height)b=height;
+  if(r<=l||b<=t)return 1;
+- if(bi>=0)return pat_fill(d,l,t,r-l,b-t,bi);
++ if(bi>=0)return pat_fill(d,l,t,r-l,b-t,bi,0);
+  gs_mode(GS(d),GR_MODE_COPY);gs_fg(GS(d),rgb_to_gr(brush->color));
+  GrFillRect(d->wid,d->gc,l,t,r-l,b-t);return 1;
+ }
+@@ -1087,6 +1117,7 @@ u32 g_CreateBrushIndirect(u16 ss,u16 ap)
+ /* PatBlt(hDC, X, Y, nWidth, nHeight, dwRop): fill with the brush, invert, blacken or whiten */
+ u32 g_PatBlt(u16 ss, u16 ap)
+ {
++    if(ap>0xfff2u)return 0;
+     u32 rop = AL(0);
+     int h = (i16)AW(4), w = (i16)AW(6), y = (i16)AW(8), x = (i16)AW(10), bi;
+     struct dc *d = dc_get(AW(12));
+@@ -1096,6 +1127,7 @@ u32 g_PatBlt(u16 ss, u16 ap)
+         if(!o)return 0;
+         return bitmap_patblt(AW(12),x,y,w,h,rop,o->color,o->style,o->null);
+     }
++    if(w==-32768L||h==-32768L||(long)x+w < -32768L||(long)y+h < -32768L)return 0;
+     if (w < 0) { x += w; w = -w; }
+     if (h < 0) { y += h; h = -h; }
+     if (!w || !h)
+@@ -1103,12 +1135,23 @@ u32 g_PatBlt(u16 ss, u16 ap)
+     switch (rop) {
+     case 0x00F00021ul:                                      /* PATCOPY */
+         if ((bi = brush_pat(d)) >= 0) {
+-            return pat_fill(d, x, y, w, h, bi);
++            return pat_fill(d, x, y, w, h, bi, 0);
+         }
+         if (!brush_of(d, &c))
+             return 1;
+         gs_mode(GS(d), GR_MODE_COPY); gs_fg(GS(d), c);
+         break;
++    case 0x00A50065ul: {                                /* PDxn */
++        GR_PIXELVAL pixel=2;
++        if((bi=brush_pat(d))>=0)return pat_fill(d,x,y,w,h,bi,1);
++        if(!brush_of(d,&c))return 1;
++        if(invert_mask!=1)return 0;
++        GrFindColor(c,&pixel);
++        if(pixel>1)return 0;
++        if(pixel)return 1;
++        gs_invert(GS(d));
++        break;
++    }
+     case 0x005A0049ul:                                      /* PATINVERT: brush XOR screen */
+         if (!brush_of(d, &c))
+             return 1;
+@@ -1306,6 +1349,17 @@ u32 g_MulDiv(u16 ss,u16 ap)
  }
  
  /* SetTextAlign(hdc, wFlags) */
@@ -4504,6 +4639,80 @@ index 6262d4e..80a9bd9 100755
  u8       *res_load(u16 type, const char *name, u16 id, u16 *len);   /* malloc'd copy of a resource */
  u16       message_box(const char *text, const char *caption, u16 type);
  u16       user_key_mods(void);        /* MWKMOD_* at the latest key event */
+diff --git a/tests/brushorgtest.py b/tests/brushorgtest.py
+index 97deda7..8e0b0a6 100644
+--- a/tests/brushorgtest.py
++++ b/tests/brushorgtest.py
+@@ -17,6 +17,9 @@ code=r"""
+ typedef uint16_t u16;typedef int16_t i16;typedef uint32_t u32;
+ typedef u16 GR_BITMAP;
+ #define GR_MODE_COPY 0
++#define MAXBMP 1
++typedef unsigned GR_PIXELVAL;
++static int invert_mask=1,reverse,painted;
+ struct dc {int wid,gc;i16 brushx,brushy;u32 bkcolor,textcolor;} dcs[2];
+ static struct {int w,h,mono;u16 rows[16];u32 colors[2];}bmps[1];
+ static u16 scratch[640],args[3];
+@@ -33,13 +36,16 @@ static void gs_mode(struct dc*d,int v){mode=v;}
+ static void gs_fg(struct dc*d,int v){fg=v;}
+ static void gs_bg(struct dc*d,int v){bg=v;}
+ static void gs_usebg(struct dc*d,int v){usebg=v;}
++static void gs_invert(struct dc*d){mode=1;}
++static void GrFindColor(int c,GR_PIXELVAL*p){if(c<=1)*p=c;}
++static void GrFillRect(int wid,int gc,int x,int y,int w,int h){assert(mode==1);painted++;}
+ static int modulo(long v,int n){long r=v%n;return r<0?r+n:r;}
+ static void GrBitmap(int wid,int gc,int x,int y,int w,int h,GR_BITMAP*data){
+  int row,col;struct dc*d=&dcs[wid-1];
+  assert(gc==wid&&x==base_x&&w==width&&h>0&&h<=16);
+  assert(16+2*((w+15)/16)*h<=512);
+  assert(y>=base_y&&y+h<=base_y+height);
+- assert(mode==GR_MODE_COPY&&fg==(bmps[0].mono?d->bkcolor:bmps[0].colors[1])&&bg==(bmps[0].mono?d->textcolor:bmps[0].colors[0])&&usebg==1);
++ if(reverse)assert(mode==1&&!usebg);else assert(mode==GR_MODE_COPY&&fg==(bmps[0].mono?d->bkcolor:bmps[0].colors[1])&&bg==(bmps[0].mono?d->textcolor:bmps[0].colors[0])&&usebg==1);
+  calls++;
+  for(row=0;row<h;row++)for(col=0;col<w;col++){
+   int actual=(data[row*((w+15)/16)+col/16]>>(15-col%16))&1;
+@@ -48,13 +54,14 @@ static void GrBitmap(int wid,int gc,int x,int y,int w,int h,GR_BITMAP*data){
+   int expected=(bmps[0].rows[py]>>(15-px))&1;
+   int at=(y-base_y+row)*w+col;
+   assert(at>=0&&at<640*480&&!seen[at]);seen[at]=1;
++  if(reverse&&d->bkcolor)expected^=1;
+   assert(actual==expected);checks++;
+  }
+ }
+ """ + extract('static int pat_fill(')+'\n'+extract('u32 g_SetBrushOrg(')+r"""
+ static void run(int x,int y,int w,int h){
+  int i;base_x=x;base_y=y;width=w;height=h;calls=0;memset(seen,0,sizeof seen);
+- assert(pat_fill(&dcs[0],x,y,w,h,0));
++ assert(pat_fill(&dcs[0],x,y,w,h,0,reverse));
+  {int batch=480/(2*((w+15)/16));if(batch>16)batch=16;
+  assert(calls==(h+batch-1)/batch);}
+  for(i=0;i<w*h;i++)assert(seen[i]);
+@@ -85,11 +92,20 @@ int main(void){
+  bmps[0].w=7;bmps[0].h=13;run(-32768,32288,640,480);
+  bmps[0].mono=0;bmps[0].colors[0]=0xff0000;bmps[0].colors[1]=0x00ff00;
+  run(1,2,33,19);dcs[0].bkcolor=777;dcs[0].textcolor=888;run(-3,-4,31,17);
+- calls=0;assert(!pat_fill(&dcs[0],0,0,641,1,0)&&!calls);
+- assert(!pat_fill(&dcs[0],0,0,1,481,0)&&!calls);
+- assert(!pat_fill(&dcs[0],32767,0,2,1,0)&&!calls);
+- assert(!pat_fill(&dcs[0],0,32767,1,2,0)&&!calls);
+- assert(pat_fill(&dcs[0],0,0,0,1,0)&&!calls);
++ calls=0;assert(!pat_fill(&dcs[0],0,0,641,1,0,0)&&!calls);
++ assert(!pat_fill(&dcs[0],0,0,1,481,0,0)&&!calls);
++ assert(!pat_fill(&dcs[0],32767,0,2,1,0,0)&&!calls);
++ assert(!pat_fill(&dcs[0],0,32767,1,2,0,0)&&!calls);
++ assert(pat_fill(&dcs[0],0,0,0,1,0,0)&&!calls);
++ reverse=1;bmps[0].mono=1;
++ dcs[0].bkcolor=1;dcs[0].textcolor=0;run(0,0,81,16);
++ dcs[0].bkcolor=0;dcs[0].textcolor=1;run(-3,-7,640,17);
++ dcs[0].textcolor=0;assert(pat_fill(&dcs[0],0,0,1,1,0,1)&&painted==1);
++ dcs[0].textcolor=dcs[0].bkcolor=1;
++ assert(pat_fill(&dcs[0],0,0,1,1,0,1)&&painted==1);
++ dcs[0].textcolor=2;assert(!pat_fill(&dcs[0],0,0,1,1,0,1));
++ assert(!pat_fill(&dcs[0],0,0,1,1,-1,1));
++ bmps[0].w=0;assert(!pat_fill(&dcs[0],0,0,1,1,0,1));
+  printf("brush origin: %lu actual decoded pattern pixels passed\n",checks);
+  return 0;
+ }
 diff --git a/tests/childtest.py b/tests/childtest.py
 index a60a331..0d66498 100644
 --- a/tests/childtest.py
@@ -4608,6 +4817,19 @@ index 821dceb..a3467fb 100644
      assert(access("Pictures/CalTest.cal",F_OK)<0);
      h=create(path);assert(h!=0xffff);wr8(ds,0,0x5a);assert(transfer(h,1,1)==1);closeh(h);
      h=openh(path);assert(h!=0xffff);assert(transfer(h,1,0)==1&&rd8(ds,0)==0x5a);closeh(h);
+diff --git a/tests/framerecttest.py b/tests/framerecttest.py
+index 147cdcd..d7c11b8 100644
+--- a/tests/framerecttest.py
++++ b/tests/framerecttest.py
+@@ -39,7 +39,7 @@ static void paint(int l,int t,int w,int h,int pat){int x,y;
+   pixels[y][x]=pat?1+((x+y)&1):fg;writes[y][x]++;
+  }}
+ static void GrFillRect(int wid,int gc,int l,int t,int w,int h){assert(wid==1&&gc==2);paint(l,t,w,h,0);}
+-static int pat_fill(struct dc*d,int l,int t,int w,int h,int bi){assert(bi==0);mode=0;paint(l,t,w,h,1);return 1;}
++static int pat_fill(struct dc*d,int l,int t,int w,int h,int bi,int xnor){assert(bi==0&&!xnor);mode=0;paint(l,t,w,h,1);return 1;}
+ static int bitmap_patblt(u16 h,int l,int t,int w,int ht,u32 rop,u32 c,int style,int null){
+  assert(h==8&&rop==0xf00021&&c==3&&!style&&!null);memory_calls++;return 1;}
+ ''' +s[a:b]+r'''
 diff --git a/tests/global_test.c b/tests/global_test.c
 index 28cc7ea..1b4b3b9 100644
 --- a/tests/global_test.c
