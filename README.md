@@ -2,9 +2,11 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word edited, saved and reopened four lines in QEMU at 620 and 636 KiB](native.md#experiment-57-four-lines-at-620-kib). All four sessions exited cleanly with no dropped messages or failed W16 bank loads. The [physical PPC512 now accepts keyboard input in a W16 window](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
+**25 December 2026** · [Retail Microsoft Word for Windows 1.1a saved and reopened a document in QEMU](compatibility.md#retail-save-and-reopen-with-xms-off). I used the unchanged 899,408-byte executable and a private experimental W16 runtime at 636 KiB with XMS off. Copies of the saved disk also reopened at 628 and 632 KiB. The 620 KiB copy stopped during startup.
 
-**[Phase 3. Retail Word 1.1a accepts typing in QEMU](compatibility.md#retail-word-reaches-the-editor)** I tested the unchanged retail executable with a private W16 experiment at 636 KiB with XMS off. The published revision 107 still rejects the custom loader. The earlier document tests in the table use my 906,256-byte build from the Computer History Museum source with that loader disabled.
+The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
+
+The earlier QEMU results in this table use the 906,256-byte build from the Computer History Museum source with its custom loader disabled. It [saved and reopened four lines at 620 and 636 KiB](native.md#experiment-57-four-lines-at-620-kib).
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |

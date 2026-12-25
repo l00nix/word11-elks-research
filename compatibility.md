@@ -235,3 +235,25 @@ I changed W16 to release the group as a unit after startup, keeping the handles 
 I ran the version that kept the three grouped segments resident. I entered synthetic name and initials, typed `retail build`, selected File → Save As and accepted the document summary. I exited Word, ran `sync`, stopped QEMU and copied the disk. In a new QEMU process I opened RETAIL.DOC with Alt-F, O, checked its contents and exited again.
 
 The 1,713-byte document contained the complete marker. It matched byte for byte before and after the second session. The 105 × 31 pixel text area also matched before saving, after saving and after reopening. Both exits returned 0. The loader reported 455 loads on the first boot and 422 on the second. I found no failed W16 bank loads or dropped messages. The application, W16, Nano-X and launcher matched the inputs on both disks. Only the retail executable came from the installation media.
+
+## Retail save and reopen with XMS off
+
+![Microsoft Word for Windows 1.1a showing RETAIL.DOC and the complete line retail word on elks after a fresh boot.](images/p3reopen.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU 486, translated keyboard, no mouse. All three successful reopen sessions produced the same full screen shown here.*
+
+I repeated the failed input test on a fresh guest with additional checks on loader requests. This time I waited for the empty editor to finish drawing before sending the 19 characters `retail word on elks`. I saved RETAIL.DOC, accepted the summary, exited and synced. I then stopped QEMU and used a separate copy of that disk for each reopen test.
+
+| Conventional memory | Operation | Segment loads including the entry segment | Exit |
+| --- | --- | ---: | --- |
+| 636 KiB | Type and save | 897 | 0 |
+| 636 KiB | Reopen | 629 | 0 |
+| 632 KiB | Reopen | 794 | 0 |
+| 628 KiB | Reopen | 852 | 0 |
+| 620 KiB | Startup stopped while loading a 5,776-byte segment | 247 | 14 |
+
+The document was 1,717 bytes. I checked the full marker in the file and compared the file byte for byte on all five disks, including the failed boot. On the three successful reopens the 105 × 31 pixel text area matched the first session before and after saving. All four successful sessions returned 0 without failed bank loads or dropped messages. The executable, W16, Nano-X and launcher were unchanged.
+
+I used the [same boot settings and launch command](#two-builds-one-loader-decision) as the initial comparison. The private W16 build for this series occupied 264,338 bytes on disk. With the high-contrast server, launcher and executable, the four files took 1,235,021 bytes before filesystem overhead. The first session also created win.ini and WINWORD.INI. An installer would have to keep user settings and documents separate from removable package files.
+
+The smaller settings tested reopening an existing document and profile. They do not establish the minimum RAM for first use. A separate fresh 620 KiB boot failed before the name dialog. These tests cover one English executable and a short document. They do not establish compatibility with another release, a real 8086 CPU or the rest of the application.
