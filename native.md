@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-These tests run inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Hardware results for the Amstrad and HP remain open.
+Experiments 11–20 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -182,3 +182,46 @@ These are follow-up trials **after** the published [Experiment 18 patch](w16/REA
 ![QEMU CGA showing a window creation warning in the modified research build](images/child.png)
 
 *In a second trial I allowed that combination of decorations under the diagnostic flag. CreateWindow returned handle 011C. The same warning appeared after GetSystemMenu could not load its native bank and the child was destroyed. The warning alone cannot identify which operation failed.*
+
+## Experiment 20. Clipping and nested code loads
+
+The CGA build required changes on both sides of the Nano-X connection. Enabling clipping in W16 alone left unresolved region calls at link time. I used the [VGA script's region build settings](https://github.com/astrobleem/elks-w16/blob/dbb64cf4895885e20ee8c25616e02fdee000164c/scripts/build-nanox-vga.sh#L105-L111) on the disposable CGA source tree after applying the patches. I rebuilt the server and medium-model client together, set `W16_RM_CLIP=1` and restored SelectClipRgn in the reduced profile. The server file grew from 69,440 to 75,648 bytes. File size and RAM use are different measurements.
+
+The original application next called GDI.172, [SetRectRgn](https://github.com/wine-mirror/wine/blob/master/dlls/gdi.exe16/gdi.exe16.spec#L172). I added a handler to replace an existing region's rectangle, allocating the replacement before releasing the old region. A later trace recorded two SetRectRgn calls followed by further drawing. Several native API bank requests still failed during this run. This verifies progress through those calls. Clipping accuracy still needs an independent test.
+
+![QEMU trace showing alternating segments 193 and 197, text drawing, then a failed 6862-byte load at depth four](images/region.png)
+
+*The two code segments reused the same address, 9927. Then segment 193 called segment 197 while 193 was still active. The loader could not place the 6,862-byte callee and stopped with code 14. Reusing the active caller's address would invalidate its return path.*
+
+In the separate modified build, making GetSystemMenu resident revealed missing system commands on the child menu. Adding entries for commands such as Restore let several ChangeMenu calls proceed. Another menu change still failed. Other experiments with the buffer count, heap size and resident functions stalled earlier. This remains an unstable development branch.
+
+## Experiment 21. Amstrad PPC512
+
+The physical PPC ran ELKS 0.9.2 with its existing network services and upper memory configuration. During the remote session, `meminfo -mf` reported 412 KiB free in main memory. The largest listed free block was 321,664 bytes (314 KiB plus 128 bytes). The kernel reported XMS disabled. These observations describe one boot with a shell active. The target has no installed W16 in the standard package paths.
+
+**Load-only check.** I staged the 270,190-byte W16 runtime from Experiment 18 and a freshly built [API probe](probe/apis.asm) in a separate temporary directory. I read the files back and compared them byte for byte. Running `./w16 -n apis.exe` loaded two segments, resolved 16 fixups and freed both segments.
+
+**Execution checks.** I compiled a separate 272,482-byte test version of the later W16 branch. It bypasses Nano-X startup and USER initialization and shutdown for a short list of independent probes. The name check is a convenience, and provides no isolation. The normal program entry, API dispatcher, page gates and return path remained active. I checked the same binary and probes under QEMU before executing them on the PPC.
+
+| PPC command | Observed result |
+| --- | --- |
+| `./probe -t apis.exe` | The combined GetCurPID, OpenFile and DefineHandleTable checks exited 0. |
+| `./probe -t -P 1 cycle.exe` | Segments 2, 3 and 2 reused 00AD. Exit 0. |
+| `./probe -t -P 2 reloc.exe` | Segment 2 moved from 00AC to CFF1. Exit 0. |
+| `./probe -t -P 2 deep.exe` | Controlled stop 14 at depth three. Both slots held active callers. |
+| `./probe -t -P 3 deep.exe` | All three nested calls completed. Exit 0. |
+
+The PPC produced this trace during the relocation check. The addresses differ from QEMU.
+
+```text
+page: load 2 at 00ac depth 1
+page: load 3 at cff1 depth 1
+page: release 2 at 00ac
+page: load 4 at 00ac depth 1
+page: release 3 at cff1
+page: load 2 at cff1 depth 1
+```
+
+The five runs verify the independent probes on a physical machine. No Word files were copied to it. The next PPC measurement needs a running graphics server and a local-console test. HP keyboard, display and memory tests remain open. The public patch still corresponds to Experiment 18. The later graphics changes and the non-graphical test build remain experimental.
+
+After testing, I removed the six staged files and the temporary directory. The PPC again reported 412 KiB free and a largest block of 321,664 bytes. Boot settings, network services and installed packages stayed unchanged.
