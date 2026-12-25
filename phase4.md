@@ -44,3 +44,23 @@ I assembled the [keyboard probe](probe/keys.py) and ran it in QEMU. With paging 
 ![The independent keyboard test displaying ab3 in the QEMU guest](images/p4keys.png)
 
 I also ran the probe without paging diagnostics on both revision 107 and the combined build. The screens looked identical, but both returned **12**. The [probe](probe/keys.asm) checks that WM_NCCREATE arrived before WM_CREATE. That notification is conditional on paging diagnostics in this profile. A screenshot alone would have missed the failed check.
+
+## Reading the layout from the executable
+
+I removed the checks for one specific file size, segment count, entry segment, data size and list of preload lengths. The private loader now checks the NE tables, computes allocation spans and builds its working copy of the module header in memory. It shares W16's code for adjusting exported entry points and keeps the original file read-only.
+
+The supported layout is narrow. I expect a loader first, contiguous fixed preloads, a group of movable preloads, discardable code and a final automatic data segment. I check the spacing within a group, the total size before reducing it to 16 bits and the location of the entry point. A program with its own loader runs real-mode code. These checks do not isolate the guest from untrusted software. I only test known inputs in disposable offline VMs.
+
+At 636 KiB the 268,626-byte W16 build calculated preload spans of 14,768 and 27,760 bytes for both self-loading inputs. The museum build that previously stopped on segment 80 now reached a blank document and exited with code 0. The ordinary museum build also reached a blank document and exited with code 0. Several parts of W16 changed between builds, so I cannot attribute the difference to a single fix.
+
+Retail Word completed both boots with 983 and 657 loads. It saved a 1,717-byte file and reopened it unchanged. I found the exact 64 bytes of typed text and line endings, including the final CRLF. The whole file can differ between fresh saves. I compare a file with its own copy after reopening.
+
+![Retail Word showing FOUR.DOC, four lines of test text and the 64-character count after a fresh boot](images/p4read.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, CGA, 636 KiB, XMS off. I captured the character count before Word replaced it with the cursor position.*
+
+## The next memory limit
+
+The callback stack watermark showed 92 bytes touched during each of those retail sessions. I tried a 1,024-byte reserve in place of 4,096 bytes, keeping guard words and checking the return stack on every callback. I kept the separate data growth allowance because Word grew its data segment from 48,604 to 52,704 bytes.
+
+At 620 KiB with a 24 KiB kernel heap, the smaller stack still left Word unable to load segment 197. I then put 4,960 bytes of startup code in a bank that W16 frees before handing over control. Word reached a blank document but stopped on segment 17 during typing. Both tests ended with code 14. I still need a full save and reopen at this setting.
