@@ -21,3 +21,26 @@ I restored the ordinary executable loader and added a private opt-in switch for 
 The first link failed because resident code called a file-opening routine in an unloadable bank. I moved that routine into resident code and kept the linker's check. This first combined build occupies 266,530 bytes on disk. The 8,752-byte increase over the control includes restoring the ordinary loading path. Disk size alone does not tell me how much room remains for documents.
 
 I also checked an existing Pinball executable. The compact research profile reported 11 unsupported imports and refused to start it. Revision 107 produced the same diagnostic log byte for byte. I count this as an existing limitation.
+
+## What changed when I renamed the program?
+
+I ran the same 266,530-byte W16 executable on each fresh test disk. The private test harness checked which program was on the disk by its SHA-256 digest, independently of the filename.
+
+| Input | Filename | Result at 636 KiB |
+| --- | --- | --- |
+| Retail 1.1a, 899,408 bytes | WINWORD.EXE | Saved and reopened FOUR.DOC on separate boots |
+| Same retail file | SAMPLE.EXE | Reached a blank document and exited with code 0 |
+| Museum source build with its loader enabled, 899,472 bytes | Both names, separate tests | Reached first-run setup, then stopped at segment 80, 8,638 bytes, with code 14 |
+| Museum source build with its loader disabled, 906,256 bytes | WINWORD.EXE | Reached a blank document through the ordinary path and exited with code 0 |
+
+Renaming the file did not explain the different startup results. Both self-loading builds have the same number of segments and the same preload sizes. That makes them useful comparison inputs, but they cannot demonstrate that W16 can discover a different layout.
+
+The two retail sessions recorded 1,158 and 738 loads. Both exited with code 0 and passed the guard checks. The 1,713-byte file stayed byte-identical after reopening, with all four lines in order. The reopened screen matched the [Phase 3 image](images/p3four.png) exactly.
+
+## A keyboard check outside Word
+
+I assembled the [keyboard probe](probe/keys.py) and ran it in QEMU. With paging diagnostics enabled and the self-loader switch off, the two-segment program displayed `ab3` and quit with code 0 when I pressed `q`.
+
+![The independent keyboard test displaying ab3 in the QEMU guest](images/p4keys.png)
+
+I also ran the probe without paging diagnostics on both revision 107 and the combined build. The screens looked identical, but both returned **12**. The [probe](probe/keys.asm) checks that WM_NCCREATE arrived before WM_CREATE. That notification is conditional on paging diagnostics in this profile. A screenshot alone would have missed the failed check.
