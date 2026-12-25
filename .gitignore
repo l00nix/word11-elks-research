@@ -137,3 +137,7 @@
 !/probe/sltest.asm
 !/probe/sltest.py
 !/images/sltest.png
+!/w16/selftest/
+!/w16/selftest/slfixture.h
+!/w16/selftest/stage.py
+!/images/slretry.png

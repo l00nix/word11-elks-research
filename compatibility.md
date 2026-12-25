@@ -101,3 +101,33 @@ For each negative control, use a fresh directory and add `--reject` and one case
 | `segment`, `offset` | Incorrect movable entry destination | 46 |
 | `short` | Final code byte missing | 46 |
 | `code` | Changed return marker | 51 |
+
+## Direct callbacks in a test build of W16
+
+I moved the driver’s role into a separate IA-16 test build. **The native test now calls the independent loader without SLTEST.EXE.** It accepts only the synthetic test layout and its known loader code. Revision 107 still rejects self-loading applications. This experiment does not run Word.
+
+![A short input stops with code 32. In the same ELKS boot the intact fixture reloads code at two addresses and exits with code 0.](images/slretry.png)
+
+In the first run I left out the final byte. I then replaced the short file with an intact test file and started a new process on the same guest. The marker ran in segments 00A7 and 00A9 and returned 7351 hex both times. I checked the stack segment, stack pointer and guard words after each callback. The test uses a 1,024-byte startup stack and a 160-byte information block. The displayed file handle belongs to the guest.
+
+| Independent input | Native test exit |
+| --- | ---: |
+| Original fixture | 0 |
+| Missing flag, wrong length, or altered entry destination | 11 |
+| Changed loader | 12 |
+| Short read | 32 |
+| Changed marker code | 33 |
+
+The test runtime grew from 257,762 to 260,530 bytes on disk. Its five NE segment allocations plus requested heap and stack grew from 216,464 to 218,944 bytes. Neither figure measures peak memory use. The test starts no graphics server.
+
+### Rebuild the native test
+
+Use a separate, disposable copy of the [revision 107 source tree](w16/README.md#host-build) after applying the research patch. Keep the normal build for Word. Generate the intact SLAPP.EXE with [sltest.py](probe/sltest.py) in an empty host directory. From this repository run the following command, substituting the two scratch paths.
+
+```sh
+python3 w16/selftest/stage.py /scratch/w16-revision107 /scratch/slapp.exe
+```
+
+The [staging script](w16/selftest/stage.py) checks the four source files it edits and the synthetic file against fixed SHA-256 digests. It installs the [test code](w16/selftest/slfixture.h) and generates a comparison table. It refused a short input and an already staged tree with Python assertions disabled. Repeat the same clean IA-16 build. My second build matched the tested file byte for byte.
+
+In a disposable ELKS guest put the dedicated runtime and the generated slapp.exe in the current directory. Use the program name exactly as shown. The emulator command is `./w16 -e -t -P 2 -X slapp.exe 2>log`. Inspect `cat log`. This special build has no general application interface. It uses three private callbacks and fixed blocks. It tests a single movable entry and a controlled discard. It does not implement Windows' general movable handle table.
