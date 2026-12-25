@@ -2,9 +2,16 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [The PPC512 passed the independent W16 API and demand-loading checks](native.md#experiment-21-amstrad-ppc512) with graphics disabled. Word itself has run only in QEMU. The original private build [painted its first frame](native.md#experiment-18-first-run-preferences-and-the-window-frame) and later [ran out of room for a nested code load](native.md#experiment-20-clipping-and-nested-code-loads). Typing, saving and reopening remain unverified.
+**25 December 2026** · The original private build reached its first-run dialog and [received key events under QEMU](native.md#experiment-22-what-changes-when-the-kernel-moves). **No verified document edit, save or reopen yet.**
 
-[W16 patch and independent tests](w16/README.md) · [PPC trace](native.md#experiment-21-amstrad-ppc512) · [Remaining hardware tests](#hardware-and-installation-plan)
+| Test environment | Verified | Still open |
+| --- | --- | --- |
+| QEMU, conventional memory | [Application frame](native.md#experiment-18-first-run-preferences-and-the-window-frame) | Fit nested code loads and graphics together |
+| QEMU, kernel in high memory | First-run dialog, Tab and key dispatch | Visible typing and stable document window |
+| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
+| HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
+
+[Experiment 18 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
 ![QEMU monochrome CGA capture showing the Word menu bar, busy cursor and part of the status line](images/frame.png)
 
@@ -198,4 +205,4 @@ With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-
 
 Obtain the source independently from the [Computer History Museum](https://computerhistory.org/blog/microsoft-word-for-windows-1-1a-source-code/) and read the [Microsoft Research License](https://computerhistory.org/blog/microsoft-research-license-agreement-msword-v-1-1a/). It permits noncommercial experimentation and publication of research findings, and prohibits distribution of the software and derivative works. Restricting a server to an internal network does not grant redistribution rights.
 
-This repository contains original notes, reviewed screenshots and an independently written test program in source form. Please keep Word source, modified files, build tools, executables, archives and disk images out of issues and pull requests.
+This repository contains original notes, reviewed screenshots, independent test sources, and a W16-only patch. Please keep Word source, modified files, build tools, executables, archives and disk images out of issues and pull requests.

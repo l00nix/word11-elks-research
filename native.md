@@ -225,3 +225,24 @@ page: load 2 at cff1 depth 1
 The five runs verify the independent probes on a physical machine. No Word files were copied to it. The next PPC measurement needs a running graphics server and a local-console test. HP keyboard, display and memory tests remain open. The public patch still corresponds to Experiment 18. The later graphics changes and the non-graphical test build remain experimental.
 
 After testing, I removed the six staged files and the temporary directory. The PPC again reported 412 KiB free and a largest block of 321,664 bytes. Boot settings, network services and installed packages stayed unchanged.
+
+## Experiment 22. What changes when the kernel moves?
+
+Two QEMU boots used the same 486, 8 MiB of guest RAM, 639 KiB conventional RAM, four requested buffers, a single console and no network adapter. I used a disposable disk for each. The second profile makes more room for the application by moving the kernel and using extended memory. This is a diagnostic option on the emulated 486. The PPC and HP cannot be assumed to support it.
+
+| ELKS boot options | Free main memory during the shell check | Largest block | Capture |
+| --- | ---: | ---: | --- |
+| `xms=off` | 390 KiB | 372,976 bytes | [Conventional memory](images/mem-low.png) |
+| `hma=kernel xms=on` | 447 KiB | 432,128 bytes | [Kernel in high memory](images/mem-high.png) |
+
+Run `meminfo -mf` before starting W16. These are snapshots with the shell and meminfo present. Replacing the shell with W16 changes the map. The high-memory boot also changed ELKS's buffer allocation, so the 57 KiB difference measures the combined effect of this profile.
+
+**First-run controls.** In an earlier failing run the edit controls lacked their private window data. W16 sent WM_CREATE directly. I added WM_NCCREATE first, used the same creation structure for both calls and checked whether the callback destroyed the window. The trace now shows SetWindowWord during creation and nonzero values read back for both controls. I also added a WaitMessage path that waits for work without consuming the pending message.
+
+**Original private build.** Under the high-memory profile, the first-run dialog appeared. I sent synthetic letters to the first field, Tab, letters to the second field and Enter. W16 dispatched WM_CHAR to two distinct control handles. Enter closed the dialog and the application continued drawing. Both fields still looked blank in the capture. This verifies event delivery, leaving visible text and document editing unconfirmed. In the corresponding conventional-memory run, the original build still stopped trying to load segment 197.
+
+**Modified private build.** Bypassing the prompt reached the same missing call as submitting it. The following screen shows the earlier diagnostic stop in the modified build.
+
+![ELKS reports the first unsupported GDI.349 call after creating a child window](images/mapper.png)
+
+The next trial implemented GDI.349, SetMapperFlags. The display context now stores the requested aspect-ratio preference, rejects unknown bits and returns the previous value. W16 still offers one raster aspect. See the [Win16 calling convention](https://github.com/wine-mirror/wine/blob/master/dlls/gdi.exe16/gdi.exe16.spec) and [Microsoft's description of the flags](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setmapperflags). Both builds went on to draw text and rectangles before returning to the ELKS login screen unexpectedly. The last traced PatBlt call returned success. The cause of the subsequent exit remains under investigation.
