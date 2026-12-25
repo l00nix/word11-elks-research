@@ -59,3 +59,45 @@ cat log
 ![ELKS rejects the test with a direct reference into movable code](images/native-direct.png)
 
 *The negative control supplies a direct cross-segment relocation into deferred code. The loader refused it before execution because the pointer could become stale on eviction.*
+
+## Experiment 13. Force a different address on reload
+
+The first A/B/A test reused the same address. To test whether a caller could survive actual movement, I used two slots and three different callees. The second visit to A used a different address. The caller checked the returned values, carry, preserved registers and stack balance, including a far return with argument cleanup.
+
+![A moves from 00ac to 2b2a after two evictions, then the program exits with code zero](images/native-reloc.png)
+
+Run `native.py` and then [extra.py](probe/extra.py) in an empty host directory using Python 3 and NASM. Copy the generated test programs to a writable guest directory and run the following with the experimental runtime.
+
+```sh
+w16 -t apis.exe 2>log
+cat log
+w16 -t -P 2 reloc.exe 2>log
+cat log
+```
+
+The [direct reference test](probe/native.py) now targets a byte inside the routine, so it cannot coincide with a valid entry. It was again rejected.
+
+## Experiment 14. Reach application code
+
+A diagnostic option, `-X`, postpones a limited class of import failures. An unresolved, non-additive far address imported by ordinal can point to a stop handler that reports the module and ordinal on first call. It supplies no implementation. Up to 64 such targets are available. This is only suitable for controlled experiments with known inputs. Named imports, data accesses and arbitrary pointer uses are outside its scope.
+
+A 48,608-byte contiguous allocation failed on the first attempt. Allocating the largest segments first moved the failure to a smaller request. On a disposable image I reduced the buffer setting from 8 to 4, omitted the serial login and replaced the login shell with the launcher. No physical boot settings changed.
+
+```sh
+export MODE=CGA
+exec w16 -e -t -P 10 -X winword.exe 2>log
+```
+
+![ELKS reports 199 segments, begins running the private build and stops at KERNEL.21](images/word-start.png)
+
+*The initial 97,616 bytes comprised 93,712 bytes of resident application segments, 320 bytes for the PSP and environment, 3,280 bytes of entries and 304 bytes for diagnostic stops. This excludes W16 itself, the display server and the OS. The trace reached GlobalHandle.*
+
+![A real application segment loads on demand before a stop at KERNEL.29](images/word-page.png)
+
+*With additional global memory handling and 4 KiB reserved for growth of the application data segment, the loader brought in segment 20. The next unsupported call was Yield. These are successive builds, so the initial allocation and unresolved counts differ.*
+
+I also tried a separate Nano-X build with translated keyboard input for the palmtop. The selector opened and Esc returned control to the shell in QEMU. This tests the input path only.
+
+![W16 file selector in the translated keyboard QEMU test](images/tty-browser.png)
+
+The editor has yet to open. All application runs use a private local build. The experimental runtime changes are under review. Stock W16 lacks these options.

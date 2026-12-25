@@ -2,7 +2,7 @@
 from pathlib import Path
 from struct import pack, pack_into
 
-def make(name, nested=False, direct=False):
+def make(name, nested=False, direct=False, abi=None):
     # One resident caller, two or three movable procedures, one DGROUP.
     n = 3 if nested else 2
     image = bytearray((n + 3) * 512)
@@ -35,11 +35,16 @@ def make(name, nested=False, direct=False):
     body = bytearray.fromhex('89 e5')
     records = []
     for ordinal, result in ([(1, 0x111)] if nested else [(1, 2), (2, 3), (1, 2)]):
-        records.append((len(body)+1, 2, 0) if direct else (len(body)+1, 255, ordinal))
+        records.append((len(body)+1, ordinal+1, 0) if direct else (len(body)+1, 255, ordinal))
         body += call + b'\x3d' + pack('<H', result) + bytes.fromhex('74 05 b8 2a 4c cd 21')
     body += bytes.fromhex('39 ec 74 05 b8 2b 4c cd 21 b8 00 4c cd 21')
     segment(1, 0x40, body, records)
-    if nested:
+    if abi:
+        caller, records, routines = abi
+        segment(1, 0x40, caller, records)
+        for i, routine in enumerate(routines, 2):
+            segment(i, 0x1010, routine, [(8, i, 12)])
+    elif nested:
         segment(2, 0x1010, call + bytes.fromhex('05 00 01 cb'), [(1,255,2)])
         segment(3, 0x1010, call + bytes.fromhex('05 10 00 cb'), [(1,255,3)])
         segment(4, 0x1010, bytes.fromhex('b8 01 00 cb'))
@@ -52,6 +57,7 @@ def make(name, nested=False, direct=False):
     with Path(name).open("xb") as output:
         output.write(image)
 
-make('cycle.exe')
-make('deep.exe', nested=True)
-make('direct.exe', direct=True)
+if __name__ == "__main__":
+    make('cycle.exe')
+    make('deep.exe', nested=True)
+    make('direct.exe', direct=True)

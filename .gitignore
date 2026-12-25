@@ -35,3 +35,11 @@
 !/images/native-direct.png
 !/native.md
 !/probe/native.py
+!/probe/trialabi.asm
+!/probe/helper.asm
+!/probe/apis.asm
+!/probe/extra.py
+!/images/native-reloc.png
+!/images/word-start.png
+!/images/word-page.png
+!/images/tty-browser.png
