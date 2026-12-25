@@ -91,3 +91,20 @@ I wrote an independent 8086 test program with five segments. Its fixed and movab
 ![The five-segment program completing one demand load and exiting with code zero on ELKS](images/p4mini.png)
 
 W16 discovered both sizes, checked the handles, released the movable group and called the test program to read the entry segment. One demand load, intact guards and exit code 0 establish that this small example works. The example exercises the same restricted layout rules. Other self-loading Windows programs remain untested.
+
+## Updating an existing document
+
+I returned to the successful 636 KiB run with the 4,960-byte startup bank. I kept the original disk and continued on a copy. I used the same retail executable, W16 build, keyboard input and display server throughout. Each row begins with a new boot.
+
+| Boot | Keyboard task | Result after closing Word and syncing the disk |
+| --- | --- | --- |
+| 1 | Type four lines, use Alt-F then A to save as FOUR.DOC | 1,713 bytes |
+| 2 | Use Alt-F then O to open FOUR.DOC | Same 1,713 bytes |
+| 3 | Open the file, type `edit` and one space before the first word, use Alt-F then S | 2,048 bytes |
+| 4 | Open FOUR.DOC again | Same 2,048 bytes, with the prefix in place |
+
+![Retail Word after the fourth boot with edit followed by a space before retail word on elks, and all three following lines intact](images/p4edit.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. This is the reopened document on the fourth boot, QEMU 486, CGA, 636 KiB, XMS off.*
+
+The edited file contains the inserted text and the original four lines in separate regions. Searching for the complete new first line as a contiguous string would have failed. I checked the reopened text area pixel for pixel against the screen just after saving. I also compared the full document bytes across the last two boots. All four sessions returned 0 with the guard checks intact and no reported bank failures. The last two sessions took 777 and 557 loads.

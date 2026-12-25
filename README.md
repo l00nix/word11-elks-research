@@ -2,9 +2,9 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Retail Microsoft Word for Windows 1.1a saved and reopened a document in QEMU](compatibility.md#retail-save-and-reopen-with-xms-off). I used the unchanged 899,408-byte executable and a private experimental W16 runtime at 636 KiB with XMS off. Copies of the saved disk also reopened at 628 and 632 KiB. The 620 KiB copy stopped during startup. In a [later test at 620 KiB](compatibility.md#a-smaller-w16-build-at-620-and-636-kib) I could save the document, but reopening it failed.
+**25 December 2026** · [Retail Word 1.1a saved, reopened, edited and reopened a four-line document across four QEMU boots](phase4.md#updating-an-existing-document). I used the unchanged 899,408-byte executable with a private experimental W16 build, 636 KiB of conventional memory and XMS off. All four sessions exited cleanly.
 
-[Phase 4](phase4.md) tests one W16 build with the original retail executable and ordinary Win16 programs.
+[Phase 4](phase4.md) tests a common W16 build for self-loading and ordinary Win16 programs. [Phase 3 memory tests](compatibility.md#retail-save-and-reopen-with-xms-off) also reopened a saved document at 628 and 632 KiB. At 620 KiB, [saving succeeded and reopening failed](compatibility.md#a-smaller-w16-build-at-620-and-636-kib).
 
 The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
 
@@ -19,9 +19,9 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Microsoft Word for Windows 1.1a displaying the retail test document FOUR.DOC after a reboot](images/p3four.png)
+![Microsoft Word for Windows 1.1a displaying an edit to FOUR.DOC after a fourth boot](images/p4edit.png)
 
-*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Retail four-line test](compatibility.md#four-lines-after-reboot), QEMU 486, 636 KiB conventional memory, XMS off. [Earlier source-build screenshot at 620 KiB](images/notes620.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Before the edit](images/p3four.png) · [Four-boot test](phase4.md#updating-an-existing-document), QEMU 486, 636 KiB conventional memory, XMS off. [Earlier source-build screenshot at 620 KiB](images/notes620.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
 [Undo and Undo Undo at 620 KiB](native.md#experiment-58-undo-and-undo-undo) · **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. At 608 KiB [the first Open failed and a retry succeeded](native.md#experiment-59-what-does-the-missing-file-alert-mean). W16 recorded one failed bank load.
 
