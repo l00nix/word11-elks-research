@@ -221,3 +221,13 @@ With the kernel in high memory the same version reached the first-run dialog and
 Three movable segments initially share a 27,760-byte allocation. In the simulator I moved the allocation and checked the other startup code and automatic data for changes. I also asked the loader to reload each of those three segments individually. All three matched their initial contents.
 
 I changed W16 to release the group as a unit after startup, keeping the handles and paging each segment separately on demand. The reported startup allocation fell from 118,032 to 90,192 bytes including guard space. With the original conventional-memory settings this version reached the editor shown above. These are internal allocation counts, not whole-system memory requirements.
+
+## First retail document after a reboot
+
+![The retail program displays RETAIL.DOC containing retail build after reboot.](images/p3high.png)
+
+*High-memory control. The ELKS kernel used `hma=kernel xms=on`. This QEMU result does not establish that the two physical machines have enough memory.*
+
+I ran the version that kept the three grouped segments resident. I entered synthetic name and initials, typed `retail build`, selected File → Save As and accepted the document summary. I exited Word, ran `sync`, stopped QEMU and copied the disk. In a new QEMU process I opened RETAIL.DOC with Alt-F, O, checked its contents and exited again.
+
+The 1,713-byte document contained the complete marker. It matched byte for byte before and after the second session. The 105 × 31 pixel text area also matched before saving, after saving and after reopening. Both exits returned 0. The loader reported 455 loads on the first boot and 422 on the second. I found no failed W16 bank loads or dropped messages. The application, W16, Nano-X and launcher matched the inputs on both disks. Only the retail executable came from the installation media.
