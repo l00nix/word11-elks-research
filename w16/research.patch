@@ -4090,7 +4090,7 @@ index 46dcc76..717ebde 100755
  	mov	%sp, %bp
  	push	%si
 diff --git a/src/user.c b/src/user.c
-index 92f251a..772a25e 100755
+index 92f251a..1f080f5 100755
 --- a/src/user.c
 +++ b/src/user.c
 @@ -12,23 +12,14 @@
@@ -4233,7 +4233,19 @@ index 92f251a..772a25e 100755
          w = win_by_nx(ev->keystroke.wid, &isclient);
          if (w && blocked(w))
              break;
-@@ -1451,7 +1489,22 @@ u32 u_RegisterClass(u16 ss, u16 ap)
+@@ -1400,7 +1438,10 @@ u32 u_BringWindowToTop(u16 ss,u16 ap)
+     struct wnd*w=win_get(AW(0));
+     if(!w)return 0;
+     GrRaiseWindow(w->frame);
+-    if(w->visible&&!(w->style&WS_DISABLED)&&!blocked(w)){
++    /* Raising a child for display must not redirect the keyboard.
++     * Preserve the activation path for top-level and MDI windows. */
++    if((!w->parent || mdi_child(w)==w) && w->visible &&
++       !(w->style&WS_DISABLED) && !blocked(w)){
+         set_focus(w);
+     }
+     return 1;
+@@ -1451,7 +1492,22 @@ u32 u_RegisterClass(u16 ss, u16 ap)
  }
  
  /* CreateWindow(lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam) */
@@ -4257,7 +4269,7 @@ index 92f251a..772a25e 100755
  {
      u16 hinst = AW(4), hmenu = AW(6), parent = AW(8);
      int h = (i16)AW(10), wd = (i16)AW(12), y = (i16)AW(14), x = (i16)AW(16);
-@@ -1464,6 +1517,13 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+@@ -1464,6 +1520,13 @@ u32 u_CreateWindow(u16 ss, u16 ap)
      int isnull;
      GR_COLOR bg;
  
@@ -4271,7 +4283,7 @@ index 92f251a..772a25e 100755
      if (ci < 0 && ci!=CLASS_MDICLIENT) return owner_button_create(ss,ap);
      if(ci==CLASS_MDICLIENT) {
          if(!(style&WS_CHILD) || !valid_coords((u16)(AL(0)>>16),(u16)AL(0),4))return 0;
-@@ -1473,7 +1533,11 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+@@ -1473,7 +1536,11 @@ u32 u_CreateWindow(u16 ss, u16 ap)
          pw = win_get(parent);
          /* Ordinary registered children stay plain/bordered; MDI groups may have frames. */
          if (!pw || pw->active || (style & WS_POPUP) ||
@@ -4284,7 +4296,7 @@ index 92f251a..772a25e 100755
              wd < 0 || h < 0 || wd > 32760 || h > 32760) {
              wlog("w16: CreateWindow: unsupported child geometry, decoration or parent\n");
              return 0;
-@@ -1565,7 +1629,12 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+@@ -1565,7 +1632,12 @@ u32 u_CreateWindow(u16 ss, u16 ap)
      /* WM_CREATE with a CREATESTRUCT on the program stack, as USER does */
      {
          u16 cs_off = w16_app_sp - 40, save = w16_app_sp, aseg = w16_app_ss;
@@ -4298,7 +4310,7 @@ index 92f251a..772a25e 100755
          wr32(aseg, cs_off + 0, AL(0));          /* lpCreateParams */
          wr16(aseg, cs_off + 4, hinst);
          wr16(aseg, cs_off + 6, hmenu);
-@@ -1576,16 +1645,22 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+@@ -1576,16 +1648,22 @@ u32 u_CreateWindow(u16 ss, u16 ap)
          wr16(aseg, cs_off + 22, toff); wr16(aseg, cs_off + 24, tseg);
          wr16(aseg, cs_off + 26, coff); wr16(aseg, cs_off + 28, cseg);
          w16_app_sp = cs_off;
@@ -4330,7 +4342,7 @@ index 92f251a..772a25e 100755
      if(pw)GrLowerWindow(w->frame); /* ordinary sibling insertion */
      if (style & WS_VISIBLE) {
          if (w->cw && w->ch) GrMapWindow(w->client);
-@@ -1633,7 +1708,7 @@ static u32 move_window(u16 hwnd,int x,int y,int wd,int h,int repaint)
+@@ -1633,7 +1711,7 @@ static u32 move_window(u16 hwnd,int x,int y,int wd,int h,int repaint)
      if(win_get(hwnd)!=w||w->frame!=native) return 1;
      if(repaint) {
          win_invalidate_all(w,1);
@@ -4339,7 +4351,7 @@ index 92f251a..772a25e 100755
      }
      return 1;
  }
-@@ -1748,7 +1823,7 @@ u32 u_SetWindowPos(u16 ss,u16 ap)
+@@ -1748,7 +1826,7 @@ u32 u_SetWindowPos(u16 ss,u16 ap)
      u16 flags=AW(0),after=AW(10),hwnd=AW(12);
      int x=(i16)AW(8),y=(i16)AW(6),width=(i16)AW(4),height=(i16)AW(2);
      struct wnd*w=win_get(hwnd);
@@ -4348,19 +4360,20 @@ index 92f251a..772a25e 100755
      if(!w||(flags&~0x03df)||(!(flags&4)&&after!=0&&after!=1))return 0;
      if(flags&2){x=w->x;y=w->y;}if(flags&1){width=w->w;height=w->h;}
      if(!move_window(hwnd,x,y,width,height,!(flags&8)))return 0;
-@@ -1938,6 +2013,11 @@ static int show_window(struct wnd *w,u16 cmd)
+@@ -1938,6 +2016,12 @@ static int show_window(struct wnd *w,u16 cmd)
   if(w->cw&&w->ch&&!(w->style&WS_MINIMIZE))GrMapWindow(w->client);
   if(w->w&&w->h)GrMapWindow(frame);
   w->visible=1;w->style|=WS_VISIBLE;
 + /* Nano-X ignores GrSetFocus on an unmapped child. Complete a
 +  * Win16 focus request made before ShowWindow without notifying twice. */
 + if (!prev && w->parent && hwnd==focus_hwnd && w->cw && w->ch &&
++     !(w->style&WS_MINIMIZE) &&
 +     visible_chain(w) && !blocked(w) && GrGetFocus()==GR_ROOT_WINDOW_ID)
 +    GrSetFocus(w->ctl?w->frame:w->client);
   if(!w->shown){w->shown=1;win_send(w,WM_SIZE,(w->style&WS_MINIMIZE)?1:(w->style&WS_MAXIMIZE)?2:0,((u32)(u16)w->ch<<16)|(u16)w->cw);}
   if(win_get(hwnd)!=w||w->frame!=frame)return prev;
   if(w->style&WS_MINIMIZE){w->invalid=0;GrClearArea(frame,0,0,w->w,w->h,1);}
-@@ -2041,6 +2121,8 @@ static void free_controls(u16 parent)
+@@ -2041,6 +2125,8 @@ static void free_controls(u16 parent)
  }
  
  static void destroy_window(struct wnd *w)
@@ -4369,7 +4382,7 @@ index 92f251a..772a25e 100755
  {
      u16 hwnd = w->hwnd;
      int i;
-@@ -2049,7 +2131,7 @@ static void destroy_window(struct wnd *w)
+@@ -2049,7 +2135,7 @@ static void destroy_window(struct wnd *w)
      w->active = 1;
      mdi_release(w);
      vlog("w16: DestroyWindow %04x\n", hwnd);
@@ -4378,7 +4391,7 @@ index 92f251a..772a25e 100755
      for (i = 0; i < MAXWIN; i++)
          if (wins[i].used && !wins[i].ctl && (wins[i].parent == hwnd || wins[i].owner == hwnd)) {
              /* Modal windows finish through run_dialog, which owns their teardown. */
-@@ -2096,11 +2178,11 @@ u32 u_DestroyWindow(u16 ss, u16 ap)
+@@ -2096,11 +2182,11 @@ u32 u_DestroyWindow(u16 ss, u16 ap)
   * Query top-level windows before committing; the default procedure consents.
   * Keep identities on the stack so callbacks may destroy/reuse window slots.
   * Single-task session only: other participants cause a truthful refusal. */
@@ -4393,7 +4406,7 @@ index 92f251a..772a25e 100755
   for(i=0;i<MAXWIN;i++)if(wins[i].used&&!wins[i].ctl&&!(wins[i].style&WS_CHILD)) {
    ids[n]=wins[i].hwnd;frames[n++]=wins[i].frame;
   }
-@@ -2119,6 +2201,18 @@ u32 u_ExitWindows(u16 ss,u16 ap)
+@@ -2119,6 +2205,18 @@ u32 u_ExitWindows(u16 ss,u16 ap)
   w16_exit16(code);return 0;
  }
  
@@ -4412,7 +4425,7 @@ index 92f251a..772a25e 100755
  /* Minimal MDI lifecycle. Layout, activation and menu merging remain separate. */
  static u32 mdi_message(struct wnd *w,u16 msg,u16 wp,u32 lp)
  {
-@@ -2309,6 +2403,7 @@ u32 u_DefWindowProc(u16 ss, u16 ap)
+@@ -2309,6 +2407,7 @@ u32 u_DefWindowProc(u16 ss, u16 ap)
          return 1;
      case 0x000d: case 0x000e: /* WM_GETTEXT / WM_GETTEXTLENGTH */
          return control_message(w,msg,wp,AL(0));
@@ -4420,7 +4433,7 @@ index 92f251a..772a25e 100755
      case WM_QUERYOPEN:
      case WM_QUERYENDSESSION:
          return 1;
-@@ -2373,10 +2468,12 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2373,10 +2472,12 @@ static int next_msg(struct qmsg *m, int block)
              translate_event(&ev);
          }
          if (qcount) {
@@ -4433,7 +4446,7 @@ index 92f251a..772a25e 100755
              synthetic_msg(m,WM_QUIT,last_msg_time,last_msg_pos);
              m->wp=quit_code;
              quit_pending = 0;
-@@ -2393,7 +2490,8 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2393,7 +2494,8 @@ static int next_msg(struct qmsg *m, int block)
                      paint_control(&wins[i]);
              }
          for (i = 0; i < MAXWIN; i++)
@@ -4443,7 +4456,7 @@ index 92f251a..772a25e 100755
                  synthetic_msg(m,WM_PAINT,now_ms()-w16_t0,pointer_message_position());
                  m->hwnd=wins[i].hwnd;
                  return 1;
-@@ -2409,6 +2507,7 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2409,6 +2511,7 @@ static int next_msg(struct qmsg *m, int block)
                      continue;
                  left = (long)(timers[t].due - now);
                  if (left <= 0) {
@@ -4451,7 +4464,7 @@ index 92f251a..772a25e 100755
                      timers[t].due = now + timers[t].period;
                      rr = t + 1;
                      synthetic_msg(m,WM_TIMER,now-w16_t0,pointer_message_position());
-@@ -2442,6 +2541,31 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2442,6 +2545,31 @@ static int next_msg(struct qmsg *m, int block)
      }
  }
  
@@ -4483,7 +4496,7 @@ index 92f251a..772a25e 100755
  int user_drag_capture(u16 h)
  {
   struct wnd *w=win_get(h);if(!w||blocked(w))return 0;
-@@ -2854,6 +2978,7 @@ u32 u_TranslateMessage(u16 ss, u16 ap)
+@@ -2854,6 +2982,7 @@ u32 u_TranslateMessage(u16 ss, u16 ap)
  u32 u_DispatchMessage(u16 ss, u16 ap)
  {
      u16 off = AW(0), seg = AW(2);
@@ -4491,7 +4504,7 @@ index 92f251a..772a25e 100755
      return dispatch(rd16(seg, off), rd16(seg, off + 2), rd16(seg, off + 4), rd32(seg, off + 6));
  }
  
-@@ -2861,7 +2986,7 @@ u32 u_DispatchMessage(u16 ss, u16 ap)
+@@ -2861,7 +2990,7 @@ u32 u_DispatchMessage(u16 ss, u16 ap)
  u32 u_UpdateWindow(u16 ss, u16 ap)
  {
      struct wnd *w = win_get(AW(0));
@@ -4500,7 +4513,7 @@ index 92f251a..772a25e 100755
          win_send(w, WM_PAINT, 0, 0);
      return 0;
  }
-@@ -3116,8 +3241,12 @@ static u8 *load_icon(const char *name,u16 id,u16 *len,u16 *image_id)
+@@ -3116,8 +3245,12 @@ static u8 *load_icon(const char *name,u16 id,u16 *len,u16 *image_id)
      u16 glen, n, k, best = 0;
      int bestscore = -1;
      u8 *g = res_load(RT_GROUP_ICON, name, id, &glen), *img;
@@ -4514,7 +4527,7 @@ index 92f251a..772a25e 100755
      n = glen >= 6 ? (u16)(g[4] | (g[5] << 8)) : 0;
      if(glen<6 || g[0] || g[1] || g[2]!=1 || g[3] || !n || n>(glen-6)/14){free(g);return 0;}
      for (k = 0; k < n && 6 + 14u * k + 14 <= glen; k++) {
-@@ -3673,7 +3802,7 @@ u32 u_MessageBox(u16 ss, u16 ap)
+@@ -3673,7 +3806,7 @@ u32 u_MessageBox(u16 ss, u16 ap)
      else
          strcpy(caption, "Error");
      fstrncpy_in(text, AW(8), AW(6), sizeof(text));
@@ -4523,7 +4536,7 @@ index 92f251a..772a25e 100755
      return message_box(text, caption, AW(0));
  }
  
-@@ -4419,3 +4548,20 @@ u32 u_DlgDirSelect(u16 ss,u16 ap)
+@@ -4419,3 +4552,20 @@ u32 u_DlgDirSelect(u16 ss,u16 ap)
      if((!seg&&!off)||(u32)off+n+1>65536UL||((u32)seg<<4)+off+n+1>0x100000UL)return 0;
      fcopy_out(seg,off,text,n+1);return dir;
  }
@@ -5331,3 +5344,20 @@ index 377b776..8717641 100644
  modal_end=u.index('    case WM_KEYDOWN:                    /* the dialog manager')
  modal=u[u.rfind('    case WM_SYSKEYDOWN:',0,modal_end):modal_end]
  code+='static void modal_down(struct wnd*d,u16 key,u8 ch,u32 lp){struct{u16 msg,wp;u32 lp;u8 ch;}m={WM_SYSKEYDOWN,key,lp,ch};switch(m.msg){'+modal+'case WM_KEYDOWN:break;}}\n'
+diff --git a/tests/windowfindtest.py b/tests/windowfindtest.py
+index f8044f6..efa0fd5 100644
+--- a/tests/windowfindtest.py
++++ b/tests/windowfindtest.py
+@@ -54,6 +54,12 @@ code+='''int main(void){
+  w->used=0;assert(!u_FindWindow(st,0));w->used=1;
+  wr16(st,6,str);wr16(st,4,65535);wr8(str,65535,'M');assert(!u_FindWindow(st,0));
+  wr16(st,0,HWND_BASE);assert(u_BringWindowToTop(st,0)==1&&raised==10&&focused==11&&focus_hwnd==HWND_BASE);
++ /* A raised status child and its sibling have distinct native windows. */
++ wins[1].frame=12;wins[1].client=13;
++ wins[2]=wins[1];wins[2].hwnd=HWND_BASE+8;wins[2].frame=14;wins[2].client=15;
++ focus_hwnd=wins[2].hwnd;focused=15;wr16(st,0,wins[1].hwnd);
++ assert(u_BringWindowToTop(st,0)==1&&raised==12&&focused==15&&focus_hwnd==wins[2].hwnd);
++ focus_hwnd=HWND_BASE;wr16(st,0,HWND_BASE);
+  focused=0;modal=1;assert(u_BringWindowToTop(st,0)==1&&focused==0);modal=0;
+  w->visible=0;assert(u_BringWindowToTop(st,0)==1&&focused==0);w->visible=1;
+  w->style=WS_DISABLED;assert(u_BringWindowToTop(st,0)==1&&focused==0);

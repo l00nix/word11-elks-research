@@ -33,6 +33,7 @@ parent equ 96
 child equ 98
 notices equ 100
 zero equ 102
+sibling equ 104
 
 mov word [wc+2],wndproc
 mov [wc+4],cs
@@ -66,7 +67,30 @@ cmp ax,[child]
 jne .missing
 cmp word [notices],1
 jne .duplicate
+window 0x5000, parent   ; visible sibling, no request for input
+test ax,ax
+jz .fail
+mov [sibling],ax
+push ax
+user 45                 ; BringWindowToTop
+user 23
+cmp ax,[child]
+jne .raised
+push word [sibling]
+pushval 0
+user 42                 ; hide the temporary sibling
+user 23
+cmp ax,[child]
+jne .hidden
+cmp word [notices],1
+jne .duplicate
 mov ax,0x4c00
+int 0x21
+.raised:
+mov ax,0x4c0d
+int 0x21
+.hidden:
+mov ax,0x4c0e
 int 0x21
 .fail:
 mov ax,0x4c0a

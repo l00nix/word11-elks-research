@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–48 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–49 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -824,3 +824,25 @@ I verified the five bank layouts and ran 16 host suites. Two keyboard harnesses 
 *Separate revision 97 run with the [black-on-white QEMU server](#experiment-47-why-the-screen-looked-washed-out), no mouse and the same input.*
 
 **Exit remains a separate failure.** After saving, Alt-F went to the ruler. One keypress produced 23 dispatches of the system key in a traced run. A separate kernel diagnostic reported stack overflow. With an 8 KiB stack in place of 6 KiB the test reached exit 0, but the message queue overflowed. I kept the 6 KiB stack. With the serial mouse driver enabled, the same revision completed both sessions with exit 0 and no failed bank loads.
+
+## Experiment 49. When a status window takes the keyboard
+
+Tracing window lifetimes changed the diagnosis. Both Save As dialogs gave focus back to the editor. A newly created status window then reused a dialog's numeric handle. Looking only at that number made it appear the old dialog still held focus.
+
+The temporary window came to the front twice. On the first call to BringWindowToTop, W16 both raised the child and gave it the keyboard. When the program hid it, Nano-X returned focus to the root. Alt-F went to the ruler again.
+
+Revision 101 still raises the child. It preserves keyboard focus for ordinary child raises and retains the previous activation path for top-level windows and direct MDI children. This covers the tested same-window case. It does not implement activation across inactive top-levels. Microsoft's [current BringWindowToTop description](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-bringwindowtotop) distinguishes the raised child from the top-level window that is activated. Historical conformance remains untested.
+
+I extended the [independent probe](probe/focus.asm) to raise and then hide a sibling. It checks that the original child still has focus and received exactly one focus notification. The 1,537-byte program runs without keyboard input or a mouse.
+
+| W16 revision | Result from the same probe |
+| --- | --- |
+| 95 | 11, missing focus on first show |
+| 97 | 13, focus lost when the sibling came forward |
+| 101 | 0, still focused after raising and hiding the sibling |
+
+![PAGE.DOC displays test after Save As with the mouse disabled.](images/raisefix.png)
+
+*QEMU, revision 101, 636 KiB, translated keyboard and the high-contrast server. This is the first session, immediately after Save As.*
+
+Both palette variants now saved and exited with code 0. The second boot still failed. The saved profile skipped the name dialog, leaving the pointer over a different child when the editor appeared. The first Alt-F filled the queue and W16 dropped 25 system character messages in each run. Both displayed the saved text. Neither completed a normal second exit.
