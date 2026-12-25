@@ -56,6 +56,16 @@ I used the museum archive with SHA-256 `b424c3c1c1d7083cc74c9b1b77823eb511739c42
 
 For the local experiment I split independent compiler and assembler commands from the generated batch across private copies of the FreeDOS guest. The generated resources and compiler options are common to those copies. A serial build can use the original generated sequence.
 
+![FreeDOS reporting compilation progress for one group of modules](images/compile.png)
+
+*FreeDOS compiler progress, including the initialization module. This is a build log. It shows filenames only and contains no source listing.*
+
+## How to check memory before launching
+
+The file size alone cannot predict whether Word will fit. The [W16 segment allocation loop](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/ne.c#L911-L942) allocates every segment at load time. Windows programs can mark code for loading only when called, so this can cost much more RAM than the initial working set under Windows.
+
+For each segment, take the larger of the expanded length and the minimum allocation. In the automatic data segment, add the stack, align to an even address, then add the local heap. Round each segment allocation up to a 16-byte paragraph. W16 adds [320 bytes for the program prefix and environment](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/kernel.c#L36-L42). On the Pinball control this predicts 27,584 + 320 = 27,904 bytes, exactly matching the guest. The runtime, graphics server, additional libraries and application allocations need extra memory.
+
 ## Why real mode comes first
 
 The [PPC512](https://www.homecomputermuseum.nl/en/collectie/amstrad/amstrad-ppc-512/) and [HP 200LX](https://palmtops.net/DOSPALMTOP/hp200lx.html) are both pre-286 designs. A 286 protected-mode result would answer a different question. The intended path is a Win16 New Executable (NE) loaded in real mode.
