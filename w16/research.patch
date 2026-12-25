@@ -358,7 +358,7 @@ index ed9520a..b81e503 100644
  /* wsprintf(lpOutput, lpFormat, ...) - cdecl, all string arguments are far pointers */
  u32 u_wsprintf(u16 ss, u16 ap)
 diff --git a/src/api-slots.h b/src/api-slots.h
-index dc4472d..a25d234 100644
+index dc4472d..70b389e 100644
 --- a/src/api-slots.h
 +++ b/src/api-slots.h
 @@ -1,2 +1,7 @@
@@ -367,12 +367,12 @@ index dc4472d..a25d234 100644
 +/* Shared by the C dispatch bound and the assembly stub table.
 + * api_stub_capacity in api.c rejects a table larger than this limit. */
 +#if W16_SMALL_API == 2
-+#define W16_API_SLOTS 312
++#define W16_API_SLOTS 314
 +#else
 +#define W16_API_SLOTS 451
 +#endif
 diff --git a/src/api.c b/src/api.c
-index bcfeac8..031d17e 100755
+index bcfeac8..0391691 100755
 --- a/src/api.c
 +++ b/src/api.c
 @@ -13,13 +13,15 @@
@@ -423,7 +423,15 @@ index bcfeac8..031d17e 100755
  u32 u_RegisterClass(u16, u16), u_DefWindowProc(u16, u16), u_GetMessage(u16, u16), u_TranslateMessage(u16, u16);
  u32 u_ValidateRect(u16, u16),u_GetUpdateRect(u16,u16);
  u32 u_DispatchMessage(u16, u16), u_UpdateWindow(u16, u16), u_InvalidateRect(u16, u16), u_LoadCursor(u16, u16);
-@@ -118,9 +137,12 @@ u32 g_SaveDC(u16,u16),g_RestoreDC(u16,u16),g_GetROP2(u16,u16);
+@@ -82,6 +101,7 @@ u32 g_GetBkColor(u16,u16), g_Escape(u16,u16);
+ u32 g_SetBkColor(u16, u16), g_SetBkMode(u16, u16), g_SetTextColor(u16, u16), g_LineTo(u16, u16), g_MoveTo(u16, u16);
+ u32 g_SetPolyFillMode(u16, u16), g_ExtFloodFill(u16, u16), g_Polyline(u16, u16), g_Polygon(u16, u16), g_RoundRect(u16, u16), g_Ellipse(u16, u16), g_Rectangle(u16, u16), g_TextOut(u16, u16), g_SelectObject(u16, u16), g_CreatePen(u16, u16);
+ u32 g_CreateBrushIndirect(u16,u16);
++u32 g_CreatePenIndirect(u16,u16),g_GetViewportExt(u16,u16);
+ u32 g_CreateSolidBrush(u16, u16), g_DeleteObject(u16, u16), g_GetStockObject(u16, u16);
+ u32 k_GetWinFlags(u16, u16), k_LockSegment(u16, u16), k_UnlockSegment(u16, u16), k_MakeProcInstance(u16, u16);
+ u32 k_FreeProcInstance(u16, u16), u_DialogBox(u16, u16), u_EndDialog(u16, u16), u_SetDlgItemText(u16, u16);
+@@ -118,9 +138,12 @@ u32 g_SaveDC(u16,u16),g_RestoreDC(u16,u16),g_GetROP2(u16,u16);
  u32 g_CreateFont(u16,u16),g_SetROP2(u16, u16), g_CreateDC(u16, u16), g_CreateFontIndirect(u16, u16), g_DeleteDC(u16, u16);
  u32 g_GetDeviceCaps(u16, u16), g_GetTextMetrics(u16, u16), g_AddFontResource(u16, u16), g_RemoveFontResource(u16, u16);
  u32 g_GetMapMode(u16,u16),g_GetTextColor(u16,u16);
@@ -436,7 +444,7 @@ index bcfeac8..031d17e 100755
  u32 k_GetModuleHandle(u16,u16),k_GetNumTasks(u16,u16),k_GetDriveType(u16,u16),k_GetCurrentTask(u16,u16);
  u32 k_GetCurPID(u16,u16);
  u32 k_GetWindowsDirectory(u16,u16),u_ExitWindows(u16,u16),k_WinExec(u16,u16);
-@@ -169,40 +191,54 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -169,40 +192,54 @@ const struct api W16_RO_FAR api_table[] = {
      { B,5,W16_RO_STRING("AnsiToOem"),8,0,H(k_AnsiToOem) },
      { B,6,W16_RO_STRING("OemToAnsi"),8,0,H(k_OemToAnsi) },
      { B,129,W16_RO_STRING("VkKeyScan"),2,0,H(k_VkKeyScan) },
@@ -492,7 +500,7 @@ index bcfeac8..031d17e 100755
      { K,6,W16_RO_STRING("LocalReAlloc"),6,0,H(k_LocalReAlloc) },
      { K,15,W16_RO_STRING("GlobalAlloc"),6,0,H(k_GlobalAlloc) },
      { K,16,W16_RO_STRING("GlobalReAlloc"),8,0,H(k_GlobalReAlloc) },
-@@ -216,27 +252,39 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -216,27 +253,39 @@ const struct api W16_RO_FAR api_table[] = {
      { U,76,W16_RO_STRING("PtInRect"),8,0,H(u_PtInRect) },
      { U,79,W16_RO_STRING("IntersectRect"),12,0,H(u_IntersectRect) },
      { U,82,W16_RO_STRING("InvertRect"),6,0,H(u_InvertRect) },
@@ -537,7 +545,7 @@ index bcfeac8..031d17e 100755
      { K,  18, W16_RO_STRING("GlobalLock"),        2, 0, H(k_GlobalLock) },
      { K,  19, W16_RO_STRING("GlobalUnlock"),      2, 0, H(k_GlobalUnlock) },
      { K,  54, W16_RO_STRING("GetInstanceData"),   6, 0, H(k_GetInstanceData) },
-@@ -246,6 +294,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -246,6 +295,7 @@ const struct api W16_RO_FAR api_table[] = {
      { K,  57, W16_RO_STRING("GetProfileInt"),    10, 0, H(k_GetProfileInt) },
      { K,  58, W16_RO_STRING("GetProfileString"), 18, 0, H(k_GetProfileString) },
      { K,  59, W16_RO_STRING("WriteProfileString"), 12, 0, H(k_WriteProfileString) },
@@ -545,7 +553,7 @@ index bcfeac8..031d17e 100755
      { K,  60, W16_RO_STRING("FindResource"),     10, 0, H(k_FindResource) },
      { K,  61, W16_RO_STRING("LoadResource"),      4, 0, H(k_LoadResource) },
      { K,  62, W16_RO_STRING("LockResource"),      2, 0, H(k_GlobalLock) },
-@@ -253,6 +302,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -253,6 +303,7 @@ const struct api W16_RO_FAR api_table[] = {
      { K,  88, W16_RO_STRING("lstrcpy"),           8, 0, H(k_lstrcpy) },
      { K,  89, W16_RO_STRING("lstrcat"),           8, 0, H(k_lstrcat) },
      { K,  90, W16_RO_STRING("lstrlen"),           4, 0, H(k_lstrlen) },
@@ -553,7 +561,7 @@ index bcfeac8..031d17e 100755
      { K,  30, W16_RO_STRING("WaitEvent"),         2, 0, H(k_WaitEvent) },
      { K,  48, W16_RO_STRING("GetModuleUsage"),    2, 0, H(k_GetModuleUsage) },
      { K,  49, W16_RO_STRING("GetModuleFileName"), 8, 0, H(k_GetModuleFileName) },
-@@ -277,6 +327,18 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -277,6 +328,18 @@ const struct api W16_RO_FAR api_table[] = {
      { K, 194, W16_RO_STRING("__F000H"),           0, API_CONST, 0, 0xF000 },
      { K, 195, W16_RO_STRING("__C000H"),           0, API_CONST, 0, 0xC000 },
      /* USER */
@@ -572,7 +580,7 @@ index bcfeac8..031d17e 100755
      { U,   1, W16_RO_STRING("MessageBox"),       12, 0, H(u_MessageBox) },
      { U,   5, W16_RO_STRING("InitApp"),           2, 0, H(u_InitApp) },
      { U,  10, W16_RO_STRING("SetTimer"),         10, 0, H(u_SetTimer) },
-@@ -284,7 +346,9 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -284,7 +347,9 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  18, W16_RO_STRING("SetCapture"),        2, 0, H(u_SetCapture) },
      { U,  19, W16_RO_STRING("ReleaseCapture"),    0, 0, H(u_ReleaseCapture) },
      { U, 236, W16_RO_STRING("GetCapture"), 0, 0, H(u_GetCapture) },
@@ -582,7 +590,7 @@ index bcfeac8..031d17e 100755
      { U,  21, W16_RO_STRING("GetDoubleClickTime"),0, 0, H(u_GetDoubleClickTime) },
      { U,  22, W16_RO_STRING("SetFocus"),          2, 0, H(u_SetFocus) },
      { U,  23, W16_RO_STRING("GetFocus"), 0, 0, H(u_GetFocus) },
-@@ -294,11 +358,11 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -294,11 +359,11 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  28, W16_RO_STRING("ClientToScreen"),    6, 0, H(u_ClientToScreen) },
      { U,  31, W16_RO_STRING("IsIconic"),          2, 0, H(u_IsIconic) },
      { U, 156, W16_RO_STRING("GetSystemMenu"), 4, 0, H(u_GetSystemMenu) },
@@ -596,7 +604,7 @@ index bcfeac8..031d17e 100755
      { U,   6, W16_RO_STRING("PostQuitMessage"),   2, 0, H(u_PostQuitMessage) },
      { U,  33, W16_RO_STRING("GetClientRect"),     6, 0, H(u_GetClientRect) },
      { U,  48, W16_RO_STRING("IsChild"), 4, 0, H(u_IsChild) },
-@@ -316,7 +380,9 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -316,7 +381,9 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  57, W16_RO_STRING("RegisterClass"),     4, 0, H(u_RegisterClass) },
      { U,  58, W16_RO_STRING("GetClassName"),      8, 0, H(u_GetClassName) },
      { U,  69, W16_RO_STRING("SetCursor"),         2, 0, H(u_SetCursor) },
@@ -606,7 +614,7 @@ index bcfeac8..031d17e 100755
      { U, 17, W16_RO_STRING("GetCursorPos"), 4, 0, H(u_GetCursorPos) },
      { U,  70, W16_RO_STRING("SetCursorPos"),      4, 0, H(u_SetCursorPos) },
      { U,  71, W16_RO_STRING("ShowCursor"),        2, 0, H(u_ShowCursor) },
-@@ -328,21 +394,20 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -328,21 +395,20 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  77, W16_RO_STRING("OffsetRect"),        8, 0, H(u_OffsetRect) },
      { U,  78, W16_RO_STRING("InflateRect"),       8, 0, H(u_InflateRect) },
      { U,  81, W16_RO_STRING("FillRect"),          8, 0, H(u_FillRect) },
@@ -636,7 +644,7 @@ index bcfeac8..031d17e 100755
      { U, 108, W16_RO_STRING("GetMessage"),       10, 0, H(u_GetMessage) },
      { U, 109, W16_RO_STRING("PeekMessage"),      12, 0, H(u_PeekMessage) },
      { U, 110, W16_RO_STRING("PostMessage"),      10, 0, H(u_PostMessage) },
-@@ -361,34 +426,40 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -361,36 +427,43 @@ const struct api W16_RO_FAR api_table[] = {
      { U, 171, W16_RO_STRING("WinHelp"),          12, 0, H(u_WinHelp) },
      { U, 173, W16_RO_STRING("LoadCursor"),        6, 0, H(u_LoadCursor) },
      { U, 174, W16_RO_STRING("LoadIcon"),          6, 0, H(u_LoadIcon) },
@@ -680,8 +688,11 @@ index bcfeac8..031d17e 100755
 +#endif
      { G,  60, W16_RO_STRING("CreatePatternBrush"), 2, 0, H(g_CreatePatternBrush) },
      { G,  61, W16_RO_STRING("CreatePen"),         8, 0, H(g_CreatePen) },
++    { G,  62, W16_RO_STRING("CreatePenIndirect"), 4, 0, H(g_CreatePenIndirect) },
      { G,  66, W16_RO_STRING("CreateSolidBrush"),  4, 0, H(g_CreateSolidBrush) },
-@@ -404,66 +475,85 @@ const struct api W16_RO_FAR api_table[] = {
+     { G,  68, W16_RO_STRING("DeleteDC"),          2, 0, H(g_DeleteDC) },
+     { G,  69, W16_RO_STRING("DeleteObject"),      2, 0, H(g_DeleteObject) },
+@@ -404,66 +477,86 @@ const struct api W16_RO_FAR api_table[] = {
      { G,  93, W16_RO_STRING("GetTextMetrics"),    6, 0, H(g_GetTextMetrics) },
      { G, 119, W16_RO_STRING("AddFontResource"),   4, 0, H(g_AddFontResource) },
      { G, 128, W16_RO_STRING("MulDiv"), 6, 0, H(g_MulDiv) },
@@ -698,6 +709,7 @@ index bcfeac8..031d17e 100755
      { G, 351, W16_RO_STRING("ExtTextOut"),       22, 0, H(g_ExtTextOut) },
      { G, 75, W16_RO_STRING("GetBkColor"), 2, 0, H(g_GetBkColor) },
      { G,97,W16_RO_STRING("GetWindowOrg"),2,0,H(g_GetWindowOrg) },
++    { G,94,W16_RO_STRING("GetViewportExt"),2,0,H(g_GetViewportExt) },
      { G,95,W16_RO_STRING("GetViewportOrg"),2,0,H(g_GetViewportOrg) },
      { K,97,W16_RO_STRING("GetTempFileName"),12,0,H(k_GetTempFileName) },
 +    { K, 94, W16_RO_STRING("DefineHandleTable"), 2, 0, H(k_DefineHandleTable) },
@@ -776,7 +788,7 @@ index bcfeac8..031d17e 100755
      { K,  50, W16_RO_STRING("GetProcAddress"), 6, 0, H(k_GetProcAddress) },
      { K, 74, W16_RO_STRING("OpenFile"), 10, 0, H(k_OpenFile) },
      { K, 81, W16_RO_STRING("_lclose"), 2, 0, H(k_lclose) },
-@@ -477,6 +567,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -477,6 +570,7 @@ const struct api W16_RO_FAR api_table[] = {
  
      { K,  25, W16_RO_STRING("GlobalCompact"), 4, 0, H(k_GlobalCompact) },
      { K, 169, W16_RO_STRING("GetFreeSpace"), 2, 0, H(k_GetFreeSpace) },
@@ -784,7 +796,7 @@ index bcfeac8..031d17e 100755
      { P,   2, W16_RO_STRING("VCREATEBITMAP"), 0, API_MISSING, 0 },
      { P,   3, W16_RO_STRING("GETVCACHEDC"), 0, API_MISSING, 0 },
      { P,   4, W16_RO_STRING("VPATBLT"), 0, API_MISSING, 0 },
-@@ -485,6 +576,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -485,6 +579,7 @@ const struct api W16_RO_FAR api_table[] = {
      { P,   7, W16_RO_STRING("VDELETEOBJECT"), 0, API_MISSING, 0 },
      { P,   8, W16_RO_STRING("DISCARDBAND"), 0, API_MISSING, 0 },
      { U,  16, W16_RO_STRING("CLIPCURSOR"), 0, API_MISSING, 0 },
@@ -792,7 +804,7 @@ index bcfeac8..031d17e 100755
      { U,  17, W16_RO_STRING("GETCURSORPOS"), 0, API_MISSING, 0 },
      { U,  45, W16_RO_STRING("BringWindowToTop"), 2, 0, H(u_BringWindowToTop) },
      { U,  47, W16_RO_STRING("IsWindow"), 2, 0, H(u_IsWindow) },
-@@ -493,15 +585,14 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -493,15 +588,14 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  60, W16_RO_STRING("GetActiveWindow"), 0, 0, H(u_GetActiveWindow) },
      { U,61,W16_RO_STRING("ScrollWindow"),14,0,H(u_ScrollWindow) },
      { U,  62, W16_RO_STRING("SetScrollPos"), 8, 0, H(u_SetScrollPos) },
@@ -812,7 +824,7 @@ index bcfeac8..031d17e 100755
      { U, 104, W16_RO_STRING("MESSAGEBEEP"), 0, API_MISSING, 0 },
      { U, 111, W16_RO_STRING("SendMessage"), 10, 0, H(u_SendMessage) },
      { U, 119, W16_RO_STRING("GetMessagePos"), 0, 0, H(u_GetMessagePos) },
-@@ -530,27 +621,32 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -530,27 +624,32 @@ const struct api W16_RO_FAR api_table[] = {
      { U, 165, W16_RO_STRING("SetCaretPos"), 4, 0, H(u_SetCaretPos) },
      { U, 166, W16_RO_STRING("HideCaret"), 2, 0, H(u_HideCaret) },
      { U, 167, W16_RO_STRING("ShowCaret"), 2, 0, H(u_ShowCaret) },
@@ -849,7 +861,7 @@ index bcfeac8..031d17e 100755
      { S, 1, W16_RO_STRING("OpenSound"), 0, 0, H(s_OpenSound) },
      { S, 2, W16_RO_STRING("CloseSound"), 0, 0, H(s_CloseSound) },
      { S, 4, W16_RO_STRING("SetVoiceNote"), 8, 0, H(s_Unavailable) },
-@@ -559,13 +655,11 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -559,13 +658,11 @@ const struct api W16_RO_FAR api_table[] = {
      { S, 10, W16_RO_STRING("StopSound"), 0, 0, H(s_Unavailable) },
      { K, 1, W16_RO_STRING("FatalExit"), 2, 0, H(k_FatalExit) },
      { K, 137, W16_RO_STRING("FatalAppExit"), 6, 0, H(k_FatalAppExit) },
@@ -864,7 +876,7 @@ index bcfeac8..031d17e 100755
      { K, 157, W16_RO_STRING("GetCurPID"), 4, API_RAW, H(k_GetCurPID) },
      { U, 432, W16_RO_STRING("AnsiLower"), 4, 0, H(u_AnsiLower) },
      { U, 433, W16_RO_STRING("IsCharAlpha"), 2, 0, H(u_IsCharAlpha) },
-@@ -573,40 +667,33 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -573,40 +670,33 @@ const struct api W16_RO_FAR api_table[] = {
      { U, 437, W16_RO_STRING("AnsiUpperBuff"), 6, 0, H(u_AnsiUpperBuff) },
      { U, 46, W16_RO_STRING("GetParent"), 2, 0, H(u_GetParent) },
      { U, 262, W16_RO_STRING("GetWindow"), 4, 0, H(u_GetWindow) },
@@ -913,7 +925,7 @@ index bcfeac8..031d17e 100755
  };
  const int api_count = sizeof(api_table) / sizeof(api_table[0]);
  typedef char api_stub_capacity[(sizeof(api_table)/sizeof(api_table[0])<=W16_API_SLOTS)?1:-1];
-@@ -614,13 +701,24 @@ typedef char api_stub_capacity[(sizeof(api_table)/sizeof(api_table[0])<=W16_API_
+@@ -614,13 +704,24 @@ typedef char api_stub_capacity[(sizeof(api_table)/sizeof(api_table[0])<=W16_API_
  /* Names of common Windows 3.0 entry points this layer does NOT implement, for diagnostics only. */
  struct known { u8 mod; u16 ord; const char W16_RO_FAR *name; };
  static const struct known W16_RO_FAR known_names[] = {
@@ -938,7 +950,7 @@ index bcfeac8..031d17e 100755
      for (i = 0; i < api_count; i++)
          if (api_table[i].mod == mod && api_table[i].ord == ord &&
              (!(api_table[i].flags & API_MISSING) || opt_missing))
-@@ -643,7 +741,7 @@ int api_find_name(int mod, const char *name)
+@@ -643,7 +744,7 @@ int api_find_name(int mod, const char *name)
  {
      int i;
      for (i = 0; i < api_count; i++)
@@ -947,7 +959,7 @@ index bcfeac8..031d17e 100755
              (!(api_table[i].flags & API_MISSING) || opt_missing))
              return i;
      if(mod==MOD_GDI&&ieq(rectvisible_old,name))return api_find_ord(mod,104);
-@@ -708,6 +806,18 @@ int api_target(int idx, u16 *seg, u16 *off)
+@@ -708,6 +809,18 @@ int api_target(int idx, u16 *seg, u16 *off)
  
  /* Called from thunk.S on the loader stack. The app frame at w16_app_ss:w16_app_sp is
   * DI SI DS BP IP CS, then the arguments. Pops Pascal arguments by moving the frame up. */
@@ -966,7 +978,7 @@ index bcfeac8..031d17e 100755
  u32 W16_CDECL w16_api_dispatch(u16 idx)
  {
      const struct api W16_RO_FAR *a;
-@@ -725,6 +835,14 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
+@@ -725,6 +838,14 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
                   rd16(ss,sp+18),rd16(ss,sp+20),rd16(ss,sp+22));
          w16_exit16(W16_EIMPORT); return W16_EIMPORT;
      }
@@ -981,7 +993,7 @@ index bcfeac8..031d17e 100755
      w16_ret_bx = 0;
      w16_ret_cx = 0;
      w16_ret_es = ss;
-@@ -746,6 +864,9 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
+@@ -746,6 +867,9 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
  #else
      r = a->fn(ss, (u16)(sp + 12));
  #endif
@@ -991,7 +1003,7 @@ index bcfeac8..031d17e 100755
  #ifndef W16_COMPACT_LOG
      if (opt_trace && !r && a->mod == MOD_USER && a->ord == 175 && sp <= 0xffe8u)
          wlog("w16: LoadBitmap failed name=%04x:%04x instance=%04x\n",rd16(ss,sp+14),rd16(ss,sp+12),rd16(ss,sp+16));
-@@ -768,6 +889,20 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
+@@ -768,6 +892,20 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
          wlog("w16: stretch xy=%d,%d d=%dx%d rop=%08lx result=%lu\n",
               (i16)rd16(ss,sp+32),(i16)rd16(ss,sp+30),(i16)rd16(ss,sp+28),(i16)rd16(ss,sp+26),
               (unsigned long)rd32(ss,sp+12),(unsigned long)r);
@@ -1494,7 +1506,7 @@ index 8bb366c..3cf86f9 100644
  static int span(u16 s,u16 o,u16 n)
  {return (s||o)&&(u32)o+n<=65536UL&&((u32)s<<4)+o+n<=0x100000UL;}
 diff --git a/src/gdi.c b/src/gdi.c
-index ab4f5f6..cdf070c 100644
+index ab4f5f6..cda6b28 100644
 --- a/src/gdi.c
 +++ b/src/gdi.c
 @@ -18,8 +18,6 @@
@@ -1514,7 +1526,37 @@ index ab4f5f6..cdf070c 100644
  #define g_GetNearestColor w16_doc_g_GetNearestColor
  #endif
  #if W16_NATIVE_OVL >= 3 && !defined(W16_HOST)
-@@ -1306,6 +1303,17 @@ u32 g_MulDiv(u16 ss,u16 ap)
+@@ -470,13 +467,25 @@ u32 g_GetStockObject(u16 ss, u16 ap)
+ /* CreateSolidBrush(crColor) */
+ u32 g_CreateSolidBrush(u16 ss, u16 ap) { return obj_new(OBJ_BRUSH, AL(0), 0, 0); }
+ 
+-/* CreatePen(fnPenStyle, nWidth, crColor) */
+-u32 g_CreatePen(u16 ss, u16 ap)
++static u16 create_pen(u16 style,u16 width,u32 color)
+ {
+-    u16 style = AW(6), width = AW(4);
+     if (style != 0 && style != PS_NULL)
+         vlog("w16: CreatePen style %u drawn as a solid line\n", style);
+-    return obj_new(OBJ_PEN, AL(0), style, width);
++    return obj_new(OBJ_PEN,color,style,width);
++}
++u32 g_CreatePen(u16 ss,u16 ap)
++{
++    return create_pen(AW(6),AW(4),AL(0));
++}
++
++/* LOGPEN16 contains style, a POINT16 width (only x is used), and color. */
++u32 g_CreatePenIndirect(u16 ss,u16 ap)
++{
++    u16 seg,off;
++    if(ap>0xfffcu)return 0;
++    off=AW(0);seg=AW(2);
++    if(!(seg||off) || off>0xfff6u || ((u32)seg<<4)+off+10>0x100000UL)return 0;
++    return create_pen(rd16(seg,off),rd16(seg,off+2),rd32(seg,off+6));
+ }
+ 
+ /* Validate ownership transfer, or release an unselected clipboard object. */
+@@ -1306,6 +1315,17 @@ u32 g_MulDiv(u16 ss,u16 ap)
  }
  
  /* SetTextAlign(hdc, wFlags) */
@@ -2145,6 +2187,25 @@ index 687a24a..2bcbe5b 100755
  #ifdef W16_STARTUP_TRACE
      wlog("w16: GrOpen completed\n");
  #endif
+diff --git a/src/mapping.c b/src/mapping.c
+index 7876277..04cfeec 100644
+--- a/src/mapping.c
++++ b/src/mapping.c
+@@ -78,6 +78,14 @@ u32 g_SetViewportOrg(u16 ss,u16 ap){return set_pair(ss,ap,1,0);}
+ u32 g_SetWindowExt(u16 ss,u16 ap){return set_pair(ss,ap,0,1);}
+ u32 g_SetViewportExt(u16 ss,u16 ap){return set_pair(ss,ap,1,1);}
+ u32 g_GetWindowOrg(u16 ss,u16 ap){struct dc*d=dc_get(AW(0));return d?pack(d->wx,d->wy):bitmap_origin(AW(0),0,0,0,0);}
++u32 g_GetViewportExt(u16 ss,u16 ap)
++{
++    struct dc *d;
++    if(ap>0xfffeu)return 0;
++    d=dc_get(AW(0));
++    /* Memory DCs in W16 support only the default text mapping. */
++    return d?pack(d->vex,d->vey):(bitmap_rop2(AW(0),0)?pack(1,1):0);
++}
+ u32 g_GetViewportOrg(u16 ss,u16 ap){struct dc*d=dc_get(AW(0));return d?pack(d->vx,d->vy):bitmap_origin(AW(0),0,1,0,0);}
+ 
+ #if !W16_RM_CLIP
 diff --git a/src/menu.c b/src/menu.c
 index f224021..8930fc5 100755
 --- a/src/menu.c

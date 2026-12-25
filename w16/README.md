@@ -4,7 +4,7 @@
 
 This experimental patch changes **W16 only**. Apply it in a fresh checkout for a disposable ELKS guest. It narrows the API table and native overlays even if the small-profile flag is subsequently disabled. Start from another clean checkout for a general-purpose build. Keep installed EPT files and hardware boot settings separate.
 
-[Experiment 37](../native.md#experiment-37-which-code-can-w16-release) uses revision 89. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
+[Experiment 39](../native.md#experiment-39-two-graphics-calls-and-the-remaining-imports) uses revision 92. [Revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) covers experiments 37 and 38. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
 
 ## Host build
 
@@ -83,6 +83,8 @@ From an empty directory on the host, run `python3 /path/to/probe/native.py` then
 The [keyboard test](../native.md#experiment-24-isolating-the-keyboard) uses a third generator. Run `python3 /path/to/probe/keys.py` from an empty directory. In the guest, run `w16 -t -P 2 -X keys.exe 2>log`, type `ab3` and press `q`. Expect the text on screen and exit 0 in the log.
 
 For the [multiline control test](../native.md#independent-checks), run `python3 /path/to/probe/keys.py edit` on the host. Copy the resulting independent probe to the guest, run `w16 -t -P 2 -X edit.exe 2>log`, check for A and B on separate lines and press `q`. Check that the confirmation appears and press Enter. Expect exit 0.
+
+For the [graphics probe](../native.md#testing-gdi-without-word), run `python3 /path/to/probe/keys.py draw` on the host. In the guest run `w16 -t -P 2 -X draw.exe 2>log`. Expect exit 0 in the log.
 
 ## Limits
 

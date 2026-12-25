@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–38 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–39 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -573,7 +573,7 @@ The W16 bank counter does not include failures to load the application's own seg
 
 During one session Word asked for the largest available block. W16 reported 1,424 bytes. The allocation routine could release idle code to satisfy a request, but `GlobalCompact(0)` measured space with that code still in RAM.
 
-In [revision 89](w16/README.md), the experimental `-P` plus `-X` path first releases idle code and then asks the allocator how large a block it can actually supply. It leaves locked code, active callers and data in place. It does not rearrange live segments.
+In [revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16), the experimental `-P` plus `-X` path first releases idle code and then asks the allocator how large a block it can actually supply. It leaves locked code, active callers and data in place. It does not rearrange live segments.
 
 ### An independent check
 
@@ -624,3 +624,31 @@ Shrinking the W16 heap also had a cost. At 17 KiB, the first save succeeded, but
 ![Word reports insufficient memory during startup with the 15 KiB W16 heap](images/heap15.png)
 
 The 15 KiB run returned code 0. That is why the test checks the title, visible text and saved file in addition to the return code.
+
+## Experiment 39. Two graphics calls and the remaining imports
+
+[Revision 92](w16/README.md) binds **242 of 267** distinct imports from the private Word build. In a diagnostic copy of revision 89 I printed the module and ordinal of each unresolved import as the loader set up its stop entries. I matched the 27 pairs against the [original import survey](imports.md). Two now bind. The new loader reports 25 remaining stops.
+
+### Testing GDI without Word
+
+* **GDI.62 CreatePenIndirect** reads a ten-byte Win16 pen description and uses W16's existing pen allocator. It rejects a null address, an offset that would wrap and a range ending beyond 1 MiB. Pen style support is still limited.
+* **GDI.94 GetViewportExt** returns the viewport width and height in AX and DX. W16 supports a fixed 1 by 1 mapping on memory device contexts. The test sets a display context to 37 by −19 to exercise both halves of the return value.
+
+I checked the [Win16 calling conventions](https://github.com/wine-mirror/wine/blob/master/dlls/gdi.exe16/gdi.exe16.spec), [pen structure](https://github.com/wine-mirror/wine/blob/master/include/wine/wingdi16.h) and [viewport return format](https://github.com/wine-mirror/wine/blob/master/dlls/gdi.exe16/gdi.c#L1663-L1670) against Wine. The [independent 8086 probe](probe/draw.asm) also selects the new pen, restores the previous one, deletes the new object and checks the stack pointer. This checks object handling. It does not measure the rendered line width or colour.
+
+| Revision 89 | Revision 92 |
+| --- | --- |
+| ![The W16 stop entry reports GDI.94 and exit 13](images/gdi89.png) | ![The same graphics probe binds and returns 0 on revision 92](images/gdi92.png) |
+
+I compared the probe files on the test disks. The same executable passed with both keyboard drivers on revision 92. The five W16 code banks matched the linked image, and all 99 loader cases, ten other host suites and nine previous guest checks gave their expected results.
+
+### Which calls still stop?
+
+The loader in this configuration can start Word with unresolved imports. It stops on a call through one of these entries. A resolved entry can also be incomplete. The binding count is not a percentage of Word features supported.
+
+| Module | Remaining ordinals and names |
+| --- | --- |
+| GDI | 40 FillRgn, 42 InvertRgn, 125 CreateMetaFile, 126 CloseMetaFile, 127 DeleteMetaFile, 133 GetEnvironment, 175 EnumMetaFile, 176 PlayMetaFileRecord, 352 GetPhysicalFontHandle |
+| KERNEL | 110 PatchCodeHandle |
+| KEYBOARD | 4 ToAscii |
+| USER | 11 SetSystemTimer, 123 CallMsgFilter, 126 InvalidateRgn, 182 KillSystemTimer, 185 GrayString, 187 EndMenu, 223 SetKeyboardState, 227 GetNextDlgGroupItem, 233 SetParent, 234 UnhookWindowsHook, 235 DefHookProc, 271 GlobalGetAtomName, 306 MenuWndProc, 336 LoadCursorIconHandler |

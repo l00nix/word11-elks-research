@@ -11,7 +11,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
-[Revision 89 W16 patch](w16/README.md) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
+[Revision 92 W16 patch](w16/README.md) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
 ![Word for Windows 1.1a displaying the two-line document in QEMU after a fresh boot](images/again.png)
 

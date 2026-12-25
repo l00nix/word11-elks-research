@@ -1,4 +1,4 @@
-"""Generate the keyboard or multiline control probe for the experimental W16 build."""
+"""Generate the keyboard, graphics or multiline control probe for the experimental W16 build."""
 from pathlib import Path
 import re
 import sys
@@ -6,10 +6,9 @@ from struct import pack, pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
-if sys.argv[1:] not in ([], ['edit']):
-    raise SystemExit('usage: keys.py [edit]')
-edit = len(sys.argv) == 2
-stem = 'edit' if edit else 'keys'
+if sys.argv[1:] not in ([], ['edit'], ['draw']):
+    raise SystemExit('usage: keys.py [edit|draw]')
+stem = sys.argv[1] if len(sys.argv) == 2 else 'keys'
 with TemporaryDirectory() as temp:
     binary = Path(temp) / 'keys.bin'
     run(['nasm','-f','bin',Path(__file__).with_name(stem + '.asm'),'-o',binary],check=True)
@@ -33,11 +32,13 @@ pack_into('<4H',image,128,32,512,65,512)
 pack_into('<4H',image,136,64,len(code),0x140,len(code))
 pack_into('<HH',image,152,0,5)
 image[156:165] = b'\x04USER\x03GDI'
-if edit:
+if stem == 'edit':
     pack_into('<H', image, 64+16, 4096)  # local heap for the edit buffer
     data = [(112,b'EditTest'), (128,b'W16 multiline check'),
             (160,b'Read back A and B. Quit with q'), (275,b'EDIT'),
             (400,b'Two lines verified. Press Enter.')]
+elif stem == 'draw':
+    data = []
 else:
     data = [(112,b'KeyCheck'), (128,b'W16 input check'),
             (160,b'Type a b 3 without spaces then q'), (224,b'Input: ')]
