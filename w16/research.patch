@@ -32,6 +32,105 @@ index 17d733b..1cf0e1f 100755
  $(OBJS) $(addprefix .ro/,$(OBJS)): .rm-entry
  .PHONY: force-rm-entry
  .rm-entry: force-rm-entry
+diff --git a/src/ansistr.c b/src/ansistr.c
+index ed9520a..b81e503 100644
+--- a/src/ansistr.c
++++ b/src/ansistr.c
+@@ -4,15 +4,6 @@
+ #include "w16.h"
+ #if W16_NATIVE_OVL == 4 && !defined(W16_HOST)
+ #define u_IsTwoByteCharPrefix w16_doc_u_IsTwoByteCharPrefix
+-#define u_AnsiNext w16_doc_u_AnsiNext
+-#define u_AnsiPrev w16_doc_u_AnsiPrev
+-#define u_IsCharAlpha w16_doc_u_IsCharAlpha
+-#define u_IsCharAlphaNumeric w16_doc_u_IsCharAlphaNumeric
+-#define u_AnsiLower w16_doc_u_AnsiLower
+-#define u_AnsiUpper w16_doc_u_AnsiUpper
+-#define u_AnsiUpperBuff w16_doc_u_AnsiUpperBuff
+-#define k_AnsiToOem w16_doc_k_AnsiToOem
+-#define k_OemToAnsi w16_doc_k_OemToAnsi
+ #endif
+ static int readable(u16 s,u16 o)
+ { return (s || o) && ((u32)s<<4)+o<=0xfffffUL; }
+@@ -64,9 +55,9 @@ u32 u_AnsiPrev(u16 ss,u16 ap)
+ 
+ /* Win3.0's built-in English ANSI rules precede the later CP1252 case
+  * additions: the alphabet is ASCII plus Latin-1, excluding multiply/divide. */
+-static int alpha30(u8 c)
++static int ansi_alpha(u8 c)
+ { return (c>='A'&&c<='Z') || (c>='a'&&c<='z') || (c>=0xc0&&c!=0xd7&&c!=0xf7); }
+-static u8 case30(u8 c,int upper)
++static u8 ansi_case(u8 c,int upper)
+ {
+  if(upper) {
+   if((c>='a'&&c<='z') || (c>=0xe0&&c<=0xfe&&c!=0xf7))return c-32;
+@@ -74,18 +65,18 @@ static u8 case30(u8 c,int upper)
+  return c;
+ }
+ u32 u_IsCharAlpha(u16 ss,u16 ap)
+-{ return ap<=0xfffeu && alpha30((u8)AW(0)); }
++{ return ap<=0xfffeu && ansi_alpha((u8)AW(0)); }
+ u32 u_IsCharAlphaNumeric(u16 ss,u16 ap)
+ {
+  u8 c;if(ap>0xfffeu)return 0;c=(u8)AW(0);
+- return alpha30(c) || (c>='0'&&c<='9');
++ return ansi_alpha(c) || (c>='0'&&c<='9');
+ }
+-static u32 case_string30(u16 ss,u16 ap,int upper)
++static u32 ansi_case_string(u16 ss,u16 ap,int upper)
+ {
+  u16 seg,off,end;u32 value;
+  if(ap>0xfffcu)return 0;
+  value=AL(0);off=(u16)value;seg=(u16)(value>>16);
+- if(!seg)return (value&0xff00UL)|case30((u8)off,upper);
++ if(!seg)return (value&0xff00UL)|ansi_case((u8)off,upper);
+  end=off;
+  for(;;) {
+   if(!readable(seg,end))return 0;
+@@ -93,11 +84,11 @@ static u32 case_string30(u16 ss,u16 ap,int upper)
+   if(end==0xffffu)return 0;
+   end++;
+  }
+- while(off!=end){wr8(seg,off,case30(rd8(seg,off),upper));off++;}
++ while(off!=end){wr8(seg,off,ansi_case(rd8(seg,off),upper));off++;}
+  return value;
+ }
+-u32 u_AnsiLower(u16 ss,u16 ap){return case_string30(ss,ap,0);}
+-u32 u_AnsiUpper(u16 ss,u16 ap){return case_string30(ss,ap,1);}
++u32 u_AnsiLower(u16 ss,u16 ap){return ansi_case_string(ss,ap,0);}
++u32 u_AnsiUpper(u16 ss,u16 ap){return ansi_case_string(ss,ap,1);}
+ u32 u_AnsiUpperBuff(u16 ss,u16 ap)
+ {
+  u16 off,seg;u32 n,i;
+@@ -107,7 +98,7 @@ u32 u_AnsiUpperBuff(u16 ss,u16 ap)
+   * Preserve that case only when the full span does not wrap either address. */
+  if(!n)n=65536UL;
+  if(!readable(seg,off) || (u32)off+n>65536UL || ((u32)seg<<4)+off+n>0x100000UL)return 0;
+- for(i=0;i<n;i++)wr8(seg,(u16)(off+i),case30(rd8(seg,(u16)(off+i)),1));
++ for(i=0;i<n;i++)wr8(seg,(u16)(off+i),ansi_case(rd8(seg,(u16)(off+i)),1));
+  return (u16)n;
+ }
+ 
+@@ -150,7 +141,7 @@ static const u8 W16_RO_FAR oem_ansi[256]={
+  0x3f,0xdf,0x3f,0x3f,0x3f,0x3f,0xb5,0x3f,0x3f,0x3f,0x3f,0x3f,0x3f,0x3f,0x3f,0x3f,
+  0x3f,0xb1,0x3f,0x3f,0x3f,0x3f,0xf7,0x3f,0xb0,0x3f,0xb7,0x3f,0x3f,0xb2,0x3f,0xa0,
+ };
+-static u32 codepage_string(u16 ss,u16 ap,const u8 W16_RO_FAR *map)
++static u32 resident_codepage(u16 ss,u16 ap,const u8 W16_RO_FAR *map)
+ {
+  u16 a,b,as,bs,firsta,firstb;u8 c;
+  if(ap>0xfff8u)return 0;
+@@ -170,8 +161,8 @@ static u32 codepage_string(u16 ss,u16 ap,const u8 W16_RO_FAR *map)
+  for(;;){c=rd8(as,a);wr8(bs,b,map[c]);if(!c)break;a++;b++;}
+  return 1;
+ }
+-u32 k_AnsiToOem(u16 ss,u16 ap){return codepage_string(ss,ap,ansi_oem);}
+-u32 k_OemToAnsi(u16 ss,u16 ap){return codepage_string(ss,ap,oem_ansi);}
++u32 k_AnsiToOem(u16 ss,u16 ap){return resident_codepage(ss,ap,ansi_oem);}
++u32 k_OemToAnsi(u16 ss,u16 ap){return resident_codepage(ss,ap,oem_ansi);}
+ 
+ /* wsprintf(lpOutput, lpFormat, ...) - cdecl, all string arguments are far pointers */
+ u32 u_wsprintf(u16 ss, u16 ap)
 diff --git a/src/api-slots.h b/src/api-slots.h
 index dc4472d..63f28d6 100644
 --- a/src/api-slots.h
@@ -41,10 +140,18 @@ index dc4472d..63f28d6 100644
 -#define W16_API_SLOTS 414
 +#define W16_API_SLOTS 448
 diff --git a/src/api.c b/src/api.c
-index bcfeac8..60e1011 100755
+index bcfeac8..300cb45 100755
 --- a/src/api.c
 +++ b/src/api.c
-@@ -41,6 +41,22 @@ u32 k_GetTempDrive(u16,u16),k_GetTempFileName(u16,u16);
+@@ -20,6 +20,7 @@ const char *const w16_modnames[NMODS] = { "KERNEL", "USER", "GDI", "PBRUSH", "SO
+ #else
+ #define H(f) f
+ u32 u_GetWindowDC(u16,u16),u_FlashWindow(u16,u16);
++u32 g_SetRectRgn(u16,u16);
+ u32 g_SelectClipRgn(u16,u16),g_CreateRectRgn(u16,u16),g_CombineRgn(u16,u16);
+ u32 k_GetProcAddress(u16,u16),k_LoadLibrary(u16,u16),k_FreeLibrary(u16,u16);
+ u32 k_AnsiToOem(u16,u16),k_OemToAnsi(u16,u16);
+@@ -41,6 +42,22 @@ u32 k_GetTempDrive(u16,u16),k_GetTempFileName(u16,u16);
  u32 k_OpenFile(u16,u16),k_lclose(u16,u16),k_lread(u16,u16),k_lcreat(u16,u16),k_llseek(u16,u16),k_lopen(u16,u16),k_lwrite(u16,u16);
  u32 k_LocalInit(u16,u16),k_LocalReAlloc(u16,u16),k_LocalCompact(u16,u16);
  u32 k_GetFreeSpace(u16,u16), k_GlobalCompact(u16,u16);
@@ -67,7 +174,23 @@ index bcfeac8..60e1011 100755
  u32 k_GlobalNotify(u16,u16), k_GlobalLRUNewest(u16,u16);
  u32 u_SetDlgItemInt(u16,u16), u_GetDlgItemInt(u16,u16), sh_ShellAbout(u16,u16);
  u32 g_CreateDIBitmap(u16,u16),g_SetDIBitsToDevice(u16,u16);
-@@ -169,6 +185,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -60,6 +77,7 @@ u32 u_DlgDirList(u16,u16),u_DlgDirSelect(u16,u16);
+ u32 u_GetDesktopHwnd(u16,u16);
+ u32 u_InitApp(u16, u16), u_PostQuitMessage(u16, u16), u_GetClientRect(u16, u16), u_BeginPaint(u16, u16);
+ u32 u_OpenIcon(u16, u16), u_EndPaint(u16, u16), u_CreateWindow(u16, u16), u_ShowWindow(u16, u16), u_DestroyWindow(u16, u16);
++u32 u_WaitMessage(u16,u16),u_GetInputState(u16,u16);
+ u32 u_RegisterClass(u16, u16), u_DefWindowProc(u16, u16), u_GetMessage(u16, u16), u_TranslateMessage(u16, u16);
+ u32 u_ValidateRect(u16, u16),u_GetUpdateRect(u16,u16);
+ u32 u_DispatchMessage(u16, u16), u_UpdateWindow(u16, u16), u_InvalidateRect(u16, u16), u_LoadCursor(u16, u16);
+@@ -118,6 +136,7 @@ u32 g_SaveDC(u16,u16),g_RestoreDC(u16,u16),g_GetROP2(u16,u16);
+ u32 g_CreateFont(u16,u16),g_SetROP2(u16, u16), g_CreateDC(u16, u16), g_CreateFontIndirect(u16, u16), g_DeleteDC(u16, u16);
+ u32 g_GetDeviceCaps(u16, u16), g_GetTextMetrics(u16, u16), g_AddFontResource(u16, u16), g_RemoveFontResource(u16, u16);
+ u32 g_GetMapMode(u16,u16),g_GetTextColor(u16,u16);
++u32 g_SetMapperFlags(u16,u16);
+ u32 g_GetNearestColor(u16, u16), g_SetTextAlign(u16, u16), g_GetTextAlign(u16,u16), g_ExtTextOut(u16, u16);
+ u32 g_MulDiv(u16,u16);
+ u32 k_GetModuleUsage(u16, u16);
+@@ -169,6 +188,7 @@ const struct api W16_RO_FAR api_table[] = {
      { B,5,W16_RO_STRING("AnsiToOem"),8,0,H(k_AnsiToOem) },
      { B,6,W16_RO_STRING("OemToAnsi"),8,0,H(k_OemToAnsi) },
      { B,129,W16_RO_STRING("VkKeyScan"),2,0,H(k_VkKeyScan) },
@@ -75,7 +198,7 @@ index bcfeac8..60e1011 100755
      { B,131,W16_RO_STRING("MapVirtualKey"),4,0,H(k_MapVirtualKey) },
      { B,133,W16_RO_STRING("GetKeyNameText"),10,0,H(k_GetKeyNameText) },
      { U,36,W16_RO_STRING("GetWindowText"),8,0,H(u_GetWindowText) },
-@@ -179,21 +196,30 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -179,30 +199,40 @@ const struct api W16_RO_FAR api_table[] = {
      { U,150,W16_RO_STRING("LoadMenu"),6,0,H(u_LoadMenu) },
      { U,158,W16_RO_STRING("SetMenu"),4,0,H(u_SetMenu) },
      { U,286,W16_RO_STRING("GetDesktopWindow"),0,0,H(u_GetDesktopHwnd) },
@@ -101,13 +224,12 @@ index bcfeac8..60e1011 100755
 -    { G,100,W16_RO_STRING("LineDDA"),16,0,H(g_LineDDA) },
 +#endif
  #if W16_RM_CLIP
-+#if !W16_SMALL_API
      { G,44,W16_RO_STRING("SelectClipRgn"),4,0,H(g_SelectClipRgn) },
-+#endif
      { G,47,W16_RO_STRING("CombineRgn"),8,0,H(g_CombineRgn) },
++    { G,172,W16_RO_STRING("SetRectRgn"),10,0,H(g_SetRectRgn) },
      { G,64,W16_RO_STRING("CreateRectRgn"),8,0,H(g_CreateRectRgn) },
      { G,22,W16_RO_STRING("IntersectClipRect"),10,0,H(g_IntersectClipRect) },
-@@ -201,8 +227,10 @@ const struct api W16_RO_FAR api_table[] = {
+     { G,21,W16_RO_STRING("ExcludeClipRect"),10,0,H(g_ExcludeClipRect) },
      { G,77,W16_RO_STRING("GetClipBox"),6,0,H(g_GetClipBox) },
  #endif
      { G,104,W16_RO_STRING("RectVisible"),6,0,H(g_RectVisible) },
@@ -118,7 +240,7 @@ index bcfeac8..60e1011 100755
      { K,6,W16_RO_STRING("LocalReAlloc"),6,0,H(k_LocalReAlloc) },
      { K,15,W16_RO_STRING("GlobalAlloc"),6,0,H(k_GlobalAlloc) },
      { K,16,W16_RO_STRING("GlobalReAlloc"),8,0,H(k_GlobalReAlloc) },
-@@ -216,27 +244,39 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -216,27 +246,39 @@ const struct api W16_RO_FAR api_table[] = {
      { U,76,W16_RO_STRING("PtInRect"),8,0,H(u_PtInRect) },
      { U,79,W16_RO_STRING("IntersectRect"),12,0,H(u_IntersectRect) },
      { U,82,W16_RO_STRING("InvertRect"),6,0,H(u_InvertRect) },
@@ -163,7 +285,7 @@ index bcfeac8..60e1011 100755
      { K,  18, W16_RO_STRING("GlobalLock"),        2, 0, H(k_GlobalLock) },
      { K,  19, W16_RO_STRING("GlobalUnlock"),      2, 0, H(k_GlobalUnlock) },
      { K,  54, W16_RO_STRING("GetInstanceData"),   6, 0, H(k_GetInstanceData) },
-@@ -246,6 +286,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -246,6 +288,7 @@ const struct api W16_RO_FAR api_table[] = {
      { K,  57, W16_RO_STRING("GetProfileInt"),    10, 0, H(k_GetProfileInt) },
      { K,  58, W16_RO_STRING("GetProfileString"), 18, 0, H(k_GetProfileString) },
      { K,  59, W16_RO_STRING("WriteProfileString"), 12, 0, H(k_WriteProfileString) },
@@ -171,7 +293,7 @@ index bcfeac8..60e1011 100755
      { K,  60, W16_RO_STRING("FindResource"),     10, 0, H(k_FindResource) },
      { K,  61, W16_RO_STRING("LoadResource"),      4, 0, H(k_LoadResource) },
      { K,  62, W16_RO_STRING("LockResource"),      2, 0, H(k_GlobalLock) },
-@@ -253,6 +294,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -253,6 +296,7 @@ const struct api W16_RO_FAR api_table[] = {
      { K,  88, W16_RO_STRING("lstrcpy"),           8, 0, H(k_lstrcpy) },
      { K,  89, W16_RO_STRING("lstrcat"),           8, 0, H(k_lstrcat) },
      { K,  90, W16_RO_STRING("lstrlen"),           4, 0, H(k_lstrlen) },
@@ -179,7 +301,7 @@ index bcfeac8..60e1011 100755
      { K,  30, W16_RO_STRING("WaitEvent"),         2, 0, H(k_WaitEvent) },
      { K,  48, W16_RO_STRING("GetModuleUsage"),    2, 0, H(k_GetModuleUsage) },
      { K,  49, W16_RO_STRING("GetModuleFileName"), 8, 0, H(k_GetModuleFileName) },
-@@ -277,6 +319,18 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -277,6 +321,18 @@ const struct api W16_RO_FAR api_table[] = {
      { K, 194, W16_RO_STRING("__F000H"),           0, API_CONST, 0, 0xF000 },
      { K, 195, W16_RO_STRING("__C000H"),           0, API_CONST, 0, 0xC000 },
      /* USER */
@@ -198,7 +320,7 @@ index bcfeac8..60e1011 100755
      { U,   1, W16_RO_STRING("MessageBox"),       12, 0, H(u_MessageBox) },
      { U,   5, W16_RO_STRING("InitApp"),           2, 0, H(u_InitApp) },
      { U,  10, W16_RO_STRING("SetTimer"),         10, 0, H(u_SetTimer) },
-@@ -284,7 +338,9 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -284,7 +340,9 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  18, W16_RO_STRING("SetCapture"),        2, 0, H(u_SetCapture) },
      { U,  19, W16_RO_STRING("ReleaseCapture"),    0, 0, H(u_ReleaseCapture) },
      { U, 236, W16_RO_STRING("GetCapture"), 0, 0, H(u_GetCapture) },
@@ -208,7 +330,7 @@ index bcfeac8..60e1011 100755
      { U,  21, W16_RO_STRING("GetDoubleClickTime"),0, 0, H(u_GetDoubleClickTime) },
      { U,  22, W16_RO_STRING("SetFocus"),          2, 0, H(u_SetFocus) },
      { U,  23, W16_RO_STRING("GetFocus"), 0, 0, H(u_GetFocus) },
-@@ -294,11 +350,11 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -294,11 +352,11 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  28, W16_RO_STRING("ClientToScreen"),    6, 0, H(u_ClientToScreen) },
      { U,  31, W16_RO_STRING("IsIconic"),          2, 0, H(u_IsIconic) },
      { U, 156, W16_RO_STRING("GetSystemMenu"), 4, 0, H(u_GetSystemMenu) },
@@ -222,7 +344,7 @@ index bcfeac8..60e1011 100755
      { U,   6, W16_RO_STRING("PostQuitMessage"),   2, 0, H(u_PostQuitMessage) },
      { U,  33, W16_RO_STRING("GetClientRect"),     6, 0, H(u_GetClientRect) },
      { U,  48, W16_RO_STRING("IsChild"), 4, 0, H(u_IsChild) },
-@@ -316,7 +372,9 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -316,7 +374,9 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  57, W16_RO_STRING("RegisterClass"),     4, 0, H(u_RegisterClass) },
      { U,  58, W16_RO_STRING("GetClassName"),      8, 0, H(u_GetClassName) },
      { U,  69, W16_RO_STRING("SetCursor"),         2, 0, H(u_SetCursor) },
@@ -232,7 +354,7 @@ index bcfeac8..60e1011 100755
      { U, 17, W16_RO_STRING("GetCursorPos"), 4, 0, H(u_GetCursorPos) },
      { U,  70, W16_RO_STRING("SetCursorPos"),      4, 0, H(u_SetCursorPos) },
      { U,  71, W16_RO_STRING("ShowCursor"),        2, 0, H(u_ShowCursor) },
-@@ -328,18 +386,15 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -328,21 +388,20 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  77, W16_RO_STRING("OffsetRect"),        8, 0, H(u_OffsetRect) },
      { U,  78, W16_RO_STRING("InflateRect"),       8, 0, H(u_InflateRect) },
      { U,  81, W16_RO_STRING("FillRect"),          8, 0, H(u_FillRect) },
@@ -257,7 +379,12 @@ index bcfeac8..60e1011 100755
      { U, 107, W16_RO_STRING("DefWindowProc"),    10, 0, H(u_DefWindowProc) },
      { U, 106, W16_RO_STRING("GetKeyState"),       2, 0, H(u_GetKeyState) },
      { U, 192, W16_RO_STRING("InSendMessage"),0,0,H(u_InSendMessage) },
-@@ -361,34 +416,40 @@ const struct api W16_RO_FAR api_table[] = {
++    { U,335,W16_RO_STRING("GetInputState"),0,0,H(u_GetInputState) },
++    { U,112,W16_RO_STRING("WaitMessage"),0,0,H(u_WaitMessage) },
+     { U, 108, W16_RO_STRING("GetMessage"),       10, 0, H(u_GetMessage) },
+     { U, 109, W16_RO_STRING("PeekMessage"),      12, 0, H(u_PeekMessage) },
+     { U, 110, W16_RO_STRING("PostMessage"),      10, 0, H(u_PostMessage) },
+@@ -361,34 +420,40 @@ const struct api W16_RO_FAR api_table[] = {
      { U, 171, W16_RO_STRING("WinHelp"),          12, 0, H(u_WinHelp) },
      { U, 173, W16_RO_STRING("LoadCursor"),        6, 0, H(u_LoadCursor) },
      { U, 174, W16_RO_STRING("LoadIcon"),          6, 0, H(u_LoadIcon) },
@@ -302,7 +429,7 @@ index bcfeac8..60e1011 100755
      { G,  60, W16_RO_STRING("CreatePatternBrush"), 2, 0, H(g_CreatePatternBrush) },
      { G,  61, W16_RO_STRING("CreatePen"),         8, 0, H(g_CreatePen) },
      { G,  66, W16_RO_STRING("CreateSolidBrush"),  4, 0, H(g_CreateSolidBrush) },
-@@ -404,66 +465,84 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -404,66 +469,85 @@ const struct api W16_RO_FAR api_table[] = {
      { G,  93, W16_RO_STRING("GetTextMetrics"),    6, 0, H(g_GetTextMetrics) },
      { G, 119, W16_RO_STRING("AddFontResource"),   4, 0, H(g_AddFontResource) },
      { G, 128, W16_RO_STRING("MulDiv"), 6, 0, H(g_MulDiv) },
@@ -311,6 +438,7 @@ index bcfeac8..60e1011 100755
 +#endif
      { G, 150, W16_RO_STRING("UnrealizeObject"),   2, 0, H(g_UnrealizeObject) },
      { G, 154, W16_RO_STRING("GetNearestColor"),   6, 0, H(g_GetNearestColor) },
++    { G,349,W16_RO_STRING("SetMapperFlags"),6,0,H(g_SetMapperFlags) },
 +#if !W16_SMALL_API
      { G, 346, W16_RO_STRING("SetTextAlign"),      4, 0, H(g_SetTextAlign) },
      { G, 345, W16_RO_STRING("GetTextAlign"),      2, 0, H(g_GetTextAlign) },
@@ -396,7 +524,7 @@ index bcfeac8..60e1011 100755
      { K,  50, W16_RO_STRING("GetProcAddress"), 6, 0, H(k_GetProcAddress) },
      { K, 74, W16_RO_STRING("OpenFile"), 10, 0, H(k_OpenFile) },
      { K, 81, W16_RO_STRING("_lclose"), 2, 0, H(k_lclose) },
-@@ -477,6 +556,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -477,6 +561,7 @@ const struct api W16_RO_FAR api_table[] = {
  
      { K,  25, W16_RO_STRING("GlobalCompact"), 4, 0, H(k_GlobalCompact) },
      { K, 169, W16_RO_STRING("GetFreeSpace"), 2, 0, H(k_GetFreeSpace) },
@@ -404,7 +532,7 @@ index bcfeac8..60e1011 100755
      { P,   2, W16_RO_STRING("VCREATEBITMAP"), 0, API_MISSING, 0 },
      { P,   3, W16_RO_STRING("GETVCACHEDC"), 0, API_MISSING, 0 },
      { P,   4, W16_RO_STRING("VPATBLT"), 0, API_MISSING, 0 },
-@@ -485,6 +565,7 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -485,6 +570,7 @@ const struct api W16_RO_FAR api_table[] = {
      { P,   7, W16_RO_STRING("VDELETEOBJECT"), 0, API_MISSING, 0 },
      { P,   8, W16_RO_STRING("DISCARDBAND"), 0, API_MISSING, 0 },
      { U,  16, W16_RO_STRING("CLIPCURSOR"), 0, API_MISSING, 0 },
@@ -412,7 +540,7 @@ index bcfeac8..60e1011 100755
      { U,  17, W16_RO_STRING("GETCURSORPOS"), 0, API_MISSING, 0 },
      { U,  45, W16_RO_STRING("BringWindowToTop"), 2, 0, H(u_BringWindowToTop) },
      { U,  47, W16_RO_STRING("IsWindow"), 2, 0, H(u_IsWindow) },
-@@ -493,15 +574,14 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -493,15 +579,14 @@ const struct api W16_RO_FAR api_table[] = {
      { U,  60, W16_RO_STRING("GetActiveWindow"), 0, 0, H(u_GetActiveWindow) },
      { U,61,W16_RO_STRING("ScrollWindow"),14,0,H(u_ScrollWindow) },
      { U,  62, W16_RO_STRING("SetScrollPos"), 8, 0, H(u_SetScrollPos) },
@@ -432,7 +560,7 @@ index bcfeac8..60e1011 100755
      { U, 104, W16_RO_STRING("MESSAGEBEEP"), 0, API_MISSING, 0 },
      { U, 111, W16_RO_STRING("SendMessage"), 10, 0, H(u_SendMessage) },
      { U, 119, W16_RO_STRING("GetMessagePos"), 0, 0, H(u_GetMessagePos) },
-@@ -530,27 +610,32 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -530,27 +615,32 @@ const struct api W16_RO_FAR api_table[] = {
      { U, 165, W16_RO_STRING("SetCaretPos"), 4, 0, H(u_SetCaretPos) },
      { U, 166, W16_RO_STRING("HideCaret"), 2, 0, H(u_HideCaret) },
      { U, 167, W16_RO_STRING("ShowCaret"), 2, 0, H(u_ShowCaret) },
@@ -469,7 +597,7 @@ index bcfeac8..60e1011 100755
      { S, 1, W16_RO_STRING("OpenSound"), 0, 0, H(s_OpenSound) },
      { S, 2, W16_RO_STRING("CloseSound"), 0, 0, H(s_CloseSound) },
      { S, 4, W16_RO_STRING("SetVoiceNote"), 8, 0, H(s_Unavailable) },
-@@ -559,13 +644,11 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -559,13 +649,11 @@ const struct api W16_RO_FAR api_table[] = {
      { S, 10, W16_RO_STRING("StopSound"), 0, 0, H(s_Unavailable) },
      { K, 1, W16_RO_STRING("FatalExit"), 2, 0, H(k_FatalExit) },
      { K, 137, W16_RO_STRING("FatalAppExit"), 6, 0, H(k_FatalAppExit) },
@@ -484,7 +612,7 @@ index bcfeac8..60e1011 100755
      { K, 157, W16_RO_STRING("GetCurPID"), 4, API_RAW, H(k_GetCurPID) },
      { U, 432, W16_RO_STRING("AnsiLower"), 4, 0, H(u_AnsiLower) },
      { U, 433, W16_RO_STRING("IsCharAlpha"), 2, 0, H(u_IsCharAlpha) },
-@@ -573,40 +656,33 @@ const struct api W16_RO_FAR api_table[] = {
+@@ -573,40 +661,33 @@ const struct api W16_RO_FAR api_table[] = {
      { U, 437, W16_RO_STRING("AnsiUpperBuff"), 6, 0, H(u_AnsiUpperBuff) },
      { U, 46, W16_RO_STRING("GetParent"), 2, 0, H(u_GetParent) },
      { U, 262, W16_RO_STRING("GetWindow"), 4, 0, H(u_GetWindow) },
@@ -533,7 +661,7 @@ index bcfeac8..60e1011 100755
  };
  const int api_count = sizeof(api_table) / sizeof(api_table[0]);
  typedef char api_stub_capacity[(sizeof(api_table)/sizeof(api_table[0])<=W16_API_SLOTS)?1:-1];
-@@ -614,13 +690,24 @@ typedef char api_stub_capacity[(sizeof(api_table)/sizeof(api_table[0])<=W16_API_
+@@ -614,13 +695,24 @@ typedef char api_stub_capacity[(sizeof(api_table)/sizeof(api_table[0])<=W16_API_
  /* Names of common Windows 3.0 entry points this layer does NOT implement, for diagnostics only. */
  struct known { u8 mod; u16 ord; const char W16_RO_FAR *name; };
  static const struct known W16_RO_FAR known_names[] = {
@@ -558,7 +686,7 @@ index bcfeac8..60e1011 100755
      for (i = 0; i < api_count; i++)
          if (api_table[i].mod == mod && api_table[i].ord == ord &&
              (!(api_table[i].flags & API_MISSING) || opt_missing))
-@@ -643,7 +730,7 @@ int api_find_name(int mod, const char *name)
+@@ -643,7 +735,7 @@ int api_find_name(int mod, const char *name)
  {
      int i;
      for (i = 0; i < api_count; i++)
@@ -567,7 +695,7 @@ index bcfeac8..60e1011 100755
              (!(api_table[i].flags & API_MISSING) || opt_missing))
              return i;
      if(mod==MOD_GDI&&ieq(rectvisible_old,name))return api_find_ord(mod,104);
-@@ -708,6 +795,18 @@ int api_target(int idx, u16 *seg, u16 *off)
+@@ -708,6 +800,18 @@ int api_target(int idx, u16 *seg, u16 *off)
  
  /* Called from thunk.S on the loader stack. The app frame at w16_app_ss:w16_app_sp is
   * DI SI DS BP IP CS, then the arguments. Pops Pascal arguments by moving the frame up. */
@@ -586,7 +714,7 @@ index bcfeac8..60e1011 100755
  u32 W16_CDECL w16_api_dispatch(u16 idx)
  {
      const struct api W16_RO_FAR *a;
-@@ -725,6 +824,14 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
+@@ -725,6 +829,14 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
                   rd16(ss,sp+18),rd16(ss,sp+20),rd16(ss,sp+22));
          w16_exit16(W16_EIMPORT); return W16_EIMPORT;
      }
@@ -601,7 +729,7 @@ index bcfeac8..60e1011 100755
      w16_ret_bx = 0;
      w16_ret_cx = 0;
      w16_ret_es = ss;
-@@ -746,6 +853,9 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
+@@ -746,6 +858,9 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
  #else
      r = a->fn(ss, (u16)(sp + 12));
  #endif
@@ -611,14 +739,14 @@ index bcfeac8..60e1011 100755
  #ifndef W16_COMPACT_LOG
      if (opt_trace && !r && a->mod == MOD_USER && a->ord == 175 && sp <= 0xffe8u)
          wlog("w16: LoadBitmap failed name=%04x:%04x instance=%04x\n",rd16(ss,sp+14),rd16(ss,sp+12),rd16(ss,sp+16));
-@@ -768,6 +878,20 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
+@@ -768,6 +883,20 @@ u32 W16_CDECL w16_api_dispatch(u16 idx)
          wlog("w16: stretch xy=%d,%d d=%dx%d rop=%08lx result=%lu\n",
               (i16)rd16(ss,sp+32),(i16)rd16(ss,sp+30),(i16)rd16(ss,sp+28),(i16)rd16(ss,sp+26),
               (unsigned long)rd32(ss,sp+12),(unsigned long)r);
 +#endif
 +#if W16_PAGER
-+    if(page_diag && opt_trace && ((a->mod==MOD_KERNEL && a->ord>=15 && a->ord<=25) ||
-+       (a->mod==MOD_USER && (a->ord==57||a->ord==41||a->ord==452||a->ord==42||a->ord==5||a->ord==151||a->ord==152||a->ord==153||a->ord==264)))){
++    if(page_diag && opt_trace && ((a->mod==MOD_KERNEL && a->ord>=5 && a->ord<=25) ||
++       (a->mod==MOD_USER && ((a->ord>=133&&a->ord<=136)||a->ord==57||a->ord==41||a->ord==452||a->ord==42||a->ord==5||a->ord==151||a->ord==152||a->ord==153||a->ord==264)))){
 +        u16 k;
 +        wlog("result: %s.%u = %08lx",w16_modnames[a->mod],a->ord,(unsigned long)r);
 +        for(k=0;k<a->argbytes && k<12;k+=2)wlog(" %04x",rd16(ss,sp+12+k));
@@ -633,14 +761,47 @@ index bcfeac8..60e1011 100755
      n = a->argbytes;
      if (n) {
 diff --git a/src/bitmap.c b/src/bitmap.c
-index b4bc209..65d77a8 100644
+index b4bc209..93d77e0 100644
 --- a/src/bitmap.c
 +++ b/src/bitmap.c
-@@ -516,6 +516,48 @@ static void put_rle4_pixel(void *out,u16 x,u16 y,u8 index)
+@@ -20,7 +20,11 @@
+ #include "dib.h"
+ #define BBASE 0x0a00
+ #define DBASE 0x0c00
++#if W16_PAGER
++#define NB 28
++#else
+ #define NB 16
++#endif
+ #define ND 8
+ #define DEFAULT_BITMAP 0x0aff
+ #include "bitmap-storage.h"
+@@ -516,6 +520,69 @@ static void put_rle4_pixel(void *out,u16 x,u16 y,u8 index)
  static u16 old_arrow_bitmap(u16 id)
  {
   GR_SCREEN_INFO si;u16 w,h,x,y,tip,base,tail,half,shaft;int i;
 +#if W16_PAGER
++ if(page_diag && (id==32761u || (id>=32762u&&id<=32765u) ||
++                  (id>=32750u&&id<=32753u) || (id>=32740u&&id<=32743u))){
++  /* 640 x 200 CGA scroll arrows. Each uses a fresh owned bitmap. */
++  int pressed=id<=32743u;
++  u16 dir=(id>=32762u?32765u:id>=32750u?32753u:32743u)-id;
++  w=16;h=9;
++  i=allocate_bitmap(w,h,1);if(i<0)return 0;
++  for(y=0;y<h;y++)for(x=0;x<w;x++){
++   int a=(int)x-pressed,b=(int)y-pressed,ink;
++   if(id==32761u)ink=(x==0||x==15||y==0||y==8);
++   else if(dir<=1){
++    int k=(dir?8-b:b)-2;
++    ink=k>=0&&k<5&&a>=7-k&&a<=8+k;
++   }else{
++    int k=(dir==2?15-a:a)-4;
++    ink=k>=0&&k<7&&b>=4-k/2&&b<=4+k/2;
++   }
++   bitmap_put(&BITMAP(i),x,y,!ink);
++  }
++  BITMAP(i).used=1;return BBASE+2*i;
++ }
 + if(page_diag && id==32758u){
 +  /* Four independently drawn corners of a small monochrome button. */
 +  i=allocate_bitmap(12,12,1);if(i<0)return 0;
@@ -685,6 +846,53 @@ index b4bc209..65d77a8 100644
   if(id!=32762u&&id!=32763u)return 0;
   memset(&si,0,sizeof(si));GrGetScreenInfo(&si);
   if(si.cols<=0||si.rows<=0)return 0;
+@@ -543,6 +610,9 @@ u32 u_LoadBitmap(u16 ss,u16 ap)
+  int rle=0;
+ #endif
+  if(ap>0xfffau)return 0;
++#if W16_PAGER
++ if(page_diag && AW(4)==W16_DISPLAY_MODULE)return AW(2)?0:old_arrow_bitmap(AW(0));
++#endif
+  if(!AW(4))return AW(2)?0:old_arrow_bitmap(AW(0));
+  r.module=task_instance_module(AW(4));if(!r.module)return 0;
+  res_name(AW(0),AW(2),name,&id);
+diff --git a/src/clip.c b/src/clip.c
+index 9ac3f6e..dc3070d 100644
+--- a/src/clip.c
++++ b/src/clip.c
+@@ -219,7 +219,7 @@ u32 g_SelectClipRgn(u16 ss,u16 ap)
+     int ret=ap<=0xfffcu?win_region_select(dc_get(AW(2)),AW(0)):-1;
+     return ret<0?MWREGION_ERROR:ret;
+ }
+-u32 g_CreateRectRgn(u16 ss,u16 ap)
++static GR_REGION_ID rect_region(u16 ss,u16 ap)
+ {
+     GR_RECT rect;
+     int x,y,r,b,i;
+@@ -228,8 +228,22 @@ u32 g_CreateRectRgn(u16 ss,u16 ap)
+     if(x>r){i=x;x=r;r=i;}if(y>b){i=y;y=b;b=i;}
+     if((long)r-x>32767L||(long)b-y>32767L)return 0;
+     rect.x=x;rect.y=y;rect.width=r-x;rect.height=b-y;
++    return new_rect(&rect);
++}
++u32 g_SetRectRgn(u16 ss,u16 ap)
++{
++    GR_REGION_ID next;
++    int i;
++    if(ap>0xfff6u || (i=rgn_index(AW(8)))<0 || !(next=rect_region(ss,ap)))return 0;
++    GrDestroyRegion(wrgn[i]);
++    wrgn[i]=next;
++    return 1;
++}
++u32 g_CreateRectRgn(u16 ss,u16 ap)
++{
++    int i;
+     for(i=0;i<RGN_MAX&&wrgn[i];i++);
+-    if(i==RGN_MAX||!(wrgn[i]=new_rect(&rect)))return 0;
++    if(i==RGN_MAX||!(wrgn[i]=rect_region(ss,ap)))return 0;
+     return RGN_BASE+2*i;
+ }
+ /* The pinned small Nano-X pair has rectangular regions but not
 diff --git a/src/cursor.c b/src/cursor.c
 index b6b62d4..5d34078 100755
 --- a/src/cursor.c
@@ -799,11 +1007,33 @@ index 8bb366c..3cf86f9 100644
  #endif
  static int span(u16 s,u16 o,u16 n)
  {return (s||o)&&(u32)o+n<=65536UL&&((u32)s<<4)+o+n<=0x100000UL;}
+diff --git a/src/gdi.c b/src/gdi.c
+index ab4f5f6..832d58c 100644
+--- a/src/gdi.c
++++ b/src/gdi.c
+@@ -1306,6 +1306,17 @@ u32 g_MulDiv(u16 ss,u16 ap)
+ }
+ 
+ /* SetTextAlign(hdc, wFlags) */
++/* One raster aspect is available. Retain the requested preference
++ * per display DC, including across SaveDC / RestoreDC. */
++u32 g_SetMapperFlags(u16 ss,u16 ap)
++{
++    struct dc *d;
++    u8 old;
++    if(ap>0xfffa || AL(0)>1 || !(d=dc_get(AW(4))))return 0xffffffffUL;
++    old=d->mapper;d->mapper=(u8)AW(0);
++    return old;
++}
++
+ u32 g_SetTextAlign(u16 ss, u16 ap)
+ {
+     struct dc *d = dc_get(AW(2));
 diff --git a/src/global.c b/src/global.c
-index 600a629..f5802bf 100644
+index 600a629..4913b5e 100644
 --- a/src/global.c
 +++ b/src/global.c
-@@ -8,9 +8,76 @@
+@@ -8,9 +8,78 @@
  /* owner: 0 caller allocation, 1 transferred clipboard, 2 owned native image, 3 shared resource image. */
  struct global_block { u16 seg, bytes, locks, flags; u8 used, owner; };
  static struct global_block blocks[GLOBAL_MAX];
@@ -828,6 +1058,7 @@ index 600a629..f5802bf 100644
 +        if(paras>=64)while(reclaim_idle()){}
 +        if(seg_alloc(paras+1,owner))return -1;
 +        *seg=*owner|1;
++        fzero(*seg,0,paras<<4);
 +        return 0;
 +    }
 +#endif
@@ -873,14 +1104,15 @@ index 600a629..f5802bf 100644
 +#if W16_PAGER
 +void table_release_code(u16 seg,u16 h)
 +{
-+    table_update(0,0);
++    /* Invalidate just the evicted segment. LRU notifications have
++     * their own prefix clearing semantics. */
 +    table_update(seg,h);
 +}
 +#endif
  static void mark_newest(u8 slot)
  {
      u8 n;
-@@ -18,6 +85,7 @@ static void mark_newest(u8 slot)
+@@ -18,6 +87,7 @@ static void mark_newest(u8 slot)
      if(n==nlru) nlru++;
      else for(;n+1<nlru;n++) lru[n]=lru[n+1];
      lru[nlru-1]=slot;
@@ -888,7 +1120,7 @@ index 600a629..f5802bf 100644
  }
  static int lookup(u16 h)
  {
-@@ -30,9 +98,57 @@ static int lookup(u16 h)
+@@ -30,9 +100,57 @@ static int lookup(u16 h)
  }
  static u16 handle(int i)
  { return blocks[i].flags&GM_MOVEABLE?GLOBAL_BASE+2*i:blocks[i].seg; }
@@ -946,7 +1178,7 @@ index 600a629..f5802bf 100644
      if(i<0) return 0;
      *ptr=0;
      if(blocks[i].seg) {
-@@ -44,10 +160,35 @@ int global_pointer(u16 h,u32 *ptr)
+@@ -44,10 +162,35 @@ int global_pointer(u16 h,u32 *ptr)
      }
      return 1;
  }
@@ -982,7 +1214,7 @@ index 600a629..f5802bf 100644
      if(i<0) return 0;
      mark_newest((u8)i);
      return h;
-@@ -55,23 +196,42 @@ u32 k_GlobalLRUNewest(u16 ss,u16 ap)
+@@ -55,23 +198,42 @@ u32 k_GlobalLRUNewest(u16 ss,u16 ap)
  u32 global_unlock(u16 h)
  {
      int i=lookup(h);
@@ -1028,7 +1260,7 @@ index 600a629..f5802bf 100644
      blocks[i].flags=flags;blocks[i].locks=0;blocks[i].owner=0;
      mark_newest((u8)i);
      return handle(i);
-@@ -83,19 +243,22 @@ u32 k_GlobalAlloc(u16 ss,u16 ap) {return global_alloc(AL(0),AW(4));}
+@@ -83,19 +245,22 @@ u32 k_GlobalAlloc(u16 ss,u16 ap) {return global_alloc(AL(0),AW(4));}
   * The minimum argument is a compaction hint, not an allocation request. */
  u32 k_GlobalCompact(u16 ss,u16 ap)
  {
@@ -1054,7 +1286,7 @@ index 600a629..f5802bf 100644
          else {seg_free(seg);lo=mid;}
      }
      return (u32)lo<<4;
-@@ -106,14 +269,29 @@ u16 global_free(u16 h)
+@@ -106,14 +271,29 @@ u16 global_free(u16 h)
      int i=lookup(h);
      if(!h) return 0;
      if(i<0 || (blocks[i].owner==1||blocks[i].owner==3)) return h;
@@ -1086,7 +1318,7 @@ index 600a629..f5802bf 100644
      if(i<0 || (blocks[i].owner==1||blocks[i].owner==3) || bytes>0xfff0UL) return 0;
      /* GMEM_MODIFY changes allocation flags, not size or identity. */
      if(flags&0x80) {
-@@ -124,7 +302,12 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
+@@ -124,7 +304,12 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
      if(n && n<=blocks[i].bytes) return h; /* retain allocation */
      if(!(blocks[i].flags&GM_MOVEABLE) || blocks[i].locks) return 0;
      seg=0;
@@ -1100,7 +1332,7 @@ index 600a629..f5802bf 100644
      copy=n<blocks[i].bytes?n:blocks[i].bytes;
      for(pos=0;pos<copy;pos+=part) {
          part=copy-pos; if(part>W16_SCRATCH) part=W16_SCRATCH;
-@@ -132,7 +315,13 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
+@@ -132,7 +317,13 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
          fcopy_out(seg,pos,w16_scratch,part);
      }
      if(n>copy && (flags&GM_ZEROINIT)) fzero(seg,copy,n-copy);
@@ -1115,7 +1347,7 @@ index 600a629..f5802bf 100644
      blocks[i].seg=seg;blocks[i].bytes=n;
      return h;
  }
-@@ -158,7 +347,7 @@ void global_shutdown(void)
+@@ -158,7 +349,7 @@ void global_shutdown(void)
      int i;
      nlru=0;
      for(i=0;i<GLOBAL_MAX;i++) {
@@ -1124,7 +1356,7 @@ index 600a629..f5802bf 100644
          blocks[i].used=0;
      }
  }
-@@ -174,6 +363,6 @@ int global_clipboard_take(u16 h)
+@@ -174,6 +365,6 @@ int global_clipboard_take(u16 h)
  void global_clipboard_release(u16 h)
  {
   int i=lookup(h);if(i<0||blocks[i].owner!=1)return;
@@ -1134,7 +1366,7 @@ index 600a629..f5802bf 100644
 + global_free(h);
  }
 diff --git a/src/kernel.c b/src/kernel.c
-index 96f5dce..d186120 100755
+index 96f5dce..a82582c 100755
 --- a/src/kernel.c
 +++ b/src/kernel.c
 @@ -100,6 +100,13 @@ u32 k_GetVersion(u16 ss, u16 ap)
@@ -1161,14 +1393,14 @@ index 96f5dce..d186120 100755
 +{
 +    int j;
 +    if(!page_diag || !seg || off>0xfff7u || ((u32)seg<<4)+off+9>0x100000UL)return 0;
-+    for(j=0;j<=MOD_GDI;j++){
-+        const char *p=w16_modnames[j];
++    for(j=0;j<=MOD_GDI+1;j++){
++        const char *p=j==MOD_GDI+1?"DISPLAY":w16_modnames[j];
 +        u16 i;
 +        for(i=0;i<9;i++){
 +            u8 c=rd8(seg,off+i);
 +            if(c>='a'&&c<='z')c-=32;
 +            if(c!=(u8)p[i])break;
-+            if(!c)return BUILTIN_FIRST+j;
++            if(!c)return j==MOD_GDI+1?W16_DISPLAY_MODULE:BUILTIN_FIRST+j;
 +        }
 +    }
 +    return 0;
@@ -1314,10 +1546,22 @@ index 687a24a..ab53e2f 100755
      if(w16_pm&&!checkonly){wlog("w16: native overlays require real-mode ELKS\n");exit(1);}
      if(!checkonly)nativeovl_prepare(argv[0]);
 diff --git a/src/menu.c b/src/menu.c
-index f224021..b823c05 100755
+index f224021..95dd14b 100755
 --- a/src/menu.c
 +++ b/src/menu.c
-@@ -36,7 +36,11 @@
+@@ -17,11 +17,9 @@
+ #if W16_NATIVE_OVL == 4 && !defined(W16_HOST)
+ #define u_LoadMenu w16_doc_u_LoadMenu
+ #define u_SetMenu w16_doc_u_SetMenu
+-#define u_GetSystemMenu w16_doc_u_GetSystemMenu
+ #define u_GetMenu w16_doc_u_GetMenu
+ #define u_GetSubMenu w16_doc_u_GetSubMenu
+ #define u_GetMenuItemCount w16_doc_u_GetMenuItemCount
+-#define u_GetMenuState w16_doc_u_GetMenuState
+ #define u_GetMenuString w16_doc_u_GetMenuString
+ #define u_HiliteMenuItem w16_doc_u_HiliteMenuItem
+ #define u_CheckMenuItem w16_doc_u_CheckMenuItem
+@@ -36,7 +34,11 @@
  #define u_ChangeMenu w16_overlay_u_ChangeMenu
  #endif
  
@@ -1329,7 +1573,7 @@ index f224021..b823c05 100755
  #define SYSMENU MAXMENU       /* first window-owned system menu slot */
  #define MENU_SLOTS (SYSMENU + MAXWIN)
  struct menu {
-@@ -52,7 +56,23 @@ struct menu {
+@@ -52,7 +54,23 @@ struct menu {
  /* One allocation sized to the actual item count. Small CLOCK/system menus
   * must not each reserve the full 128-item Paintbrush capacity. */
  static struct menu *menus[MENU_SLOTS];
@@ -1353,7 +1597,7 @@ index f224021..b823c05 100755
  static int scr_w = 320, scr_h = 200, asc = 10;
  #define DBLCLICK_MS 800                 /* system menu box double-click (the 8088 draws the popup in between) */
  
-@@ -77,7 +97,11 @@ static void close_popup(int redraw);
+@@ -77,7 +95,11 @@ static void close_popup(int redraw);
  static int popup_index(struct menu *mn,u16 token)
  {
      int k;
@@ -1365,7 +1609,7 @@ index f224021..b823c05 100755
      for(k=0;k<mn->t.n;k++)
          if((mn->t.it[k].flags&MF_POPUP)&&mn->t.it[k].id==token)return k;
      return -1;
-@@ -85,12 +109,21 @@ static int popup_index(struct menu *mn,u16 token)
+@@ -85,12 +107,21 @@ static int popup_index(struct menu *mn,u16 token)
  
  static u16 menu_popup_handle(struct menu *mn,int k)
  {
@@ -1387,7 +1631,7 @@ index f224021..b823c05 100755
      if (h < HMENU_BASE || mi >= MENU_SLOTS || (r & 1) || !USED(mi))
          return 0;
      *sub = r ? popup_index(menus[mi],r/2) : -1;
-@@ -284,7 +317,7 @@ u16 menu_load(struct wnd *w, const char *name, u16 id)
+@@ -284,7 +315,7 @@ u16 menu_load(struct wnd *w, const char *name, u16 id)
      u16 len;
      u8 count;
      int i,k;
@@ -1396,7 +1640,7 @@ index f224021..b823c05 100755
          ;
      if (i == MAXMENU) {
          wlog("w16: menu table full (%d menus)\n", MAXMENU);
-@@ -373,8 +406,12 @@ void menu_free(u16 h)
+@@ -373,8 +404,12 @@ void menu_free(u16 h)
  {
      int sub;
      struct menu *mn = menu_of(h, &sub);
@@ -1410,7 +1654,42 @@ index f224021..b823c05 100755
  }
  
  void menu_census(u16 *n)
-@@ -956,6 +993,35 @@ static struct menu_item *find_item(u16 h, u16 idpos, u16 flags, struct menu **pm
+@@ -625,11 +660,31 @@ static struct menu *system_menu(struct wnd *w)
+     if(!w || !(w->style&WS_SYSMENU) || (w->style&WS_CAPTION)!=WS_CAPTION || w->ctl)return 0;
+     i=sys_index(w);
+     if(USED(i))return menus[i];
+-    if(!(mn=slot(i,2)))return 0;
+-    mn->used=1;mn->hwnd=w->hwnd;mn->t.n=2;
++#if W16_PAGER
++    if(page_diag && (w->style&WS_CHILD)){
++        static const struct menu_item commands[]={
++            {0,0xf120,0,"&Restore"},
++            {MF_GRAYED,0xf010,0,"&Move"},
++            {MF_GRAYED,0xf000,0,"&Size"},
++            {0,0xf020,0,"Mi&nimize"},
++            {0,0xf030,0,"Ma&ximize"},
++            {MF_SEPARATOR,0,0,""},
++            {0,SC_CLOSE,0,"&Close"},
++            {MF_GRAYED,0xf130,0,"&Switch to"}
++        };
++        if(!(mn=slot(i,9)))return 0;
++        memcpy(&mn->t.it[1],commands,sizeof(commands));
++        mn->t.n=9;
++    }else
++#endif
++    {
++        if(!(mn=slot(i,2)))return 0;
++        mn->t.n=2;
++    }
++    mn->used=1;mn->hwnd=w->hwnd;
+     mn->t.it[0].flags=MF_POPUP;mn->t.it[0].id=1;
+     mn->t.it[0].parent=0xff;
+-    mn->t.it[1]=close_item;
++    if(mn->t.n==2)mn->t.it[1]=close_item;
+     measure(mn,0);
+     return mn;
+ }
+@@ -956,6 +1011,35 @@ static struct menu_item *find_item(u16 h, u16 idpos, u16 flags, struct menu **pm
  }
  
  /* GetMenuItemCount(hMenu): direct items only, including separators/popups. */
@@ -1446,7 +1725,7 @@ index f224021..b823c05 100755
  u32 u_GetMenuItemCount(u16 ss,u16 ap)
  {
      struct menu *mn;
-@@ -1027,6 +1093,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1027,6 +1111,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      struct menu_item item;
      u16 i,n,base,at,cap,bytes;
      int sub,x,k,count,closed;
@@ -1464,7 +1743,7 @@ index f224021..b823c05 100755
      if((flags&~(MF_BYPOSITION|MF_CHECKED|MF_DISABLED|MF_GRAYED|MF_SEPARATOR))||
         (append&&(flags&MF_BYPOSITION)))return 0;
      if(!(mn=menu_of(hm,&sub)) || (mn->idx>=SYSMENU && sub!=0))return 0;
-@@ -1046,6 +1123,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1046,6 +1141,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      memset(&item,0,sizeof(item));
      item.parent=(u8)sub;
      item.flags=flags&~MF_BYPOSITION;
@@ -1477,7 +1756,7 @@ index f224021..b823c05 100755
      if(!(flags&MF_SEPARATOR)){
          if(!(seg||off))return 0;
          for(i=0;i<sizeof(item.text);i++){
-@@ -1057,9 +1140,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1057,9 +1158,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      }
      x=mn->x0[0];
      if(n==mn->capacity){
@@ -1496,7 +1775,7 @@ index f224021..b823c05 100755
          *next=*mn;next->capacity=cap;next->t.it=(struct menu_item*)(next+1);
          memcpy(next->t.it,mn->t.it,n*sizeof(item));
          next->x0=(i16*)(next->t.it+cap);next->x1=next->x0+cap;
-@@ -1071,6 +1162,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1071,6 +1180,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      for(i=0;i<n;i++)
          if(mn->t.it[i].parent!=0xff&&mn->t.it[i].parent>=at)mn->t.it[i].parent++;
      if(at<n)memmove(mn->t.it+at+1,mn->t.it+at,(n-at)*sizeof(item));
@@ -1509,7 +1788,7 @@ index f224021..b823c05 100755
      mn->t.it[at]=item;
      mn->t.n=(u8)(n+1);
      measure(mn,x);
-@@ -1154,7 +1251,14 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
+@@ -1154,7 +1269,14 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
      closed=close_menu_edit(mn);
      for(i=0;i<n;i++){
          u8 p=mn->t.it[i].parent;
@@ -1549,7 +1828,7 @@ index 53290e2..b230482 100644
 -OVL_ENTRY(u_DumpIcon, w16_asset_u_DumpIcon, 0)
 +OVL_ENTRY(g_CreateDIBitmap, w16_asset_g_CreateDIBitmap, 0)
 diff --git a/src/nativeovl-doc-entries.h b/src/nativeovl-doc-entries.h
-index 0b9f678..1bd289e 100644
+index 0b9f678..c0d308a 100644
 --- a/src/nativeovl-doc-entries.h
 +++ b/src/nativeovl-doc-entries.h
 @@ -1,9 +1,7 @@
@@ -1562,10 +1841,19 @@ index 0b9f678..1bd289e 100644
  OVL_ENTRY(k_GetProfileInt, w16_doc_k_GetProfileInt, 0)
  OVL_ENTRY(k_GetProfileString, w16_doc_k_GetProfileString, 0)
  OVL_ENTRY(k_GetPrivateProfileInt, w16_doc_k_GetPrivateProfileInt, 0)
-@@ -22,32 +20,11 @@ OVL_ENTRY(u_AnsiUpper, w16_doc_u_AnsiUpper, 0)
- OVL_ENTRY(u_AnsiUpperBuff, w16_doc_u_AnsiUpperBuff, 0)
- OVL_ENTRY(k_AnsiToOem, w16_doc_k_AnsiToOem, 0)
- OVL_ENTRY(k_OemToAnsi, w16_doc_k_OemToAnsi, 0)
+@@ -13,41 +11,9 @@ OVL_ENTRY(k_WritePrivateProfileString, w16_doc_k_WritePrivateProfileString, 0)
+ OVL_ENTRY(k_MapVirtualKey, w16_doc_k_MapVirtualKey, 0)
+ OVL_ENTRY(k_GetKeyNameText, w16_doc_k_GetKeyNameText, 0)
+ OVL_ENTRY(u_IsTwoByteCharPrefix, w16_doc_u_IsTwoByteCharPrefix, 0)
+-OVL_ENTRY(u_AnsiNext, w16_doc_u_AnsiNext, 0)
+-OVL_ENTRY(u_AnsiPrev, w16_doc_u_AnsiPrev, 0)
+-OVL_ENTRY(u_IsCharAlpha, w16_doc_u_IsCharAlpha, 0)
+-OVL_ENTRY(u_IsCharAlphaNumeric, w16_doc_u_IsCharAlphaNumeric, 0)
+-OVL_ENTRY(u_AnsiLower, w16_doc_u_AnsiLower, 0)
+-OVL_ENTRY(u_AnsiUpper, w16_doc_u_AnsiUpper, 0)
+-OVL_ENTRY(u_AnsiUpperBuff, w16_doc_u_AnsiUpperBuff, 0)
+-OVL_ENTRY(k_AnsiToOem, w16_doc_k_AnsiToOem, 0)
+-OVL_ENTRY(k_OemToAnsi, w16_doc_k_OemToAnsi, 0)
 -OVL_ENTRY(u_LoadAccelerators, w16_doc_u_LoadAccelerators, 0)
 -OVL_ENTRY(u_TranslateAccelerator, w16_doc_u_TranslateAccelerator, 0)
 -OVL_ENTRY(u_CreateCursor, w16_doc_u_CreateCursor, 0)
@@ -1576,8 +1864,8 @@ index 0b9f678..1bd289e 100644
 -OVL_ENTRY(u_GetInternalWindowPos, w16_doc_u_GetInternalWindowPos, 0)
 -OVL_ENTRY(u_SetInternalWindowPos, w16_doc_u_SetInternalWindowPos, 0)
 -OVL_ENTRY(u_ArrangeIconicWindows, w16_doc_u_ArrangeIconicWindows, 0)
- OVL_ENTRY(u_GetWindowText, w16_doc_u_GetWindowText, 0)
- OVL_ENTRY(u_GetWindowTextLength, w16_doc_u_GetWindowTextLength, 0)
+-OVL_ENTRY(u_GetWindowText, w16_doc_u_GetWindowText, 0)
+-OVL_ENTRY(u_GetWindowTextLength, w16_doc_u_GetWindowTextLength, 0)
  OVL_ENTRY(u_SetWindowText, w16_doc_u_SetWindowText, 0)
  OVL_ENTRY(u_GetClassName, w16_doc_u_GetClassName, 0)
  OVL_ENTRY(u_FindWindow, w16_doc_u_FindWindow, 0)
@@ -1595,7 +1883,7 @@ index 0b9f678..1bd289e 100644
  OVL_ENTRY(g_GetNearestPaletteIndex, w16_doc_g_GetNearestPaletteIndex, 0)
  OVL_ENTRY(g_CreateFont, w16_doc_g_CreateFont, 0)
  OVL_ENTRY(g_CreateFontIndirect, w16_doc_g_CreateFontIndirect, 0)
-@@ -56,7 +33,6 @@ OVL_ENTRY(g_MulDiv, w16_doc_g_MulDiv, 0)
+@@ -56,7 +22,6 @@ OVL_ENTRY(g_MulDiv, w16_doc_g_MulDiv, 0)
  OVL_ENTRY(g_CreateDC, w16_doc_g_CreateDC, 0)
  OVL_ENTRY(g_SaveDC, w16_doc_g_SaveDC, 0)
  OVL_ENTRY(g_RestoreDC, w16_doc_g_RestoreDC, 0)
@@ -1603,7 +1891,7 @@ index 0b9f678..1bd289e 100644
  OVL_ENTRY(u_FrameRect, w16_doc_u_FrameRect, 0)
  OVL_ENTRY(u_InvertRect, w16_doc_u_InvertRect, 0)
  OVL_ENTRY(g_GetNearestColor, w16_doc_g_GetNearestColor, 0)
-@@ -64,9 +40,6 @@ OVL_ENTRY(k_GetTempFileName, w16_doc_k_GetTempFileName, 0)
+@@ -64,9 +29,6 @@ OVL_ENTRY(k_GetTempFileName, w16_doc_k_GetTempFileName, 0)
  OVL_ENTRY(k_GetWindowsDirectory, w16_doc_k_GetWindowsDirectory, 0)
  OVL_ENTRY(k_GetDriveType, w16_doc_k_GetDriveType, 0)
  OVL_ENTRY(k_GetTempDrive, w16_doc_k_GetTempDrive, 0)
@@ -1613,7 +1901,7 @@ index 0b9f678..1bd289e 100644
  OVL_ENTRY(k_lopen, w16_doc_k_lopen, 65535)
  OVL_ENTRY(k_lcreat, w16_doc_k_lcreat, 65535)
  OVL_ENTRY(k_lclose, w16_doc_k_lclose, 65535)
-@@ -74,11 +47,6 @@ OVL_ENTRY(k_lread, w16_doc_k_lread, 65535)
+@@ -74,22 +36,13 @@ OVL_ENTRY(k_lread, w16_doc_k_lread, 65535)
  OVL_ENTRY(k_lwrite, w16_doc_k_lwrite, 65535)
  OVL_ENTRY(k_llseek, w16_doc_k_llseek, 65535)
  OVL_ENTRY(k_OpenFile, w16_doc_k_OpenFile, 65535)
@@ -1624,7 +1912,18 @@ index 0b9f678..1bd289e 100644
 -OVL_ENTRY(u_GetWindowRect, w16_doc_u_GetWindowRect, 0)
  OVL_ENTRY(u_SetClassWord, w16_doc_u_SetClassWord, 0)
  OVL_ENTRY(u_GetKeyboardState, w16_doc_u_GetKeyboardState, 0)
- OVL_ENTRY(u_GetAsyncKeyState, w16_doc_u_GetAsyncKeyState, 0)
+-OVL_ENTRY(u_GetAsyncKeyState, w16_doc_u_GetAsyncKeyState, 0)
+-OVL_ENTRY(u_GetKeyState, w16_doc_u_GetKeyState, 0)
+ OVL_ENTRY(u_LoadMenu, w16_doc_u_LoadMenu, 0)
+ OVL_ENTRY(u_SetMenu, w16_doc_u_SetMenu, 0)
+-OVL_ENTRY(u_GetSystemMenu, w16_doc_u_GetSystemMenu, 0)
+ OVL_ENTRY(u_GetMenu, w16_doc_u_GetMenu, 0)
+ OVL_ENTRY(u_GetSubMenu, w16_doc_u_GetSubMenu, 0)
+ OVL_ENTRY(u_GetMenuItemCount, w16_doc_u_GetMenuItemCount, 0)
+-OVL_ENTRY(u_GetMenuState, w16_doc_u_GetMenuState, 0)
+ OVL_ENTRY(u_GetMenuString, w16_doc_u_GetMenuString, 0)
+ OVL_ENTRY(u_HiliteMenuItem, w16_doc_u_HiliteMenuItem, 0)
+ OVL_ENTRY(u_CheckMenuItem, w16_doc_u_CheckMenuItem, 0)
 diff --git a/src/nativeovl-entries.h b/src/nativeovl-entries.h
 index 9c7aca6..7930179 100644
 --- a/src/nativeovl-entries.h
@@ -1794,7 +2093,7 @@ index 3c335f0..692a489 100644
  #endif
  void nativeovl_finish(void)
 diff --git a/src/ne.c b/src/ne.c
-index abaafdf..903786f 100755
+index abaafdf..a7768ab 100755
 --- a/src/ne.c
 +++ b/src/ne.c
 @@ -564,6 +564,26 @@ int ne_entry(struct ne_module *m, u16 ord, u16 *seg, u16 *off)
@@ -1964,7 +2263,7 @@ index abaafdf..903786f 100755
              sel = m->seg[s - 1].sel;
              b0 = rd8(sel, o); b1 = rd8(sel, o + 1); b2 = rd8(sel, o + 2);
              if ((b0 == 0x1E && b1 == 0x58 && b2 == 0x90) || (b0 == 0x8C && b1 == 0xD8 && b2 == 0x90)) {
-@@ -1140,6 +1224,208 @@ static void patch_prologues(struct ne_module *m)
+@@ -1140,6 +1224,209 @@ static void patch_prologues(struct ne_module *m)
      }
  }
  
@@ -1997,7 +2296,7 @@ index abaafdf..903786f 100755
 +/* Keep code handles distinct from physical segments and global blocks. */
 +#define CODE_BASE 0xe000
 +static u8 pins[MAXSEG];
-+static u16 oldest;
++static u16 oldest,clock_hand;
 +u32 k_GetCodeHandle(u16 ss,u16 ap)
 +{
 +    struct ne_module *m=w16_mod;
@@ -2039,7 +2338,7 @@ index abaafdf..903786f 100755
 +    u16 i,k,j;
 +    for(j=0;j<m->nseg;j++){
 +        struct ne_seg *sp;
-+        i=oldest?(oldest-1+j)%m->nseg:j;
++        i=((oldest?oldest-1:clock_hand)+j)%m->nseg;
 +        sp=m->seg+i;
 +        if(!sp->paras || pins[i] || !ne_deferred(m,i+1))continue;
 +        /* A guest interpreter can enter code via a cached address and
@@ -2048,6 +2347,7 @@ index abaafdf..903786f 100755
 +        for(k=0;k<depth && pending[k].target!=i+1 && pending[k].cs!=sp->sel;k++);
 +        if(k!=depth)continue;
 +        if(opt_trace)wlog("page: release %u at %04x\n",i+1,sp->sel);
++        clock_hand=i+1;oldest=0;
 +        table_release_code(sp->sel,CODE_BASE+2*(i+1));
 +        if(page_diag)free_image(m,i);
 +        else seg_free(sp->sel);
@@ -2173,7 +2473,7 @@ index abaafdf..903786f 100755
  int ne_load(struct ne_module *m)
  {
      int i, e;
-@@ -1151,13 +1437,39 @@ int ne_load(struct ne_module *m)
+@@ -1151,13 +1438,39 @@ int ne_load(struct ne_module *m)
      if(m->loaded||m->compact_export_count)return W16_EUNSUPP;
  #endif
  
@@ -2217,7 +2517,7 @@ index abaafdf..903786f 100755
              wlog("w16: %s: no memory for segment %u (%u bytes)\n", m->path, i + 1, sp->paras << 4);
              sp->paras = 0;
              return W16_ENOMEM;
-@@ -1177,9 +1489,9 @@ int ne_load(struct ne_module *m)
+@@ -1177,9 +1490,9 @@ int ne_load(struct ne_module *m)
      }
  #endif
      for (i = 0; i < m->nseg; i++)
@@ -2229,14 +2529,14 @@ index abaafdf..903786f 100755
      rmod = 0;
      m->loaded = 1;
  #if W16_COMPACT_EXPORTS
-@@ -1210,9 +1522,21 @@ void ne_free(struct ne_module *m)
+@@ -1210,9 +1523,21 @@ void ne_free(struct ne_module *m)
  {
      int i;
      if (rmod == m) rmod = 0;
 +#if W16_PAGER
 +    if(!m->library){
 +        if(trapseg)seg_free(trapseg);
-+        trapseg=traps=depth=resident=oldest=0;
++        trapseg=traps=depth=resident=oldest=clock_hand=0;
 +        memset(pins,0,sizeof(pins));
 +        api_drop_callers();
 +    }
@@ -2398,10 +2698,10 @@ index 46dcc76..717ebde 100755
  	mov	%sp, %bp
  	push	%si
 diff --git a/src/user.c b/src/user.c
-index 92f251a..097d8ca 100755
+index 92f251a..dd92573 100755
 --- a/src/user.c
 +++ b/src/user.c
-@@ -12,11 +12,6 @@
+@@ -12,23 +12,14 @@
  #include <sys/time.h>
  #include "wapi.h"
  #if W16_NATIVE_OVL == 4 && !defined(W16_HOST)
@@ -2412,7 +2712,44 @@ index 92f251a..097d8ca 100755
 -#define u_GetWindowRect w16_doc_u_GetWindowRect
  #define u_SetClassWord w16_doc_u_SetClassWord
  #define u_GetKeyboardState w16_doc_u_GetKeyboardState
- #define u_GetAsyncKeyState w16_doc_u_GetAsyncKeyState
+-#define u_GetAsyncKeyState w16_doc_u_GetAsyncKeyState
+-#define u_GetKeyState w16_doc_u_GetKeyState
+ #define u_DefFrameProc w16_doc_u_DefFrameProc
+ #define u_DefMDIChildProc w16_doc_u_DefMDIChildProc
+ #define u_TranslateMDISysAccel w16_doc_u_TranslateMDISysAccel
+ #define u_GetInternalWindowPos w16_doc_u_GetInternalWindowPos
+ #define u_SetInternalWindowPos w16_doc_u_SetInternalWindowPos
+ #define u_ArrangeIconicWindows w16_doc_u_ArrangeIconicWindows
+-#define u_GetWindowText w16_doc_u_GetWindowText
+-#define u_GetWindowTextLength w16_doc_u_GetWindowTextLength
+ #define u_SetWindowText w16_doc_u_SetWindowText
+ #define u_GetClassName w16_doc_u_GetClassName
+ #define u_FindWindow w16_doc_u_FindWindow
+@@ -159,10 +150,9 @@ struct wnd *win_get(u16 hwnd)
+ u32 u_GetDesktopHwnd(u16 ss,u16 ap) { (void)ss;(void)ap;return DESKTOP_HWND; }
+ u32 u_IsWindow(u16 ss,u16 ap) { return AW(0)==DESKTOP_HWND || win_get(AW(0)) != 0; }
+ 
+-u32 u_IsWindowVisible(u16 ss,u16 ap)
++static int visible_chain(struct wnd *w)
+ {
+-    struct wnd *w=win_get(AW(0)); int n=0;
+-    if(AW(0)==DESKTOP_HWND)return 1;
++    int n=0;
+     while(w && n++<MAXWIN) {
+         if(!w->visible) return 0;
+         if(!w->parent) return 1;
+@@ -171,6 +161,11 @@ u32 u_IsWindowVisible(u16 ss,u16 ap)
+     return 0;
+ }
+ 
++u32 u_IsWindowVisible(u16 ss,u16 ap)
++{
++    return AW(0)==DESKTOP_HWND || visible_chain(win_get(AW(0)));
++}
++
+ /* Ownership of a top-level popup is not a child relationship. */
+ u32 u_IsChild(u16 ss,u16 ap)
+ {
 @@ -316,6 +311,34 @@ static void client_origin(struct wnd *w, int *x, int *y)
  void win_client_origin(struct wnd *w,int *x,int *y)
  { client_origin(w,x,y); }
@@ -2448,11 +2785,13 @@ index 92f251a..097d8ca 100755
  static struct wnd *top_window(struct wnd *w)
  {
      int n = 0;
-@@ -1451,7 +1474,20 @@ u32 u_RegisterClass(u16 ss, u16 ap)
+@@ -1451,7 +1474,22 @@ u32 u_RegisterClass(u16 ss, u16 ap)
  }
  
  /* CreateWindow(lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam) */
 -u32 u_CreateWindow(u16 ss, u16 ap)
++static void destroy_window(struct wnd *w);
++static void teardown_window(struct wnd *w,int created);
 +#if W16_PAGER
 +static u32 create_window(u16 ss,u16 ap,u32 extended);
 +u32 u_CreateWindowEx(u16 ss,u16 ap)
@@ -2470,7 +2809,7 @@ index 92f251a..097d8ca 100755
  {
      u16 hinst = AW(4), hmenu = AW(6), parent = AW(8);
      int h = (i16)AW(10), wd = (i16)AW(12), y = (i16)AW(14), x = (i16)AW(16);
-@@ -1464,6 +1500,13 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+@@ -1464,6 +1502,13 @@ u32 u_CreateWindow(u16 ss, u16 ap)
      int isnull;
      GR_COLOR bg;
  
@@ -2480,15 +2819,30 @@ index 92f251a..097d8ca 100755
 +#else
 +    (void)extended;
 +#endif
-+    if(w16_app_sp<40)return 0;
++    if(w16_app_sp<84)return 0;
      if (ci < 0 && ci!=CLASS_MDICLIENT) return owner_button_create(ss,ap);
      if(ci==CLASS_MDICLIENT) {
          if(!(style&WS_CHILD) || !valid_coords((u16)(AL(0)>>16),(u16)AL(0),4))return 0;
-@@ -1565,7 +1608,10 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+@@ -1473,7 +1518,11 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+         pw = win_get(parent);
+         /* Ordinary registered children stay plain/bordered; MDI groups may have frames. */
+         if (!pw || pw->active || (style & WS_POPUP) ||
+-            (pw->cls!=CLASS_MDICLIENT && (style & (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU)) != (style & WS_BORDER)) ||
++            (pw->cls!=CLASS_MDICLIENT &&
++#if W16_PAGER
++             !(page_diag && (style & (WS_CAPTION|WS_THICKFRAME|WS_SYSMENU)) == (WS_CAPTION|WS_SYSMENU)) &&
++#endif
++             (style & (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU)) != (style & WS_BORDER)) ||
+             wd < 0 || h < 0 || wd > 32760 || h > 32760) {
+             wlog("w16: CreateWindow: unsupported child geometry, decoration or parent\n");
+             return 0;
+@@ -1565,7 +1614,12 @@ u32 u_CreateWindow(u16 ss, u16 ap)
      /* WM_CREATE with a CREATESTRUCT on the program stack, as USER does */
      {
          u16 cs_off = w16_app_sp - 40, save = w16_app_sp, aseg = w16_app_ss;
 -        fzero(aseg, cs_off, 32);
++        GR_WINDOW_ID frame=w->frame;
++        u16 hwnd=w->hwnd;
 +        fzero(aseg, cs_off, 34);
 +#if W16_PAGER
 +        wr32(aseg,cs_off+30,extended);
@@ -2496,7 +2850,163 @@ index 92f251a..097d8ca 100755
          wr32(aseg, cs_off + 0, AL(0));          /* lpCreateParams */
          wr16(aseg, cs_off + 4, hinst);
          wr16(aseg, cs_off + 6, hmenu);
-@@ -3116,8 +3162,12 @@ static u8 *load_icon(const char *name,u16 id,u16 *len,u16 *image_id)
+@@ -1576,16 +1630,22 @@ u32 u_CreateWindow(u16 ss, u16 ap)
+         wr16(aseg, cs_off + 22, toff); wr16(aseg, cs_off + 24, tseg);
+         wr16(aseg, cs_off + 26, coff); wr16(aseg, cs_off + 28, cseg);
+         w16_app_sp = cs_off;
+-        r = win_send(w, WM_CREATE, 0, ((u32)aseg << 16) | cs_off);
+-        w16_app_sp = save;
+-    }
+-    if (r == 0xFFFFFFFFul) {
+-        vlog("w16: WM_CREATE returned -1; window destroyed\n");
+-        GrDestroyWindow(w->frame);
+-        free(w->extra); w->extra=0;
+-        w->used = 0;
+-        return 0;
++#if W16_PAGER
++        if(page_diag && w->cls>=0){
++            r=win_send(w,0x0081,0,((u32)aseg<<16)|cs_off);
++            if(win_get(hwnd)!=w || w->frame!=frame){w16_app_sp=save;return 0;}
++            if(!r){
++                w16_app_sp=save;
++                teardown_window(w,0);
++                return 0;
++            }
++        }
++#endif
++        r=win_send(w,WM_CREATE,0,((u32)aseg<<16)|cs_off);
++        w16_app_sp=save;
++        if(win_get(hwnd)!=w || w->frame!=frame)return 0;
+     }
++    if(r==0xffffffffUL){destroy_window(w);return 0;}
+     if(pw)GrLowerWindow(w->frame); /* ordinary sibling insertion */
+     if (style & WS_VISIBLE) {
+         if (w->cw && w->ch) GrMapWindow(w->client);
+@@ -1633,7 +1693,7 @@ static u32 move_window(u16 hwnd,int x,int y,int wd,int h,int repaint)
+     if(win_get(hwnd)!=w||w->frame!=native) return 1;
+     if(repaint) {
+         win_invalidate_all(w,1);
+-        if(w->visible && w->invalid) win_send(w,WM_PAINT,0,0);
++        if(w->invalid && visible_chain(w)) win_send(w,WM_PAINT,0,0);
+     }
+     return 1;
+ }
+@@ -1748,7 +1808,7 @@ u32 u_SetWindowPos(u16 ss,u16 ap)
+     u16 flags=AW(0),after=AW(10),hwnd=AW(12);
+     int x=(i16)AW(8),y=(i16)AW(6),width=(i16)AW(4),height=(i16)AW(2);
+     struct wnd*w=win_get(hwnd);
+-    vlog("w16: SetWindowPos hwnd=%04x after=%04x xy=%d,%d size=%d,%d flags=%04x\n",hwnd,after,x,y,width,height,flags);
++    if(opt_trace)wlog("w16: SetWindowPos hwnd=%04x after=%04x xy=%d,%d size=%d,%d flags=%04x\n",hwnd,after,x,y,width,height,flags);
+     if(!w||(flags&~0x03df)||(!(flags&4)&&after!=0&&after!=1))return 0;
+     if(flags&2){x=w->x;y=w->y;}if(flags&1){width=w->w;height=w->h;}
+     if(!move_window(hwnd,x,y,width,height,!(flags&8)))return 0;
+@@ -2041,6 +2101,8 @@ static void free_controls(u16 parent)
+ }
+ 
+ static void destroy_window(struct wnd *w)
++{ teardown_window(w,1); }
++static void teardown_window(struct wnd *w,int created)
+ {
+     u16 hwnd = w->hwnd;
+     int i;
+@@ -2049,7 +2111,7 @@ static void destroy_window(struct wnd *w)
+     w->active = 1;
+     mdi_release(w);
+     vlog("w16: DestroyWindow %04x\n", hwnd);
+-    win_send(w, WM_DESTROY, 0, 0);
++    if(created)win_send(w, WM_DESTROY, 0, 0);
+     for (i = 0; i < MAXWIN; i++)
+         if (wins[i].used && !wins[i].ctl && (wins[i].parent == hwnd || wins[i].owner == hwnd)) {
+             /* Modal windows finish through run_dialog, which owns their teardown. */
+@@ -2309,6 +2371,7 @@ u32 u_DefWindowProc(u16 ss, u16 ap)
+         return 1;
+     case 0x000d: case 0x000e: /* WM_GETTEXT / WM_GETTEXTLENGTH */
+         return control_message(w,msg,wp,AL(0));
++    case 0x0081: /* WM_NCCREATE */
+     case WM_QUERYOPEN:
+     case WM_QUERYENDSESSION:
+         return 1;
+@@ -2373,10 +2436,12 @@ static int next_msg(struct qmsg *m, int block)
+             translate_event(&ev);
+         }
+         if (qcount) {
++            if (!m) return 1;
+             dequeue(m);
+             return 1;
+         }
+         if (quit_pending) {
++            if (!m) return 1;
+             synthetic_msg(m,WM_QUIT,last_msg_time,last_msg_pos);
+             m->wp=quit_code;
+             quit_pending = 0;
+@@ -2393,7 +2458,8 @@ static int next_msg(struct qmsg *m, int block)
+                     paint_control(&wins[i]);
+             }
+         for (i = 0; i < MAXWIN; i++)
+-            if (wins[i].used && wins[i].visible && wins[i].invalid) {
++            if (wins[i].used && wins[i].invalid && visible_chain(&wins[i])) {
++                if (!m) return 1;
+                 synthetic_msg(m,WM_PAINT,now_ms()-w16_t0,pointer_message_position());
+                 m->hwnd=wins[i].hwnd;
+                 return 1;
+@@ -2409,6 +2475,7 @@ static int next_msg(struct qmsg *m, int block)
+                     continue;
+                 left = (long)(timers[t].due - now);
+                 if (left <= 0) {
++                    if (!m) return 1;
+                     timers[t].due = now + timers[t].period;
+                     rr = t + 1;
+                     synthetic_msg(m,WM_TIMER,now-w16_t0,pointer_message_position());
+@@ -2442,6 +2509,31 @@ static int next_msg(struct qmsg *m, int block)
+     }
+ }
+ 
++/* Poll without taking keyboard or mouse-button transitions from the queue. */
++u32 u_GetInputState(u16 ss,u16 ap)
++{
++    GR_EVENT ev;
++    int i;
++    (void)ss;(void)ap;
++    for(i=0;i<QSIZE && qcount<QSIZE-2;i++){
++        GrCheckNextEvent(&ev);
++        if(ev.type==GR_EVENT_TYPE_NONE || ev.type==GR_EVENT_TYPE_TIMEOUT)break;
++        translate_event(&ev);
++    }
++    for(i=0;i<qcount;i++){
++        u16 msg=queue[(qhead+i)%QSIZE].msg;
++        if((msg>=0x100&&msg<=0x107)||(msg>=0x201&&msg<=0x209)||
++           (msg>=0xa1&&msg<=0xa9))return 1;
++    }
++    return 0;
++}
++/* A null destination waits for work without removing a message,
++ * clearing quit or advancing a timer. */
++u32 u_WaitMessage(u16 ss,u16 ap)
++{
++    (void)ss;(void)ap;
++    return next_msg(0,1);
++}
+ int user_drag_capture(u16 h)
+ {
+  struct wnd *w=win_get(h);if(!w||blocked(w))return 0;
+@@ -2854,6 +2946,7 @@ u32 u_TranslateMessage(u16 ss, u16 ap)
+ u32 u_DispatchMessage(u16 ss, u16 ap)
+ {
+     u16 off = AW(0), seg = AW(2);
++    if(opt_debugport)wlog("dispatch %04x msg %04x wp %04x\n",rd16(seg,off),rd16(seg,off+2),rd16(seg,off+4));
+     return dispatch(rd16(seg, off), rd16(seg, off + 2), rd16(seg, off + 4), rd32(seg, off + 6));
+ }
+ 
+@@ -2861,7 +2954,7 @@ u32 u_DispatchMessage(u16 ss, u16 ap)
+ u32 u_UpdateWindow(u16 ss, u16 ap)
+ {
+     struct wnd *w = win_get(AW(0));
+-    if (w && w->visible && w->invalid)
++    if (w && w->invalid && visible_chain(w))
+         win_send(w, WM_PAINT, 0, 0);
+     return 0;
+ }
+@@ -3116,8 +3209,12 @@ static u8 *load_icon(const char *name,u16 id,u16 *len,u16 *image_id)
      u16 glen, n, k, best = 0;
      int bestscore = -1;
      u8 *g = res_load(RT_GROUP_ICON, name, id, &glen), *img;
@@ -2510,7 +3020,16 @@ index 92f251a..097d8ca 100755
      n = glen >= 6 ? (u16)(g[4] | (g[5] << 8)) : 0;
      if(glen<6 || g[0] || g[1] || g[2]!=1 || g[3] || !n || n>(glen-6)/14){free(g);return 0;}
      for (k = 0; k < n && 6 + 14u * k + 14 <= glen; k++) {
-@@ -4419,3 +4469,20 @@ u32 u_DlgDirSelect(u16 ss,u16 ap)
+@@ -3673,7 +3770,7 @@ u32 u_MessageBox(u16 ss, u16 ap)
+     else
+         strcpy(caption, "Error");
+     fstrncpy_in(text, AW(8), AW(6), sizeof(text));
+-    vlog("w16: MessageBox caption=\"%s\" text=\"%s\" type=%04x\n",caption,text,AW(0));
++    if(opt_trace)wlog("w16: MessageBox caption=\"%s\" text=\"%s\" type=%04x\n",caption,text,AW(0));
+     return message_box(text, caption, AW(0));
+ }
+ 
+@@ -4419,3 +4516,20 @@ u32 u_DlgDirSelect(u16 ss,u16 ap)
      if((!seg&&!off)||(u32)off+n+1>65536UL||((u32)seg<<4)+off+n+1>0x100000UL)return 0;
      fcopy_out(seg,off,text,n+1);return dir;
  }
@@ -2532,7 +3051,7 @@ index 92f251a..097d8ca 100755
 +}
 +#endif
 diff --git a/src/w16.h b/src/w16.h
-index 797860a..42b9de8 100755
+index 797860a..7a031f1 100755
 --- a/src/w16.h
 +++ b/src/w16.h
 @@ -12,6 +12,14 @@
@@ -2550,7 +3069,15 @@ index 797860a..42b9de8 100755
  
  /* Assembly thunk boundaries remain stack-based even in register-call builds. */
  #ifdef W16_HOST
-@@ -155,6 +163,7 @@ struct ne_seg {
+@@ -35,6 +43,7 @@ typedef short          i16;
+ typedef long           i32;
+ #endif
+ 
++#define W16_DISPLAY_MODULE 0xffefu  /* built-in OEM display resources */
+ #define MAXSEG   254         /* NE entry bundles reserve segment 0xff for movable entries */
+ #define MAXMOD   8           /* imported module names */
+ 
+@@ -155,6 +164,7 @@ struct ne_seg {
  };
  
  struct ne_module {
@@ -2559,7 +3086,7 @@ index 797860a..42b9de8 100755
      const char *path;
      int  fd;
 diff --git a/src/wapi.h b/src/wapi.h
-index 6262d4e..aa753e0 100755
+index 6262d4e..80a9bd9 100755
 --- a/src/wapi.h
 +++ b/src/wapi.h
 @@ -102,6 +102,10 @@
@@ -2573,6 +3100,15 @@ index 6262d4e..aa753e0 100755
  #define MAXDC    6
  
  /* built-in control kinds (dialog items) */
+@@ -168,7 +172,7 @@ struct dc {
+     u32  textcolor, bkcolor;
+     u16  bkmode, textalign;
+     struct text_justify justify;
+-    u8   rop2, stretchmode;
++    u8   rop2, stretchmode, mapper;
+     u16 mapmode;
+     i16 wx,wy,vx,vy,wex,wey,vex,vey;
+     int  curx, cury;
 @@ -218,6 +222,9 @@ u32  win_send(struct wnd *w, u16 msg, u16 wp, u32 lp);
  void win_invalidate_all(struct wnd *w, int erase);
  
@@ -2584,26 +3120,47 @@ index 6262d4e..aa753e0 100755
  u16       message_box(const char *text, const char *caption, u16 type);
  u16       user_key_mods(void);        /* MWKMOD_* at the latest key event */
 diff --git a/tests/childtest.py b/tests/childtest.py
-index a60a331..ff3671f 100644
+index a60a331..34ea741 100644
 --- a/tests/childtest.py
 +++ b/tests/childtest.py
-@@ -10,6 +10,7 @@ def func(name):
+@@ -10,6 +10,8 @@ def func(name):
          level+=(u[p]=='{')-(u[p]=='}');p+=1
      return u[m.start():p]+'\n'
  pre='''#include "w16.h"
++int opt_trace;
 +struct ne_module *w16_mod;
  #include <assert.h>
  #include <setjmp.h>
  #include <stdlib.h>
-@@ -197,7 +198,7 @@ const char *prof_path(void){return "win.ini";}
+@@ -119,7 +121,7 @@ void clipboard_window_gone(u16 hwnd){(void)hwnd;}
+ static void gdi_fill(unsigned w,unsigned c,int x,int y,int wd,int ht){(void)w;(void)c;(void)x;(void)y;(void)wd;(void)ht;}
+ static u16 key_mods,mdi_serial;
+ static int mdi_default_commands=1,query_open=1;
+-static u16 destroy_on_size;static void destroy_window(struct wnd*);
++static u16 destroy_on_size;static void destroy_window(struct wnd*);static void teardown_window(struct wnd*,int);
+ u32 u_DefMDIChildProc(u16,u16);
+ static struct wnd *mdi_child(struct wnd*);
+ static int mdi_activate(struct wnd*,u16);
+@@ -197,7 +199,7 @@ const char *prof_path(void){return "win.ini";}
  int prof_get(const char*path,const char*app,const char*key,char*out,int n){assert(!strcmp(path,"win.ini")&&!strcmp(app,"windows")&&!strcmp(key,"Beep"));if(!beep_setting)return -1;snprintf(out,n,"%s",beep_setting);return strlen(out);}
  void GrBell(void){bells++;}
  '''
 -code=pre+''.join(func(n) for n in ('dialog_slots_available','win_get','u_IsWindow','u_IsWindowVisible','u_GetParent','window_relative','u_GetWindow','window_word','u_GetWindowWord','u_SetWindowWord','window_proc_value','u_GetWindowLong','u_SetWindowLong','u_SetClassWord','client_origin','win_client_origin','top_window','win_by_nx','user_input_blocked','user_window_relative','u_SetSysModalWindow','u_GetSysModalWindow','user_drag_capture','user_drag_alive','user_drag_release','user_drag_next','window_message','u_SendMessage','u_GetActiveWindow','valid_coords','convert_point','u_ClientToScreen','u_ScreenToClient','u_GetWindowRect','border_of','win_invalidate_all','move_children','scroll_redraw','u_CreateWindow','move_window','show_bars','scroll_window','u_SetScrollRange','u_ShowScrollBar','calc_child_scroll','u_CalcChildScroll','scroll_children','u_ScrollChildren','u_MoveWindow','u_SetWindowPos','focus_notice','set_focus','mdi_child','mdi_eligible','mdi_successor','mdi_activate','mdi_release','u_SetFocus','u_SetActiveWindow','placement_get','placement_moved','placement_forget','icon_position','show_window','u_ShowWindow','u_IsIconic','u_GetInternalWindowPos','u_SetInternalWindowPos','u_ArrangeIconicWindows','free_controls','destroy_window','u_ExitWindows','mdi_message','default_system_key','u_DefWindowProc','u_DefFrameProc','u_DefMDIChildProc','u_TranslateMDISysAccel'))
-+code=pre+''.join(func(n) for n in ('dialog_slots_available','win_get','u_IsWindow','u_IsWindowVisible','u_GetParent','window_relative','u_GetWindow','window_word','u_GetWindowWord','u_SetWindowWord','window_proc_value','u_GetWindowLong','u_SetWindowLong','u_SetClassWord','client_origin','win_client_origin','top_window','win_by_nx','user_input_blocked','user_window_relative','u_SetSysModalWindow','u_GetSysModalWindow','user_drag_capture','user_drag_alive','user_drag_release','user_drag_next','window_message','u_SendMessage','u_GetActiveWindow','valid_coords','convert_point','u_ClientToScreen','u_ScreenToClient','u_GetWindowRect','border_of','win_invalidate_all','move_children','scroll_redraw','create_window','u_CreateWindow','move_window','show_bars','scroll_window','u_SetScrollRange','u_ShowScrollBar','calc_child_scroll','u_CalcChildScroll','scroll_children','u_ScrollChildren','u_MoveWindow','u_SetWindowPos','focus_notice','set_focus','mdi_child','mdi_eligible','mdi_successor','mdi_activate','mdi_release','u_SetFocus','u_SetActiveWindow','placement_get','placement_moved','placement_forget','icon_position','show_window','u_ShowWindow','u_IsIconic','u_GetInternalWindowPos','u_SetInternalWindowPos','u_ArrangeIconicWindows','free_controls','destroy_window','u_ExitWindows','mdi_message','default_system_key','u_DefWindowProc','u_DefFrameProc','u_DefMDIChildProc','u_TranslateMDISysAccel'))
++code=pre+''.join(func(n) for n in ('dialog_slots_available','win_get','u_IsWindow','visible_chain','u_IsWindowVisible','u_GetParent','window_relative','u_GetWindow','window_word','u_GetWindowWord','u_SetWindowWord','window_proc_value','u_GetWindowLong','u_SetWindowLong','u_SetClassWord','client_origin','win_client_origin','top_window','win_by_nx','user_input_blocked','user_window_relative','u_SetSysModalWindow','u_GetSysModalWindow','user_drag_capture','user_drag_alive','user_drag_release','user_drag_next','window_message','u_SendMessage','u_GetActiveWindow','valid_coords','convert_point','u_ClientToScreen','u_ScreenToClient','u_GetWindowRect','border_of','win_invalidate_all','move_children','scroll_redraw','create_window','u_CreateWindow','move_window','show_bars','scroll_window','u_SetScrollRange','u_ShowScrollBar','calc_child_scroll','u_CalcChildScroll','scroll_children','u_ScrollChildren','u_MoveWindow','u_SetWindowPos','focus_notice','set_focus','mdi_child','mdi_eligible','mdi_successor','mdi_activate','mdi_release','u_SetFocus','u_SetActiveWindow','placement_get','placement_moved','placement_forget','icon_position','show_window','u_ShowWindow','u_IsIconic','u_GetInternalWindowPos','u_SetInternalWindowPos','u_ArrangeIconicWindows','free_controls','teardown_window','destroy_window','u_ExitWindows','mdi_message','default_system_key','u_DefWindowProc','u_DefFrameProc','u_DefMDIChildProc','u_TranslateMDISysAccel'))
  code+=func('win_alloc')+func('user_control_default')
  code+=(root/'src/winproc.c').read_text().replace('#include "wapi.h"','')
  code+=(root/'src/ownerbutton.c').read_text().replace('#include "wapi.h"','')
+@@ -337,8 +339,8 @@ int main(void){u16 id;int x,y;unsigned frame;
+  assert(!u_CreateWindow(0x1000,0)&&nextid==frame&&!wins[3].used&&!wins[3].extra);fail_extra=0;
+  setup(WS_CHILD,id,0,0,10,10);fail_frame=1;assert(!u_CreateWindow(0x1000,0));assert(!wins[3].used);fail_frame=0;assert(!wins[3].extra);
+  fail_client=1;frame=nextid;assert(!u_CreateWindow(0x1000,0));assert(!wins[3].used&&destroyed[ndestroy-1]==frame);fail_client=0;assert(!wins[3].extra);
+- create_fail=1;setup(WS_CHILD,id,0,0,10,10);assert(!u_CreateWindow(0x1000,0)&&!wins[3].used&&!wins[3].extra);create_fail=0;
+- capture_hwnd=wins[2].hwnd;focus_hwnd=wins[1].hwnd;destroy_window(&wins[1]);assert(!wins[1].used&&!wins[2].used&&wins[0].used);assert(!capture_hwnd&&!focus_hwnd);assert(!wins[1].extra&&!wins[2].extra&&extra_destroys==2);
++ create_fail=1;setup(WS_CHILD,id,0,0,10,10);assert(!u_CreateWindow(0x1000,0)&&!wins[3].used&&!wins[3].extra&&extra_destroys==1);create_fail=0;
++ capture_hwnd=wins[2].hwnd;focus_hwnd=wins[1].hwnd;destroy_window(&wins[1]);assert(!wins[1].used&&!wins[2].used&&wins[0].used);assert(!capture_hwnd&&!focus_hwnd);assert(!wins[1].extra&&!wins[2].extra&&extra_destroys==3);
+  classes[0].menu[0]=0;
+  setup(0,0,16,12,-32768,0);id=u_CreateWindow(0x1000,0);assert(win_get(id)->w==288&&win_get(id)->h==168);destroy_window(win_get(id));
+  scr_w=640;scr_h=480;setup(0,0,16,12,-32768,0);id=u_CreateWindow(0x1000,0);assert(win_get(id)->w==624&&win_get(id)->h==448&&win_get(id)->x==16);destroy_window(win_get(id));
 diff --git a/tests/clipboard_test.c b/tests/clipboard_test.c
 index b41a77f..5a8fb22 100644
 --- a/tests/clipboard_test.c
