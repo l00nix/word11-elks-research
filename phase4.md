@@ -64,3 +64,30 @@ Retail Word completed both boots with 983 and 657 loads. It saved a 1,717-byte f
 The callback stack watermark showed 92 bytes touched during each of those retail sessions. I tried a 1,024-byte reserve in place of 4,096 bytes, keeping guard words and checking the return stack on every callback. I kept the separate data growth allowance because Word grew its data segment from 48,604 to 52,704 bytes.
 
 At 620 KiB with a 24 KiB kernel heap, the smaller stack still left Word unable to load segment 197. I then put 4,960 bytes of startup code in a bank that W16 frees before handing over control. Word reached a blank document but stopped on segment 17 during typing. Both tests ended with code 14. I still need a full save and reopen at this setting.
+
+## When a correct screen hides an exit failure
+
+I tightened checks on stored lengths, handles, relocation types and the number of procedure callbacks per load. The 268,770-byte build saved FOUR.DOC at 636 KiB and reopened it on a second boot. The entire screen matched the successful control. When I closed Word, the loader could not supply segment 193. The application stopped at a call depth of ten.
+
+![ELKS log reporting the 7306-byte segment request and exit code 14 after the document was visible](images/p4exit.png)
+
+I booted another copy of the saved disk with the page limit raised from 10 to 14. Everything else in the launcher stayed the same. I verified the same Word, W16 and Nano-X hashes. This time Open and Exit both completed, with 657 loads and exit code 0. FOUR.DOC stayed byte-identical across the original save, failed exit and successful retry. Changing the limit can also change memory placement, so this comparison alone does not establish how many pages were pinned.
+
+## Releasing startup code
+
+I put the code used to start a self-loading application in a separate section of the W16 executable. W16 reads and relocates that section as needed, keeps it in memory during callbacks and releases it after the startup routine returns. A second build included the ordinary startup path in the same section. Neither experiment needed another installed file.
+
+| Startup code released | W16 file size | Loads during save session | Loads during reopen session |
+| --- | --- | --- | --- |
+| 4,960 bytes | 268,834 bytes | 1,079 | 564 |
+| 9,408 bytes | 268,746 bytes | 3,583 | 584 |
+
+These runs used 636 KiB, the 24 KiB kernel heap and the original limit of 10. Both builds passed both boots. The higher load count matters for a slow disk. This count measures calls to load application code and does not measure elapsed time on a PPC or HP.
+
+## A different executable layout
+
+I wrote an independent 8086 test program with five segments. Its fixed and movable preload groups contain 48 and 80 bytes. Its entry point is in segment 4 and its data is in segment 5. I ran it on the same 268,890-byte W16 build used for a new retail test. I used a short filename and supplied no Word files in the test directory.
+
+![The five-segment program completing one demand load and exiting with code zero on ELKS](images/p4mini.png)
+
+W16 discovered both sizes, checked the handles, released the movable group and called the test program to read the entry segment. One demand load, intact guards and exit code 0 establish that this small example works. The example exercises the same restricted layout rules. Other self-loading Windows programs remain untested.
