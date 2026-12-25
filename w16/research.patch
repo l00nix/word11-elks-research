@@ -86,18 +86,9 @@ index 1beb53e..ab414eb 100644
  out=Path(sys.argv[2]);out.write_bytes(image);out.chmod(0o755)
  print('NE code:',minimum[:3],'data/BSS:',len(blobs[3]),z[5],'fixups:',[len(x) for x in fix[:count]],'heap/stack:',heap,stack,'shared constants:',minimum[4:count])
 diff --git a/scripts/nativeovl-sections.py b/scripts/nativeovl-sections.py
-index b863131..00f416a 100644
+index b863131..4132ba2 100644
 --- a/scripts/nativeovl-sections.py
 +++ b/scripts/nativeovl-sections.py
-@@ -20,7 +20,7 @@ HELPERS={'mapping':('set_pair','points'),
-                  'ctl_create','wep_dialog_frame','resource_dialog','dialog_bytes')}
- 
- ASSET_HELPERS={
-- 'bitmap':('read_bitmap','put_rle4_pixel','bitmap_bits','bitmap_flood','flood_bit',
-+ 'bitmap':('old_arrow_bitmap','read_bitmap','put_rle4_pixel','bitmap_bits','bitmap_flood','flood_bit',
-            'flood_row_data','flood_read_row','stretch_index','stretch_color_row',
-            'stretch_mono_colors','stretch_color_pair','stretch_pair_bitmap',
-            'memory_stretch_identity','dib_span','dib_long','dib_wlong',
 @@ -38,7 +38,10 @@ def rename(path,mode=2):
      sections=[s.unpack_from('<10I',b,off+i*esz) for i in range(n)]
      h=sections[st];pool=b[h[4]:h[4]+h[5]]
@@ -109,7 +100,14 @@ index b863131..00f416a 100644
      if not names:raise ValueError('cold entry definitions missing')
      assets=set()
      if mode>=3:
-@@ -53,24 +56,31 @@ def rename(path,mode=2):
+@@ -47,30 +50,38 @@ def rename(path,mode=2):
+         if not assets:raise ValueError('asset entry definitions missing')
+     docs=set()
+     if mode==4:
++        if path.stem=='bitmap':assets.add('old_arrow_bitmap')
+         defs=(Path(__file__).resolve().parents[1]/'src/nativeovl-doc-entries.h').read_text()
+         docs=set(re.findall(r'^OVL_(?:ENTRY|TYPED)\([A-Za-z_0-9]+, (w16_doc_[A-Za-z_0-9]+)(?:, [0-9]+)?\)$',defs,re.M))
+         if not docs:raise ValueError('document entry definitions missing')
      doc_helpers={'kernel':('profile_int','profile_string','private_ini','write_settings'),
                   'ansistr':('case30','case_string30','alpha30','codepage_string'),
                   'files':('new_handle','access_mode','transfer')}
@@ -1535,7 +1533,7 @@ index ab4f5f6..cdf070c 100644
  {
      struct dc *d = dc_get(AW(2));
 diff --git a/src/global.c b/src/global.c
-index 600a629..4913b5e 100644
+index 600a629..2611363 100644
 --- a/src/global.c
 +++ b/src/global.c
 @@ -8,9 +8,78 @@
@@ -1765,14 +1763,19 @@ index 600a629..4913b5e 100644
      blocks[i].flags=flags;blocks[i].locks=0;blocks[i].owner=0;
      mark_newest((u8)i);
      return handle(i);
-@@ -83,19 +245,22 @@ u32 k_GlobalAlloc(u16 ss,u16 ap) {return global_alloc(AL(0),AW(4));}
+@@ -83,19 +245,27 @@ u32 k_GlobalAlloc(u16 ss,u16 ap) {return global_alloc(AL(0),AW(4));}
   * The minimum argument is a compaction hint, not an allocation request. */
  u32 k_GlobalCompact(u16 ss,u16 ap)
  {
 -    u16 lo=0,hi=0xfff0u>>4,mid,seg;
 +    u16 lo=0,hi=0xfff0u>>4,mid,seg,extra=0;
 +#if W16_PAGER
-+    if(page_diag)extra=1;
++    if(page_diag){
++        /* A real GlobalAlloc can reclaim idle code before it fails.
++         * Measure the same space, leaving pinned callers untouched. */
++        while(reclaim_idle()){}
++        extra=1;
++    }
 +#endif
      int i;
      (void)ss;(void)ap;
@@ -1791,7 +1794,7 @@ index 600a629..4913b5e 100644
          else {seg_free(seg);lo=mid;}
      }
      return (u32)lo<<4;
-@@ -106,14 +271,29 @@ u16 global_free(u16 h)
+@@ -106,14 +276,29 @@ u16 global_free(u16 h)
      int i=lookup(h);
      if(!h) return 0;
      if(i<0 || (blocks[i].owner==1||blocks[i].owner==3)) return h;
@@ -1823,7 +1826,7 @@ index 600a629..4913b5e 100644
      if(i<0 || (blocks[i].owner==1||blocks[i].owner==3) || bytes>0xfff0UL) return 0;
      /* GMEM_MODIFY changes allocation flags, not size or identity. */
      if(flags&0x80) {
-@@ -124,7 +304,12 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
+@@ -124,7 +309,12 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
      if(n && n<=blocks[i].bytes) return h; /* retain allocation */
      if(!(blocks[i].flags&GM_MOVEABLE) || blocks[i].locks) return 0;
      seg=0;
@@ -1837,7 +1840,7 @@ index 600a629..4913b5e 100644
      copy=n<blocks[i].bytes?n:blocks[i].bytes;
      for(pos=0;pos<copy;pos+=part) {
          part=copy-pos; if(part>W16_SCRATCH) part=W16_SCRATCH;
-@@ -132,7 +317,13 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
+@@ -132,7 +322,13 @@ u16 global_realloc(u16 h,u32 bytes,u16 flags)
          fcopy_out(seg,pos,w16_scratch,part);
      }
      if(n>copy && (flags&GM_ZEROINIT)) fzero(seg,copy,n-copy);
@@ -1852,7 +1855,7 @@ index 600a629..4913b5e 100644
      blocks[i].seg=seg;blocks[i].bytes=n;
      return h;
  }
-@@ -158,7 +349,7 @@ void global_shutdown(void)
+@@ -158,7 +354,7 @@ void global_shutdown(void)
      int i;
      nlru=0;
      for(i=0;i<GLOBAL_MAX;i++) {
@@ -1861,7 +1864,7 @@ index 600a629..4913b5e 100644
          blocks[i].used=0;
      }
  }
-@@ -174,6 +365,6 @@ int global_clipboard_take(u16 h)
+@@ -174,6 +370,6 @@ int global_clipboard_take(u16 h)
  void global_clipboard_release(u16 h)
  {
   int i=lookup(h);if(i<0||blocks[i].owner!=1)return;
@@ -2143,7 +2146,7 @@ index 687a24a..2bcbe5b 100755
      wlog("w16: GrOpen completed\n");
  #endif
 diff --git a/src/menu.c b/src/menu.c
-index f224021..7638ca2 100755
+index f224021..8930fc5 100755
 --- a/src/menu.c
 +++ b/src/menu.c
 @@ -17,15 +17,11 @@
@@ -2290,7 +2293,40 @@ index f224021..7638ca2 100755
      measure(mn,0);
      return mn;
  }
-@@ -956,6 +1009,35 @@ static struct menu_item *find_item(u16 h, u16 idpos, u16 flags, struct menu **pm
+@@ -700,7 +753,7 @@ static int bar_item_at(struct menu *mn, int x)
+ static void bar_choose(int mi, int k, int sel_first)
+ {
+     struct menu *mn = menus[mi];
+-    if (mn->t.it[k].flags & (MF_GRAYED | MF_DISABLED))
++    if (mn->t.it[k].flags & (MF_GRAYED | MF_DISABLED | MF_SEPARATOR))
+         return;
+     if (mn->t.it[k].flags & MF_POPUP) {
+         open_popup(mi, k, sel_first);
+@@ -934,15 +987,19 @@ static int menu_descendant(struct menu *mn,int k,int sub)
+ 
+ static int menu_position(struct menu *mn,int sub,u16 idpos,u16 flags)
+ {
+-    int k,pos=0;
++    int k,pos=0,tag=-1;
+     for(k=0;k<mn->t.n;k++){
+         struct menu_item *it=&mn->t.it[k];
+         if(flags&MF_BYPOSITION){
+             if(it->parent==(sub<0?0xff:sub)&&pos++==idpos)return k;
+-        }else if(!(it->flags&(MF_POPUP|MF_SEPARATOR))&&it->id==idpos&&
+-                 menu_descendant(mn,k,sub))return k;
++        }else if(!(it->flags&MF_POPUP) && it->id==idpos &&
++                 menu_descendant(mn,k,sub)){
++            /* Prefer commands. Only application separators have tags. */
++            if(!(it->flags&MF_SEPARATOR))return k;
++            if(idpos && tag<0 && k<mn->t.n-mn->mdi_count)tag=k;
++        }
+     }
+-    return -1;
++    return tag;
+ }
+ 
+ /* the item of menu h (bar or popup) named by id or by position */
+@@ -956,6 +1013,35 @@ static struct menu_item *find_item(u16 h, u16 idpos, u16 flags, struct menu **pm
  }
  
  /* GetMenuItemCount(hMenu): direct items only, including separators/popups. */
@@ -2326,7 +2362,7 @@ index f224021..7638ca2 100755
  u32 u_GetMenuItemCount(u16 ss,u16 ap)
  {
      struct menu *mn;
-@@ -1027,6 +1109,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1027,6 +1113,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      struct menu_item item;
      u16 i,n,base,at,cap,bytes;
      int sub,x,k,count,closed;
@@ -2344,7 +2380,7 @@ index f224021..7638ca2 100755
      if((flags&~(MF_BYPOSITION|MF_CHECKED|MF_DISABLED|MF_GRAYED|MF_SEPARATOR))||
         (append&&(flags&MF_BYPOSITION)))return 0;
      if(!(mn=menu_of(hm,&sub)) || (mn->idx>=SYSMENU && sub!=0))return 0;
-@@ -1046,6 +1139,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1046,6 +1143,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      memset(&item,0,sizeof(item));
      item.parent=(u8)sub;
      item.flags=flags&~MF_BYPOSITION;
@@ -2357,8 +2393,15 @@ index f224021..7638ca2 100755
      if(!(flags&MF_SEPARATOR)){
          if(!(seg||off))return 0;
          for(i=0;i<sizeof(item.text);i++){
-@@ -1057,9 +1156,17 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1053,13 +1156,23 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+             if(!(item.text[i]=rd8(seg,off+i)))break;
+         }
+         if(i==sizeof(item.text))return 0;
+-        item.id=id;
      }
++    /* Retain the nonzero command tags set on separators by ChangeMenu.
++     * A separator still cannot be activated. */
++    item.id=id;
      x=mn->x0[0];
      if(n==mn->capacity){
 +#if W16_PAGER
@@ -2376,7 +2419,7 @@ index f224021..7638ca2 100755
          *next=*mn;next->capacity=cap;next->t.it=(struct menu_item*)(next+1);
          memcpy(next->t.it,mn->t.it,n*sizeof(item));
          next->x0=(i16*)(next->t.it+cap);next->x1=next->x0+cap;
-@@ -1071,6 +1178,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+@@ -1071,6 +1184,12 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
      for(i=0;i<n;i++)
          if(mn->t.it[i].parent!=0xff&&mn->t.it[i].parent>=at)mn->t.it[i].parent++;
      if(at<n)memmove(mn->t.it+at+1,mn->t.it+at,(n-at)*sizeof(item));
@@ -2389,7 +2432,25 @@ index f224021..7638ca2 100755
      mn->t.it[at]=item;
      mn->t.n=(u8)(n+1);
      measure(mn,x);
-@@ -1154,7 +1267,14 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
+@@ -1104,7 +1223,7 @@ static u32 modify_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off)
+     char text[sizeof(mn->t.it[0].text)];
+     if(flags&~(MF_BYPOSITION|MF_CHECKED|MF_DISABLED|MF_GRAYED|MF_SEPARATOR)) return 0;
+     it=find_item(hm,pos,flags,&mn);
+-    if(!it || (it->flags&MF_POPUP)) return 0;
++    if(!it || (it->flags&MF_POPUP) || it-mn->t.it>=mn->t.n-mn->mdi_count)return 0;
+     text[0]=0;
+     if(!(flags&MF_SEPARATOR)) {
+         if(!(seg||off)) return 0;
+@@ -1115,7 +1234,7 @@ static u32 modify_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off)
+         }
+         if(i==sizeof(text)) return 0;
+     }
+-    it->id=flags&MF_SEPARATOR?0:id;
++    it->id=id;
+     it->flags=(it->flags&MF_END)|(flags&~MF_BYPOSITION);
+     strcpy(it->text,text);
+     measure(mn,mn->x0[0]);
+@@ -1154,7 +1273,14 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
      closed=close_menu_edit(mn);
      for(i=0;i<n;i++){
          u8 p=mn->t.it[i].parent;
@@ -2405,6 +2466,16 @@ index f224021..7638ca2 100755
          remap[i]=(u8)out;mn->t.it[out]=mn->t.it[i];
          if(p!=0xff)mn->t.it[out].parent=remap[p];
          if(i<base)kept++;
+@@ -1181,7 +1307,8 @@ u32 u_ChangeMenu(u16 ss,u16 ap)
+     if(ap>0xfff4u)return 0;
+     flags=AW(0);id=AW(2);pos=AW(8);h=AW(10);
+     op=flags&0x1380;flags&=~0x1380;
+-    if(op==0x0100)return append_menu(h,flags,id,AW(6),AW(4));
++    /* Appending has no position argument to interpret. */
++    if(op==0x0100)return append_menu(h,flags&~MF_BYPOSITION,id,AW(6),AW(4));
+     if(op==0x0080)return modify_menu(h,pos,flags,id,AW(6),AW(4));
+     if(!op)return insert_menu(h,pos,flags,id,AW(6),AW(4),0);
+     if(op==0x0200||op==0x1000)return delete_menu(h,pos,flags,op==0x0200);
 diff --git a/src/nativeovl-asset-entries.h b/src/nativeovl-asset-entries.h
 index 53290e2..b230482 100644
 --- a/src/nativeovl-asset-entries.h
@@ -4266,7 +4337,7 @@ index 92f251a..ea283b7 100755
 +}
 +#endif
 diff --git a/src/w16.h b/src/w16.h
-index 797860a..517ca8c 100755
+index 797860a..7467ece 100755
 --- a/src/w16.h
 +++ b/src/w16.h
 @@ -12,6 +12,14 @@
@@ -4319,6 +4390,15 @@ index 797860a..517ca8c 100755
      u32 discard_notify; /* registered far callback; no task-driven discard/compaction yet */
      const char *path;
      int  fd;
+@@ -284,7 +299,7 @@ struct dlg_tmpl *dlg_parse(const u8 *d, u16 len);  /* caller owns result; null o
+ struct menu_item {
+     u16  flags, id;           /* command id, or loaded popup token (resource parser leaves 0) */
+     u8   parent;                /* index of the popup item it belongs to, 0xFF on the menu bar */
+-    char text[28];
++    char text[29];
+ };
+ struct menu_tmpl { u8 n; struct menu_item it[MENU_MAXITEMS]; };
+ int menu_parse_into(const u8 *d,u16 len,struct menu_item *items,u16 capacity,u8 *count);
 @@ -305,7 +320,8 @@ int  prof_put(const char *path, const char *app, const char *key, const char *va
  #define MOD_SOUND  4       /* no play device: OpenSound reports zero voices */
  #define MOD_SHELL  5       /* built-in application About dialog */
@@ -4497,6 +4577,75 @@ index 28cc7ea..1b4b3b9 100644
      assert(global_pointer(h,&p2)&&!p2);assert(resize(h,33,0x40)==h);
      assert(global_size(h)==48);assert(!release(h));assert(release(h)==h);
      fix=alloc(0,33);assert(fix && global_pointer(fix,&ptr)&&ptr==((u32)fix<<16));
+diff --git a/tests/menustringtest.py b/tests/menustringtest.py
+index 2864771..e4ce8fd 100644
+--- a/tests/menustringtest.py
++++ b/tests/menustringtest.py
+@@ -14,6 +14,7 @@ pre=r"""
+ #include <string.h>
+ #include <stdlib.h>
+ #include <stdio.h>
++void wlog(const char *fmt, ...){(void)fmt;assert(0);}
+ #define MAXMENU 2
+ #define SYSMENU 2
+ #define MENU_SLOTS 3
+@@ -82,6 +83,15 @@ wr16(0x1000,0,400);wr16(0x1000,2,0x1000);wr16(0x1000,4,333);
+ wr16(0x1000,6,MF_CHECKED);wr16(0x1000,8,301);wr16(0x1000,10,HMENU_BASE);
+ assert(u_ModifyMenu(0x1000,0));assert(m.t.it[1].id==333&&m.t.it[1].flags==MF_CHECKED);
+ assert(!strcmp(m.t.it[1].text,"System")&&m.t.it[1].parent==0);
++/* The longest accepted caption uses 28 bytes plus a terminator. */
++memset(ram+400,'x',28);ram[428]=0;
++assert(modify_menu(HMENU_BASE,333,MF_CHECKED,333,0x1000,400));
++assert(strlen(m.t.it[1].text)==28);
++ram[428]='y';ram[429]=0;
++assert(!modify_menu(HMENU_BASE,333,MF_CHECKED,333,0x1000,400));
++assert(strlen(m.t.it[1].text)==28);
++strcpy((char*)ram+400,"System");
++assert(modify_menu(HMENU_BASE,333,MF_CHECKED,333,0x1000,400));
+ memset(ram+400,'x',30);wr16(0x1000,8,333);
+ assert(!u_ModifyMenu(0x1000,0)&&!strcmp(m.t.it[1].text,"System"));
+ wr16(0x1000,6,MF_POPUP);assert(!u_ModifyMenu(0x1000,0));
+@@ -112,8 +122,31 @@ assert(u_GetMenuState(0x1000,0)==(MF_POPUP | 0x200));
+  wr16(0x1000,6,MF_POPUP);assert(!u_AppendMenu(0x1000,0));
+  assert(menus[0]==menu&&menu->t.n==4);
+  ram[0xffff]=1;wr16(0x1000,6,0);wr16(0x1000,0,0xffff);assert(!u_AppendMenu(0x1000,0));
+- wr16(0x1000,6,MF_SEPARATOR);assert(u_AppendMenu(0x1000,0));
++ /* Legacy ChangeMenu accepts append even with a redundant position flag. */
++ wr16(0x1000,0,0x100|MF_BYPOSITION|MF_SEPARATOR);
++ wr16(0x1000,2,0xfffe);wr16(0x1000,4,0);wr16(0x1000,6,0);
++ wr16(0x1000,8,99);wr16(0x1000,10,HMENU_BASE+2);
++ assert(u_ChangeMenu(0x1000,0));
++ assert(menus[0]->t.it[3].id==0xfffe);
+  menu=menus[0];assert(menu->t.n==5&&menu->t.it[3].flags==MF_SEPARATOR);
++ assert(modify_menu(HMENU_BASE+2,2,MF_SEPARATOR|MF_BYPOSITION,0xfffd,0,0));
++ assert(menu->t.it[3].id==0xfffd);
++ assert(menu_position(menu,-1,0xfffd,0)==3);
++ /* Real commands win over tags. Generated rows are not editable. */
++ menu->t.it[4].id=0xfffd;
++ menu->t.it[4].flags=0;
++ assert(menu_position(menu,-1,0xfffd,0)==4);
++ assert(!modify_menu(HMENU_BASE,0xfffd,MF_SEPARATOR,1,0,0));
++ menu->t.it[4].flags=MF_SEPARATOR;
++ menu->t.it[4].id=0xeeef;
++ assert(menu_position(menu,-1,0xeeef,0)<0);
++ assert(!modify_menu(HMENU_BASE+2,3,MF_BYPOSITION|MF_SEPARATOR,1,0,0));
++ menu->t.it[4].id=0;
++ menu->t.it[0].id=0xfffd;
++ assert(menu_position(menu,-1,0xfffd,0)==3);
++ menu->t.it[0].id=1;
++ assert(modify_menu(HMENU_BASE,0xfffd,MF_SEPARATOR,0,0,0));
++ assert(menu_position(menu,-1,0,0)<0);
+  wr16(0x1000,0,HMENU_BASE+2);assert(u_GetMenuItemCount(0x1000,0)==4);
+  /* Existing generated row is still owned by MDI, never moved into the app tail. */
+  wr16(0x1000,0,MF_BYPOSITION);wr16(0x1000,2,3);wr16(0x1000,4,HMENU_BASE+2);
+@@ -127,6 +160,6 @@ puts("Raw menu strings, id/position lookup, truncation, terminators and far boun
+ }
+ """
+ with tempfile.TemporaryDirectory() as td:
+-    p=pathlib.Path(td);(p/'test.c').write_text(pre+''.join(func(n) for n in ['popup_index','menu_popup_handle','menu_of','menu_descendant','menu_position','find_item','u_HiliteMenuItem','u_GetMenuString','modify_menu','u_ModifyMenu','u_GetMenuState','u_GetMenuItemCount','close_menu_edit','insert_menu','append_menu','u_AppendMenu','u_InsertMenu','delete_menu','u_DeleteMenu','u_GetSubMenu'])+test)
++    p=pathlib.Path(td);(p/'test.c').write_text(pre+''.join(func(n) for n in ['popup_index','menu_popup_handle','menu_of','menu_descendant','menu_position','find_item','u_HiliteMenuItem','u_GetMenuString','modify_menu','u_ModifyMenu','u_GetMenuState','u_GetMenuItemCount','close_menu_edit','insert_menu','append_menu','u_AppendMenu','u_InsertMenu','delete_menu','u_DeleteMenu','u_GetSubMenu','u_ChangeMenu'])+test)
+     subprocess.run(['cc','-DW16_HOST','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-no-pie','-I'+str(root/'src'),str(p/'test.c'),'-o',str(p/'test')],check=True)
+     subprocess.run([str(p/'test')],check=True,env=dict(os.environ,ASAN_OPTIONS='detect_leaks=0'))
 diff --git a/tests/nativebanktest.py b/tests/nativebanktest.py
 new file mode 100644
 index 0000000..f7e7cac

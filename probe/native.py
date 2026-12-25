@@ -2,7 +2,7 @@
 from pathlib import Path
 from struct import pack, pack_into
 
-def make(name, nested=False, direct=False, abi=None, raw=False):
+def make(name, nested=False, direct=False, abi=None, raw=False, compact=None):
     # One resident caller, two or three movable procedures, one DGROUP.
     n = 3 if nested else 2
     image = bytearray((n + 3) * 512)
@@ -14,11 +14,12 @@ def make(name, nested=False, direct=False, abi=None, raw=False):
     image[64:66] = b'NE'
     entries = bytes([n, 255]) + b''.join(pack('<BBBBH', 0, 205, 63, s, 0)
                                          for s in range(2, n + 2)) + bytes(2)
-    for k, v in [(4, 120), (6, len(entries)), (12, 2), (14, n+2), (18, 1024),
+    entry_off = 128 if compact else 120
+    for k, v in [(4, entry_off), (6, len(entries)), (12, 2), (14, n+2), (18, 1024),
                  (22, 1), (26, n+2), (28, n+2), (34, 64), (36, 104),
                  (38, 108), (40, 112), (42, 112), (50, 4), (54, 2)]:
         word(64 + k, v)
-    image[184:184+len(entries)] = entries
+    image[64+entry_off:64+entry_off+len(entries)] = entries
 
     def segment(i, flags, body, reloc=()):
         p = i * 512
@@ -29,7 +30,9 @@ def make(name, nested=False, direct=False, abi=None, raw=False):
         if reloc:
             word(p, len(reloc))
             for j, rec in enumerate(reloc):
-                pack_into('<BBHHH', image, p+2+8*j, 3, 0, *rec)
+                # Import records supply a target type before the three fields.
+                fields = (0, *rec) if len(rec) == 3 else rec
+                pack_into('<BBHHH', image, p+2+8*j, 3, *fields)
     call = bytes.fromhex('9a ff ff 00 00')
     # Capture SP in BP. Check AX after each far call. Exit 42 on a mismatch.
     body = bytearray.fromhex('89 e5')
@@ -39,7 +42,15 @@ def make(name, nested=False, direct=False, abi=None, raw=False):
         body += call + b'\x3d' + pack('<H', result) + bytes.fromhex('74 05 b8 2a 4c cd 21')
     body += bytes.fromhex('39 ec 74 05 b8 2b 4c cd 21 b8 00 4c cd 21')
     segment(1, 0x40, body, records)
-    if raw:
+    if compact:
+        # One KERNEL import module. Keep the entry table clear of its name.
+        word(64+30, 1)
+        word(64+40, 112)
+        word(64+42, 114)
+        image[178:185] = b"\x06KERNEL"
+        for i, (code, fixes) in enumerate(compact, 1):
+            segment(i, 0x40 if i==1 else 0x1010, code, fixes)
+    elif raw:
         # Ask A for its address, then call its second routine via DS:0.
         # A now calls B with no outer loader frame protecting A.
         body = call + bytes.fromhex(

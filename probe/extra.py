@@ -45,3 +45,10 @@ pack_into("<4H", image, 128, 32, 512, 65, 512)
 pack_into("<4H", image, 136, 64, len(code), 0x140, len(code))
 with Path("apis.exe").open("xb") as output:
     output.write(image + code + pack("<H", len(imports)) + b"".join(imports))
+
+parts = []
+for part in (1, 2, 3):
+    body = assemble("compact.asm", "-DPART=" + str(part))
+    fixes = [(p, 255, n-200) if n > 200 else (1, p, 1, n) for p, n in calls(body)]
+    parts.append((body, fixes))
+make("compact.exe", compact=parts)

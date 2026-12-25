@@ -4,7 +4,7 @@
 
 This experimental patch changes **W16 only**. Apply it in a fresh checkout for a disposable ELKS guest. It narrows the API table and native overlays even if the small-profile flag is subsequently disabled. Start from another clean checkout for a general-purpose build. Keep installed EPT files and hardware boot settings separate.
 
-[Experiment 36](../native.md#experiment-36-recovering-4288-resident-bytes) uses revision 80. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
+[Experiment 37](../native.md#experiment-37-which-code-can-w16-release) uses revision 89. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
 
 ## Host build
 
@@ -43,7 +43,7 @@ The tested combination uses `src/w16` as the runtime and `$CGA_OUT/nano-x` as it
 sed -i 's/font_X6x13/font_winFreeSansSerif11x13/g' "$WORK/src/drivers/genfont.c"
 ```
 
-From the W16 root, verify the packaged banks and run the host loader tests with `python3 tests/nativeovltest.py src/w16-ro.elf src/w16 5` and `python3 tests/nativebanktest.py`. Failure stages 0 through 5 mean metadata, open or seek, allocation, read, checksum and relocation respectively.
+From the W16 root, verify the packaged banks and run the host loader tests with `python3 tests/nativeovltest.py src/w16-ro.elf src/w16 5` and `python3 tests/nativebanktest.py`. Run the menu checks with `python3 tests/menustringtest.py` on a Linux host with AddressSanitizer and UndefinedBehaviorSanitizer. Failure stages 0 through 5 mean metadata, open or seek, allocation, read, checksum and relocation respectively.
 
 The offline VM used CGA, a 486 CPU, 8 MiB RAM and a single console login. The BIOS reported 639 KiB conventional memory by default. For the 636 KiB runs I changed the word at physical address `0x413` to 636 (`7c 02` in memory) in QEMU before boot-sector execution. The independent checks used four buffers, `dmesg=0` and `xms=off`. This does not measure an 8086's speed.
 
@@ -76,6 +76,7 @@ From an empty directory on the host, run `python3 /path/to/probe/native.py` then
 | `w16 -t -P 1 direct.exe` | Reject the direct relocation |
 | `w16 -t -P 1 raw.exe` | Refuse to evict a caller, stop 14 |
 | `w16 -t -P 2 raw.exe` | Return through the caller, exit 0 |
+| `w16 -t -P 2 -X compact.exe` | Keep locked code, discard idle code, reload and exit 0 |
 
 The [keyboard test](../native.md#experiment-24-isolating-the-keyboard) uses a third generator. Run `python3 /path/to/probe/keys.py` from an empty directory. In the guest, run `w16 -t -P 2 -X keys.exe 2>log`, type `ab3` and press `q`. Expect the text on screen and exit 0 in the log.
 

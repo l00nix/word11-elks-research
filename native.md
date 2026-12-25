@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–36 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–37 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -535,7 +535,7 @@ I stopped the guest without a clean exit. The file on disk was byte for byte the
 
 ## Experiment 36. Recovering 4,288 resident bytes
 
-At 636 KiB with translated input, both fonts and the reduced ELKS settings, [revision 80](w16/README.md) completed the two-line edit with **zero failed W16 bank loads** in both sessions. I started from a copy of the saved four-letter document from experiment 33, replaced only W16, then opened PAGE.DOC and repeated the edit from experiment 34.
+At 636 KiB with translated input, both fonts and the reduced ELKS settings, [revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) completed the two-line edit with **zero failed W16 bank loads** in both sessions. I started from a copy of the saved four-letter document from experiment 33, replaced only W16, then opened PAGE.DOC and repeated the edit from experiment 34.
 
 ![The File menu open over the edited two-line document. Save is available and some rows are blank.](images/update.png)
 
@@ -568,3 +568,29 @@ I also ran the shorter save and reopen sequence from a fresh disk at 636 KiB, wi
 | 80, both | 0 / 0 | Loading application segment 193 failed. Exit 14. |
 
 The W16 bank counter does not include failures to load the application's own segments. Revision 80 still needed a contiguous 7,306 bytes for segment 193. A clean run with smaller tables does not establish how the same program will behave on either physical machine.
+
+## Experiment 37. Which code can W16 release?
+
+During one session Word asked for the largest available block. W16 reported 1,424 bytes. The allocation routine could release idle code to satisfy a request, but `GlobalCompact(0)` measured space with that code still in RAM.
+
+In [revision 89](w16/README.md), the experimental `-P` plus `-X` path first releases idle code and then asks the allocator how large a block it can actually supply. It leaves locked code, active callers and data in place. It does not rearrange live segments.
+
+### An independent check
+
+The new [8086 test](probe/compact.asm) loads two movable procedures, A and B. The resident caller locks A and calls B. B asks W16 to reclaim space while B itself is still executing. The caller checks that A remains locked, unlocks it and calls B again. This time A should have been discarded. A final call reloads A and checks the original handle and stack pointer.
+
+| Revision 80 | Revision 89 |
+| --- | --- |
+| ![The old W16 returns code 33 because A was still present after the second compaction](images/compact0.png) | ![The new W16 completes the full lock, release and reload test with code 0](images/compact.png) |
+
+Both runs used the same test executable with two application pages. The eight earlier guest checks also returned their expected results on revision 89. I compared all five banks with the linked image and repeated the 99 bank-loader cases and ten other host suites.
+
+### The menu had separate problems
+
+A low-memory warning does not identify the operation that failed. In one run the 1,424-byte result was followed by a working Save As dialog. Tracing menu calls exposed three other failures.
+
+* A 28-byte caption needed one more byte for the terminator. The revised buffer accepts it and rejects a 29-byte caption without changing the old item.
+* W16 lost nonzero IDs attached to menu separators. It now keeps them for changes by ID. Commands take precedence, generated rows remain protected, and a separator cannot trigger a command.
+* An append request with the position flag set was rejected. The compatibility handler now ignores that redundant flag when appending.
+
+The menu tests exercise the string bounds, tagged separators, ID collisions and a synthetic row owned by the window manager. They do not cover live regeneration of window lists. Bitmap menu entries and populated system-menu attachment remain incomplete. The cause of the earlier warning is still uncertain.
