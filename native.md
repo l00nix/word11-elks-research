@@ -121,3 +121,30 @@ I enabled the third native W16 bank with `W16_NATIVE_OVL=4`. It moved 32,544 byt
 *In this run 26 guest loads covered eight distinct segments, with 26 subsequent releases. No native bank load failed. The next unsupported import was CreateMenu. The reported exit 13 is the diagnostic stop. There is still no editor window.*
 
 Several limitations matter for interpreting this result. The diagnostic profile declines a message-filter hook, provides no separate swap area and treats wiring as locking. It mirrors the locked segment in DX as an ABI experiment. DOS set-DTA and find-first requests still returned errors in this run. The guest continued, so locating and opening a document remain separate tests.
+
+## Experiment 16. Protect a caller entered by address
+
+An interpreter can ask a routine for its address and later call into the segment using that address. At that point the loader's list of unfinished calls can be empty. If the routine then calls another segment, the return address on the stack is the evidence that its code must stay resident.
+
+The [independent generator](probe/native.py) now emits `raw.exe`. The first call to A returns its segment. The test uses the address to enter A a second time. A calls B and increments its result. With only one slot the loader should stop. With two, the test expects 0x1234 and exits with zero.
+
+```sh
+w16 -t -P 1 raw.exe 2>log
+cat log
+w16 -t -P 2 raw.exe 2>log
+cat log
+```
+
+![One-slot test refuses a four-byte load because the return address refers to segment 00ac](images/raw-pin.png)
+
+*Both outcomes matched. Even a four-byte routine had to wait when the only slot held a live caller. This covers an immediate return address. It cannot establish the lifetime of arbitrary pointers saved by an application.*
+
+## Experiment 17. Build menus and request windows
+
+I added empty menu handles, ownership transfer for empty popups and lookup through their original handles. The test covers appending a popup and then adding commands to it. Pre-populated and nested dynamic popups remain outside this subset. A simple monochrome bar drawn by W16 provides the old system close bitmap. The application progressed through 77 successful ChangeMenu calls before the first WindowFromPoint stop.
+
+![The trace shows a native bank allocation failure, CreateWindow, ShowWindow and the USER.30 stop](images/create.png)
+
+*This run used a 22 KiB W16 heap and a reduced API table. Some handlers still could not fit. With hit testing added and the heap retuned to 19 KiB, the program made five CreateWindow calls and exited with status zero before accepting document input. A clean exit is insufficient evidence of an editor.*
+
+The smaller builds trade coverage for RAM. They omit selected graphics, dialog, MDI and other handlers. The application can look up procedures at run time, so the static import list cannot prove that any omission is safe. The stock W16 package remains unchanged.

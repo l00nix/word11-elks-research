@@ -2,7 +2,7 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [QEMU reached the request to create a menu after 26 code loads across eight segments](native.md#experiment-15-from-a-low-memory-dialog-to-createmenu). The editor has yet to open. [Native API and relocation tests](native.md) passed. Physical tests and EPT packaging are pending.
+**25 December 2026** · [Word built menus and requested windows under QEMU](native.md#experiment-17-build-menus-and-request-windows). It exited before document input. [Independent native tests](native.md) verify the three compatibility changes and demand loading. PPC512, HP 200LX and EPT tests remain pending.
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 

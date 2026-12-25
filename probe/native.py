@@ -2,7 +2,7 @@
 from pathlib import Path
 from struct import pack, pack_into
 
-def make(name, nested=False, direct=False, abi=None):
+def make(name, nested=False, direct=False, abi=None, raw=False):
     # One resident caller, two or three movable procedures, one DGROUP.
     n = 3 if nested else 2
     image = bytearray((n + 3) * 512)
@@ -39,7 +39,17 @@ def make(name, nested=False, direct=False, abi=None):
         body += call + b'\x3d' + pack('<H', result) + bytes.fromhex('74 05 b8 2a 4c cd 21')
     body += bytes.fromhex('39 ec 74 05 b8 2b 4c cd 21 b8 00 4c cd 21')
     segment(1, 0x40, body, records)
-    if abi:
+    if raw:
+        # Ask A for its address, then call its second routine via DS:0.
+        # A now calls B with no outer loader frame protecting A.
+        body = call + bytes.fromhex(
+            'a3 02 00 c7 06 00 00 03 00 ff 1e 00 00 '
+            '3d 34 12 74 05 b8 2a 4c cd 21 b8 00 4c cd 21')
+        segment(1, 0x40, body, [(1, 255, 1)])
+        segment(2, 0x1010, bytes.fromhex('8c c8 cb') + call +
+                bytes.fromhex('40 cb'), [(4, 255, 2)])
+        segment(3, 0x1010, bytes.fromhex('b8 33 12 cb'))
+    elif abi:
         caller, records, routines = abi
         segment(1, 0x40, caller, records)
         for i, routine in enumerate(routines, 2):
@@ -61,3 +71,4 @@ if __name__ == "__main__":
     make('cycle.exe')
     make('deep.exe', nested=True)
     make('direct.exe', direct=True)
+    make('raw.exe', raw=True)
