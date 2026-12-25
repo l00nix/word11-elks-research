@@ -4,7 +4,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **25 December 2026** · [Word edited, saved and reopened four lines in QEMU at 620 and 636 KiB](native.md#experiment-57-four-lines-at-620-kib). All four sessions exited cleanly with no dropped messages or failed W16 bank loads. The [physical PPC512 now accepts keyboard input in a W16 window](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
 
-**[Phase 3. Would a retail executable run unchanged?](compatibility.md)** The Word results in this table use the 906,256-byte reference build from the Computer History Museum source. I built it with the custom loader disabled. [Retail Word 1.1a](compatibility.md#retail-word-for-windows-11a) reached the custom-loader check and revision 107 rejected it before startup.
+**[Phase 3. Would a retail executable run unchanged?](compatibility.md)** The Word results in this table use the 906,256-byte reference build from the Computer History Museum source. I built it with the custom loader disabled. Revision 107 rejected retail Word 1.1a. A [private loader test](compatibility.md#the-retail-loader-returns-in-elks) loaded its 192 deferred segments twice in QEMU and stopped before the editor.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |

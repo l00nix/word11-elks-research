@@ -189,3 +189,13 @@ I used privately obtained English 3½-inch 1.44 MB media. The setup disk dated 7
 The retail file is 64 bytes smaller than the local custom-loader build. Of the 199 segment records, 105 have different file offsets and seven have different lengths. The entry tables have equal length but different contents. I compared each segment's declared stored bytes independently of its file offset. 186 of the 199 matched. The loader itself is among the 13 that differ.
 
 I copied only the executable from the media to a fresh ELKS disk alongside W16, Nano-X and the launcher. I verified all four files before and after the run. No application keys were sent. This run stopped too early to determine which companion files an editor session might require. Word 1.0a remains untested.
+
+### The retail loader returns in ELKS
+
+![ELKS shows the retail file size, 199 handles, 384 segment returns and a loader-only exit of zero.](images/p3retload.png)
+
+I repeated the guarded test with the actual retail executable. I changed the private test to require the retail input and to check the requested handle and buffer length before each transfer. Startup returned with seven segments resident and 192 on disk. All 192 loaded twice into separate memory ranges. Both copies of each segment matched, and all 199 handles kept their original values. The input executable was unchanged.
+
+I ran the retail loader separately in the host simulator using the same addresses for the resident groups and the same stand-ins for uncalled functions. I compared 42,480 bytes from the five grouped code segments, 812,915 bytes from the deferred segments and 20,272 bytes of automatic data with the QEMU run. All compared bytes matched. These figures use the retail segment lengths, including padding. The comparison is between two runs of the retail loader. It does not assume the local build is identical.
+
+**Scope** — The diagnostic stops before transferring control to the editor. The next experiment needs callable W16 targets, correct application stack handling and a way to request code while the application is already running.
