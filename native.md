@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–43 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–44 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -725,3 +725,22 @@ I compared the full reopened screens to the linked captures. Each matched exactl
 ### Keyboard check before hardware trials
 
 I also launched the [independent keyboard test](#experiment-24-isolating-the-keyboard) from a separate directory in QEMU with its own W16, translated-input server and short shell script. With both the earlier PPC test files and revision 95, typing `ab3` produced the [same screen](images/keys.png) and `q` closed the window with code 0. When I left the earlier test idle, the 90-second close request produced exit code 13. These results describe the emulator. The PPC and HP still need local observations.
+
+## Experiment 44. Two files of the same size
+
+I tried to keep the experimental runtime entirely separate from the normal W16 installation. In a fresh 636 KiB QEMU guest I put revision 95, the translated-input server, the private application and a short launch script in one directory. The script changed to that directory, set `NXSERVER` to the local server, disabled persistence and the mouse, then replaced the shell with W16. I kept the reduced kernel settings, both fonts and the same W16 arguments as in experiment 43.
+
+| Standard launcher after Save | Separate directory after Save and again after reopening |
+| --- | --- |
+| ![The first line reads test and the status bar reports column 5.](images/saved.png) | ![The same PAGE.DOC title above a blank page. The status bar reports column 1.](images/blank.png) |
+
+Both files measured **1,711 bytes**. The first contained `test`. The other did not. The second screen was already blank after sending the four keys, before F12. The filename dialog accepted `page`. On a new boot Word asked for the user name again. After dismissing that prompt and opening PAGE.DOC, I got the same blank screen. There is no evidence here that Save discarded visible text.
+
+### Follow-up checks
+
+- Enabling the serial mouse still produced a blank 1,711-byte file.
+- Using an absolute path for W16 or increasing the wait after the name prompt from 26 to 42 seconds still left the first line blank.
+- Sourcing the script in the existing login shell instead of launching it with `exec sh` gave the same result. In all five trials the QEMU frames immediately before and after sending `test` matched byte for byte.
+- Opening the File menu in follow-up runs produced 25 dropped `WM_SYSCHAR` messages per run. The missing text preceded the warnings. The original blank save produced no such warnings. There was no normal W16 exit marker on that save run.
+
+The next comparison should keep the working directory and launch environment fixed while changing just the runtime path. Before testing installation, require visible text before Save, then check the contents on disk and again on screen after reboot.
