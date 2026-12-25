@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–26 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–27 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -301,3 +301,19 @@ After logging back into ELKS I ran `sync` and listed the uppercase filename. The
 ![ELKS listing of PAGE.DOC at 1711 bytes](images/docsize.png)
 
 Other runs with fewer code slots returned to login after the save dialog. The last traced call was PeekMessage. It does not establish the cause. A file on disk still needs to be reopened in a fresh session.
+
+## Experiment 27. Reopening after a fresh boot
+
+I added USER.2 as a separate zero-argument entry that shares the session query and veto logic with ExitWindows. The host tests now exercise consent and veto for both calling conventions. All six host suites passed. The eight independent loader checks and the scancode keyboard test also matched expectations with the [new W16 patch and 12 KiB Nano-X recipe](w16/README.md).
+
+**Save session.** The original private application and a smaller W16 trace profile ran with the high-memory settings from experiment 26 and an 8 KiB Nano-X heap. The first F12 attempt produced a low-memory warning. A retry opened Save As. Word displayed PAGE.DOC with `test` at column 5. Alt+F4 now returned code 0 and W16 reported freeing all 199 segments. I ran `sync` and [listed the 1,711-byte file](images/file62.png).
+
+![Original application showing the saved PAGE.DOC before exit](images/saved62.png)
+
+**Reopen session.** I booted a separate copy of that disk, keeping the same Word and W16 executables. I changed the Nano-X heap to 12 KiB. From a new Document1 I pressed Ctrl+F12, entered `page.doc` and pressed Enter. The title and the four letters returned, with the insertion point back at column 1. Alt+F4 again returned code 0.
+
+![The saved text reappears at column 1 after a fresh boot](images/reopen.png)
+
+**Why the change?** On copies of the earlier experiment 26 disk, the 8 KiB server reported an invalid graphics context (1000) during GrSetGCForeground. W16 then returned to login. With 12 and 16 KiB, the same runtime reopened PAGE.DOC and exited with code 0. The 8 and 12 KiB server binaries differed only in their executable heap header. This comparison isolates a memory-sensitive failure. It does not identify how the drawing context was lost.
+
+This verifies persistence for a short synthetic document. The warning, partial toolbar repaints, and W16's demand for contiguous memory remain open. One 404 KiB conventional-memory run with the larger server stopped at depth five while loading an 8,638-byte segment.

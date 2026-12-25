@@ -2,18 +2,18 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · In QEMU the original private build now [accepts text without high memory](native.md#experiment-25-typing-without-high-memory). A separate [Save As test](native.md#experiment-26-saving-to-a-private-disk) wrote a 1,711-byte document. The first exit attempt stopped at USER.2. Clean exit and reopening are under test.
+**25 December 2026** · [The original build reopened a saved document in QEMU](native.md#experiment-27-reopening-after-a-fresh-boot). Word showed `test` in PAGE.DOC after a fresh boot. Both sessions exited with code 0. I increased Nano-X’s heap between sessions. The hardware tests remain separate.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
 | QEMU, conventional memory | Visible typing with scancode and translated input | Reliable code bank loads, save and reopen |
-| QEMU, kernel in high memory | Document1, typing and a saved file | Clean exit and reopen |
+| QEMU, kernel in high memory | Edit, save, exit, reboot, reopen and exit | Repeat with one memory profile |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
-[Experiment 23 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
+[Experiment 27 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Microsoft Word for Windows 1.1a showing test in Document1 at column 5](images/typing.png)
+![Microsoft Word for Windows 1.1a showing test in the reopened PAGE.DOC at column 1](images/reopen.png)
 
 *QEMU 486, 8 MiB, ELKS kernel in high memory, monochrome CGA and experimental W16. The physical machines have different memory limits.*
 
