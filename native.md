@@ -148,3 +148,19 @@ I added empty menu handles, ownership transfer for empty popups and lookup throu
 *This run used a 22 KiB W16 heap and a reduced API table. Some handlers still could not fit. With hit testing added and the heap retuned to 19 KiB, the program made five CreateWindow calls and exited with status zero before accepting document input. A clean exit is insufficient evidence of an editor.*
 
 The smaller builds trade coverage for RAM. They omit selected graphics, dialog, MDI and other handlers. The application can look up procedures at run time, so the static import list cannot prove that any omission is safe. The stock W16 package remains unchanged.
+
+## Experiment 18. First-run preferences and the window frame
+
+[Download the W16-only patch and read the build instructions](w16/README.md). The patch applies to dbb64cf and was checked against a clean tree. The eight independent runs in that guide matched their expected results on the 19 KiB heap build. The four original host suites, scrollbar and window lookup tests also passed during development.
+
+The application requested the keyboard conversion procedure VkKeyScan and looked up CreateWindowEx by name. I restored VkKeyScan in the reduced profile and added a limited CreateWindowEx handler. It uses the [Win16 USER signature](https://github.com/wine-mirror/wine/blob/master/dlls/user.exe16/user.exe16.spec#L414), and supports only the dialog-frame and no-parent-notify flags. The first-run path also needed system checkbox and button-corner images. W16 now draws simple monochrome versions. The checkbox sheet uses the [four-column, three-row layout described by Microsoft](https://learn.microsoft.com/en-us/windows/win32/menurc/using-menus).
+
+**Original private build.** The application frame, menu labels and part of the status line became visible. The trace reached message dispatch and painting. Two bank requests failed in the same run, and execution stalled with the busy cursor still present. There is no verified typing, save or reopen result.
+
+**Separate modified research build.** I compiled one first-run initialization unit with synthetic name and initials in place of the user prompt and relinked the private copy. The purpose was to isolate the preference dialog. The original executable remained intact. The modified trial reached USER.102, AdjustWindowRect. The patch now calculates the rectangle using the W16 border, caption and menu dimensions. Subsequent testing also stalled, so skipping the name prompt alone did not resolve startup.
+
+![Modified-build ELKS trace with screen coordinate calls and stop on AdjustWindowRect](images/adjust.png)
+
+*Earlier modified-build run, before the rectangle handler was added. Only W16 diagnostics are shown.*
+
+The patch is a research snapshot for the documented profile. It does not include either application, their source, or any compiler, image or resource from the museum archive. Neither test has run on physical hardware.
