@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–44 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–44 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -222,7 +222,7 @@ page: release 3 at cff1
 page: load 2 at cff1 depth 1
 ```
 
-The five runs verify the independent probes on a physical machine. No Word files were copied to it. The next PPC measurement needs a running graphics server and a local-console test. HP keyboard, display and memory tests remain open. The [published build guide](w16/README.md) now covers the subsequent graphics work.
+The five runs verify the independent probes on a physical machine. No Word files were copied to it. See [experiment 45](#experiment-45-keyboard-input-on-the-physical-ppc512) for the subsequent local-console test. HP keyboard, display and memory tests remain open. The [published build guide](w16/README.md) now covers the subsequent graphics work.
 
 After testing, I removed the six staged files and the temporary directory. The PPC again reported 412 KiB free and a largest block of 321,664 bytes. Boot settings, network services and installed packages stayed unchanged.
 
@@ -724,7 +724,7 @@ I compared the full reopened screens to the linked captures. Each matched exactl
 
 ### Keyboard check before hardware trials
 
-I also launched the [independent keyboard test](#experiment-24-isolating-the-keyboard) from a separate directory in QEMU with its own W16, translated-input server and short shell script. With both the earlier PPC test files and revision 95, typing `ab3` produced the [same screen](images/keys.png) and `q` closed the window with code 0. When I left the earlier test idle, the 90-second close request produced exit code 13. These results describe the emulator. The PPC and HP still need local observations.
+I also launched the [independent keyboard test](#experiment-24-isolating-the-keyboard) from a separate directory in QEMU with its own W16, translated-input server and short shell script. With both the earlier PPC test files and revision 95, typing `ab3` produced the [same screen](images/keys.png) and `q` closed the window with code 0. When I left the earlier test idle, the 90-second close request produced exit code 13. These results describe the emulator. The next [physical PPC test](#experiment-45-keyboard-input-on-the-physical-ppc512) checks the same sequence.
 
 ## Experiment 44. Two files of the same size
 
@@ -744,3 +744,21 @@ Both files measured **1,711 bytes**. The first contained `test`. The other did n
 - Opening the File menu in follow-up runs produced 25 dropped `WM_SYSCHAR` messages per run. The missing text preceded the warnings. The original blank save produced no such warnings. There was no normal W16 exit marker on that save run.
 
 The next comparison should keep the working directory and launch environment fixed while changing just the runtime path. Before testing installation, require visible text before Save, then check the contents on disk and again on screen after reboot.
+
+## Experiment 45. Keyboard input on the physical PPC512
+
+The Amstrad PPC512 displayed `ab3` in a W16 window. The operator typed the three characters at the local keyboard and pressed `q`. The display returned to the ELKS 0.9.2 login prompt. The runtime log recorded **exit code 0**. The [probe](probe/keys.asm) checks that it created one window and received exactly those three characters in order.
+
+![A W16 input check window on the physical PPC display shows ab3 below the Input label.](images/ppckeys.png)
+
+*Screen crop from the operator’s video at 10.97 seconds. The dark text and light background are visible in the original recording. No contrast adjustment was applied.*
+
+The recording shows `a` by 3.75 seconds, `ab` by 6.25, `ab3` by 10 and the login prompt by 12.5. These times include the operator’s pauses. The instructions visibly redraw between keystrokes. The log records three invalidations. The probe invalidates the whole client area after each character.
+
+Compare the [same test in QEMU](images/keys.png). The emulator’s original graphics capture contains two shades, RGB 168/168/168 and 255/255/255. The physical display shows much stronger contrast with the opposite polarity. The video cannot establish which part of the display path accounts for the difference.
+
+### Reproducing the test
+
+Use the [keyboard probe generator](probe/keys.py) and the translated-input CGA server. The PPC used the revision 55 test set from experiment 43 in a temporary directory, with a 276,786-byte W16 runtime, 74,608-byte Nano-X server, 1,648-byte probe and a short launcher. The launcher selected the local server, disabled the mouse and server persistence, and ran `./w16 -q 90 -t -P 2 -X keys.exe 2>log`. The operator replaced a normal login shell to free memory, so quitting logged out. Keep a system’s initial shell running if it is process 1.
+
+This test exercised graphics, keyboard input and shutdown. The PPC has yet to run Word. No application files from the museum archive were needed.

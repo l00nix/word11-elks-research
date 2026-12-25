@@ -2,13 +2,13 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word saved a correction and reopened all four lines after reboot](native.md#experiment-42-correcting-text-after-a-reboot). Both QEMU sessions exited cleanly with zero failed W16 bank loads. The physical machines still need local keyboard and display tests.
+**25 December 2026** · [Word saved a correction and reopened all four lines after reboot](native.md#experiment-42-correcting-text-after-a-reboot). Both QEMU sessions exited cleanly with zero failed W16 bank loads. The [physical PPC512 now accepts keyboard input in a W16 window](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95) | [Blank page on a separate launch](native.md#experiment-44-two-files-of-the-same-size), larger kernel tables and graphics |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
-| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
+| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
 [Revision 95 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
@@ -197,7 +197,7 @@ With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-
 
 | Target | First check | Success criterion |
 | --- | --- | --- |
-| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. Test keyboard and CGA output with Nano-X running. | Open, type, save, exit and reopen a short test document. |
+| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. | Open, type, save, exit and reopen a short test document. |
 | HP 200LX | Check the keyboard path before attempting Word. The [published kernel configuration](https://github.com/l00nix/elks-on-hp200lx/blob/175418de208c356711eae7e6e58aadea6e2b930c/configs/hp200lx_newton.config) enables the NE and medium-model loaders but lacks direct console and scancode input used in [W16's CGA build](https://github.com/astrobleem/elks-w16/blob/v0.1.2/docs/build.md). | Repeat the document test using the built-in keyboard and LCD. |
 | Private EPT experiment | Only after direct hardware tests. Keep the Word build local and use independently written installation logic or a harmless fixture for any shared package test. | Verify install, launch and removal without disturbing existing W16 files or documents. |
 
