@@ -75,7 +75,7 @@ w16 -t -P 2 reloc.exe 2>log
 cat log
 ```
 
-The [direct reference test](probe/native.py) now targets a byte inside the routine, so it cannot coincide with a valid entry. It was again rejected.
+The [direct reference test](probe/native.py) targets offset zero in the destination segment. Even though this is the start of a routine, the fixup bypasses the stable entry and the loader rejects it.
 
 ## Experiment 14. Reach application code
 
@@ -96,8 +96,8 @@ exec w16 -e -t -P 10 -X winword.exe 2>log
 
 *With additional global memory handling and 4 KiB reserved for growth of the application data segment, the loader brought in segment 20. The next unsupported call was Yield. These are successive builds, so the initial allocation and unresolved counts differ.*
 
-I also tried a separate Nano-X build with translated keyboard input for the palmtop. The selector opened and Esc returned control to the shell in QEMU. This tests the input path only.
+I also tried a separate Nano-X build with translated keyboard input for the palmtop. The selector opened and Esc returned control to the shell in QEMU. The selector looks identical to the original CGA control. The display alone does not distinguish keyboard drivers.
 
-![W16 file selector in the translated keyboard QEMU test](images/tty-browser.png)
+[Compare the identical selector display in the CGA control](images/cga-browser.png).
 
 The editor has yet to open. All application runs use a private local build. The experimental runtime changes are under review. Stock W16 lacks these options.
