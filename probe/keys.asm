@@ -101,6 +101,14 @@ inc ax
 %ifdef PATTERN
 cmp word [count],1
 jne .exit
+%elifdef ALTKEY
+cmp word [count],4
+jne .exit
+inc ax
+cmp word [chars],0x6646         ; F for Alt-F down, f for translated system char
+jne .exit
+cmp word [chars+2],0x2b73       ; s, + for Enter
+jne .exit
 %else
 cmp word [count],3
 jne .exit
@@ -156,6 +164,29 @@ jmp .zero
 .key:
 cmp ax,16
 je .quit
+%ifdef ALTKEY
+cmp ax,0x104                    ; WM_SYSKEYDOWN
+je .system
+cmp ax,0x106                    ; WM_SYSCHAR
+jne .ordinary
+test word [bp+8],0x2000         ; Alt context in high word of lParam
+jz .bad
+mov ax,[bp+10]
+or al,32
+cmp al,'f'
+jne .bad
+jmp .append
+.system:
+test word [bp+8],0x2000
+jz .bad
+mov ax,[bp+10]
+cmp ax,'F'
+je .append
+.bad:
+mov al,'?'
+jmp .append
+.ordinary:
+%endif
 cmp ax,0x102
 jne .default
 mov ax,[bp+10]
@@ -163,6 +194,16 @@ cmp ax,27
 je .quit
 cmp ax,'q'
 je .quit
+%ifdef ALTKEY
+cmp ax,13
+jne .plain
+mov al,'+'
+jmp .append
+.plain:
+cmp ax,'s'
+jne .bad                        ; literal F, f and + must not satisfy the test
+.append:
+%endif
 mov bx,[count]
 cmp bx,16
 jae .zero

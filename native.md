@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–50 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–51 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -871,3 +871,30 @@ For a separate edit test I used a copy of the high-contrast disk saved under rev
 | ![PAGE.DOC reopens with test and the caret in column 1.](images/beforeab.png) | ![After a second save and another boot the first line reads ab3 test.](images/afterab.png) |
 
 The edited file grew to 2,048 bytes. Its contents matched byte for byte across the last reboot and exit. Both sessions returned 0 with no dropped messages or failed bank loads. I also compared the application, W16 and Nano-X files on both disks with the local inputs. The [PPC keyboard test](#experiment-45-keyboard-input-on-the-physical-ppc512) inspired the three characters. These two Word screenshots came from QEMU.
+
+## Experiment 51. Save without F12
+
+The [PPC test](#experiment-45-keyboard-input-on-the-physical-ppc512) verified letters and a digit. To use the File menu we also need Alt and Enter. I tested the keyboard sequence in QEMU with the translated-input server, mouse disabled and no function keys.
+
+![The open File menu in Word shows Save, Save As, Open and Exit.](images/filekeys.png)
+
+*QEMU at 636 KiB with W16 revision 103. The menu opened after Alt-F. The two trials below had identical menu screens.*
+
+| First save in Document1 | Parent process | Reopen | Result |
+| --- | --- | --- | --- |
+| Alt-F, then A for Save As | Standard init with the login shell replaced by the launcher | Alt-F, then O | `test` in PAGE.DOC |
+| Alt-F, then S for Save | Reduced shell retained as PID 1 | Alt-F, then O | `test` in PAGE.DOC |
+
+I entered `page`, pressed Enter, accepted the summary with Enter and used Alt-F then X. I ran sync and booted a copy of each disk, opened `page.doc` and exited again. All four sessions returned 0 with no dropped messages or failed bank loads. Each 1,711-byte file matched its own copy across reboot. The two rows also differ in how Word was launched, so they demonstrate two working combinations without isolating the effect of either key.
+
+### A separate check for Alt
+
+The [new 8086 test](probe/keys.asm) requires no copy of Word. In a fresh host directory run `python3 /path/to/probe/keys.py alt` with NASM installed. In a disposable guest use the [translated keyboard setup](w16/README.md#mouse-free-qemu-launch) and replace the application launch line with `exec ./w16 -q 90 -t -P 2 -X alt.exe 2>log`.
+
+![The independent W16 test shows Ffs+ after Alt-F, s and Enter.](images/altkeys.png)
+
+1. Hold Alt while pressing F, then release both. The first `F` records a system key down. The lower-case `f` records the translated system character. Both require the Alt context bit.
+2. Press lower-case S, then Enter. The probe adds `s` and `+`.
+3. Look for `Ffs+` and press Q in lower case to exit. In QEMU the log reported code 0. Without Alt the control run displayed `?s+` and returned 13. Ordinary letters cannot imitate the two system messages.
+
+This probe checks keyboard messages. The File menu itself was tested in Word in QEMU. The physical PPC test so far covers `ab3` and Q.

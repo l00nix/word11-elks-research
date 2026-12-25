@@ -55,7 +55,7 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 | --- | --- | --- |
 | Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 and 30 |
 | Experiments 30, 36 and 38 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed in experiment 30 |
-| Experiments 29–36, 38, 40, 42, 43 and 48–50 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
+| Experiments 29–36, 38, 40, 42, 43 and 48–51 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
 
 1. In `/root`, with the private application present, run `export MODE=CGA` and `exec w16 -e -t -P 10 -X winword.exe 2>log`. The shell is replaced to free memory. The smaller profile omits most call tracing. Use `-e` only in the emulator with a debug port.
 2. Enter synthetic name and initials using Tab and Enter. Wait for Document1, type `test` and press F12. If a low-memory warning appears, dismiss it and retry once. Enter `page`, press Enter and accept the summary. Check the title and text. Confirm that the text appears before pressing F12 as well. A blank document can have exactly the same size as a successful short save.
