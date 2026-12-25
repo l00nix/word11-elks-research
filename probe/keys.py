@@ -6,8 +6,8 @@ from struct import pack, pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
-if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern']):
-    raise SystemExit('usage: keys.py [edit|draw|pattern]')
+if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern'], ['focus']):
+    raise SystemExit('usage: keys.py [edit|draw|pattern|focus]')
 stem = sys.argv[1] if len(sys.argv) == 2 else 'keys'
 with TemporaryDirectory() as temp:
     binary = Path(temp) / 'keys.bin'
@@ -45,6 +45,8 @@ elif stem == 'pattern':
     data = [(112,b'Pattern'), (128,b'W16 pattern test   q to close'),
             (160,label),
             (416,b'\xf0'*8 + b'\x0f'*8)]
+elif stem == 'focus':
+    data = [(112,b'Focus'),(128,b'Focus check')]
 elif stem == 'draw':
     data = []
 else:

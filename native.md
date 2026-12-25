@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–47 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–48 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -804,3 +804,23 @@ I compared all 256,000 pixels of each pair of QEMU dumps. Every grey pixel (168 
 ### Repeating the comparison
 
 Use a separate checkout for the [QEMU server build](w16/README.md#host-build). In `drivers/scr_cga.c` omit the `int10(0x0b00,0x000f)` line in the monochrome branch. Rebuild the translated-input server with the same two fonts, regions and 12 KiB heap. Change only that server on a copy of the test disk. The captures above came from QEMU 11.1.0 with standard VGA emulating CGA. The original captures remain in the earlier experiments. Both new pictures are unadjusted guest captures. No change to a physical CGA BIOS is implied.
+
+## Experiment 48. Focus before the window appears
+
+[Experiment 46](#experiment-46-where-does-typing-go) showed that the pointer could decide where letters went. An independent [8086 test](probe/focus.asm) now reproduces the cause without a document or a keyboard. It creates a hidden child, asks for focus, shows the child, queries the focused window and counts focus notifications.
+
+| Guest test | Revision 95 | Revision 97 |
+| --- | --- | --- |
+| Focus after the first show | Exit 11, wrong window | Exit 0, expected child and one notification |
+| W16 file size | 257,490 bytes | 257,618 bytes |
+| Resident W16 segments | 216,256 bytes | 216,352 bytes |
+
+W16 remembered the request while the child was hidden. Nano-X still reported the root window. The [patch](w16/README.md#independent-checks) retries native focus when W16 first shows that child, provided its client has area, its window chain is visible, input is allowed and the root still owns focus. Sending a second Win16 focus message would notify the application twice. The retry only calls Nano-X.
+
+I verified the five bank layouts and ran 16 host suites. Two keyboard harnesses needed to use the current event helper and key constants. With the mouse disabled in a 636 KiB guest, the four letters of `test` now reached the editor. I saved PAGE.DOC, restarted from a copy of the disk and read the four letters back. The two 1,711-byte documents matched byte for byte.
+
+![The document shows test with the caret at column five and the pointer still at its starting position.](images/firstfocus.png)
+
+*Separate revision 97 run with the [black-on-white QEMU server](#experiment-47-why-the-screen-looked-washed-out), no mouse and the same input.*
+
+**Exit remains a separate failure.** After saving, Alt-F went to the ruler. One keypress produced 23 dispatches of the system key in a traced run. A separate kernel diagnostic reported stack overflow. With an 8 KiB stack in place of 6 KiB the test reached exit 0, but the message queue overflowed. I kept the 6 KiB stack. With the serial mouse driver enabled, the same revision completed both sessions with exit 0 and no failed bank loads.
