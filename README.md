@@ -2,9 +2,9 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · The W16 control passed in QEMU. The private Word build is in progress. Neither physical computer has been tested.
+**25 December 2026** · **Word 1.1a compiled and linked privately.** [W16 rejected the build](#experiment-4-can-w16-load-word) before execution in ELKS under QEMU. W16 lacks 64 imported entries, and loading every segment would require at least 908,224 bytes. The CGA control worked. Physical tests and EPT packaging are pending.
 
-## Experiment 1 · Establish a CGA control
+## Experiment 1. Establish a CGA control
 
 Before introducing Word, I tested a known executable with the stable W16 package. This separates problems with the guest, graphics or loader from problems specific to Word.
 
@@ -29,7 +29,7 @@ For this offline experiment I staged the files from the [stable EPT index](https
 
 *The shell reported 380K of main memory free before launching W16. The no-execution check loaded three segments, processed 271 fixups and freed the segments. The 27,904 bytes reported for this control exclude W16 and the graphics server.*
 
-## Experiment 2 · The cost of a waiting shell
+## Experiment 2. The cost of a waiting shell
 
 I set the BIOS conventional-memory count to 512 KiB in QEMU before the boot sector ran and verified the ELKS boot banner. The cache was 8 KiB, XMS was off and the extra dmesg buffer was disabled. The W16 browser still opened. The loader test gave two different results on fresh boots.
 
@@ -52,14 +52,14 @@ The next command was `exec w16 pinball.exe`. With a 512 KiB BIOS limit, the load
 | --- | --- |
 | ![W16 cannot connect to Nano-X at 512 KiB](images/512-graphics.png) | ![W16 renders its bundled control on CGA](images/cga-control.png) |
 
-## Experiment 3 · Reconstruct the DOS build
+## Experiment 3. Reconstruct the DOS build
 
 I used the museum archive with SHA-256 `b424c3c1c1d7083cc74c9b1b77823eb511739c4237cb7a2f1650b75391f43ff6`. Keep an untouched copy and work on a private duplicate. The archive contains the period tools, including the CSL compiler and the assembler. [Richard Lewis's DOS build notes](https://richardlewis.org/blog/2020/7/31/opus-compiling-word-for-windows-1-1a) provide useful context.
 
 1. Boot [FreeDOS 1.4](https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/) in a separate network-disabled QEMU 486 guest with 32 MiB, JemmEx, 80 file handles and a 4 KiB shell environment. This is the development machine.
 2. Put Opus in `C:\OPUS`. Create `C:\BUILD` for objects and `C:\TEMP` for both temporary-directory variables. Put the DOS tools and then the main tools directory on PATH.
 3. Copy the supplied fast configuration to `FAST.INI` under the tools directory. Point the source and WordTech paths at the local tree, the build directory at `C:\BUILD` and the output at `C:\OPUS\PROGRAM`. Keep the non-debug full link.
-4. The first attempt asked for the 386MAX driver. Remove the 386MAX option (digit 3) from the option string and omit the MMEM setting entirely. Add `NOAPPLOADER=` to skip custom-loader installation.
+4. The first attempt asked for the 386MAX driver. Remove the 386MAX option (digit 3) to get `OPFL=+fkvls` and omit the MMEM setting entirely. Add `NOAPPLOADER=` to skip custom-loader installation.
 5. Run `MAKEOPUS @FAST.INI` from `C:\OPUS\TOOLS`. Check the generated command list in the build directory. In this run the custom-loader postprocessor was absent, the resource step ran, and the compiler produced its first objects.
 
 For the local experiment I split independent compiler and assembler commands from the generated batch across private copies of the FreeDOS guest. The generated resources and compiler options are common to those copies. A serial build can use the original generated sequence.
@@ -68,17 +68,76 @@ For the local experiment I split independent compiler and assembler commands fro
 
 *FreeDOS compiler progress, including the initialization module. This is a build log. It shows filenames only and contains no source listing.*
 
-## How to check memory before launching
+### Recovering from a compiler failure
 
-The file size alone cannot predict whether Word will fit. The [W16 segment allocation loop](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/ne.c#L911-L942) allocates every segment at load time. Windows programs can mark code for loading only when called, so this can cost much more RAM than the initial working set under Windows.
+The compiler ran out of conventional memory on `WPROC.C`. The later complaint about a missing intermediate file was a consequence of that failure. The size of the largest executable block mattered even though the guest had 32 MiB of RAM.
 
-For each segment, take the larger of the expanded length and the minimum allocation. In the automatic data segment, add the stack, align to an even address, then add the local heap. Round each segment allocation up to a 16-byte paragraph. W16 adds [320 bytes for the program prefix and environment](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/kernel.c#L36-L42). On the Pinball control this predicts 27,584 + 320 = 27,904 bytes, exactly matching the guest. The runtime, graphics server, additional libraries and application allocations need extra memory.
+| First run | After the retry and link |
+| --- | --- |
+| ![FreeDOS build log with the compiler out of memory and a missing object](images/compiler-memory.png) | ![Resources written after segment 199, followed by the Windows executable marker](images/resources.png) |
 
-## Why real mode comes first
+I reduced the file handles to 25 and buffers to eight, set the last drive to C, enabled high DOS with upper memory blocks, moved DOS data and the command interpreter high, and reduced the shell environment to 1,024 bytes. In this disposable FreeDOS guest, the largest executable block grew from 634,144 to 641,008 bytes. Repeating the same compiler command on the unchanged file succeeded. The exact minimum remains unknown.
 
-The [PPC512](https://www.homecomputermuseum.nl/en/collectie/amstrad/amstrad-ppc-512/) and [HP 200LX](https://palmtops.net/DOSPALMTOP/hp200lx.html) are both pre-286 designs. A 286 protected-mode result would answer a different question. The intended path is a Win16 New Executable (NE) loaded in real mode.
+I collected the 180 C and 44 assembly outputs, then ran the generated link, resource and marking steps together on the leaner guest. LINK reported L4046 about the module and output names. The [W16 host build](https://github.com/astrobleem/elks-w16/tree/v0.1.2/src) subsequently read the internal module name as `MSWORD` from `WINWORD.EXE`. The final file measured **906,256 bytes**.
 
-The proposed `NOAPPLOADER=` build skips the custom loader installation step. That alone cannot establish compatibility. W16 0.1.2 [checks the NE header, segments and stack](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/ne.c#L251-L368) and [limits a module to 254 segments and eight imported modules](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/w16.h#L38-L39). We need to measure the resulting executable, including how much of it must stay resident, before trying the physical machines.
+## Experiment 4. Can W16 load Word?
+
+I copied the private build into a disposable ELKS disk, read it back and compared it byte for byte. I used the same W16 installation as the working CGA control, with the normal BIOS memory setting and no extra Windows libraries. From the guest directory containing the executable, I ran the following check.
+
+```sh
+export MODE=CGA
+meminfo -mf
+w16 -n winword.exe
+```
+
+![ELKS W16 reporting no built-in SYSTEM module, listing missing imports and rejecting winword.exe](images/word-check.png)
+
+**W16 rejected the executable during import validation.** The host loader also returned 13 (unsupported imports). The guest never executed a Word instruction. The [header checks](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/ne.c#L251-L368) had passed. The NE flags were `0x0012`, with no custom loader, protected-mode requirement or 286/386 requirement declared. That says nothing about which instructions an actual 8086-class CPU would encounter.
+
+### Which Windows services are missing?
+
+I ran the [W16 census tool](https://github.com/astrobleem/elks-w16/blob/v0.1.2/tools/w16census.py) against the API table from the same release. To repeat this from a checkout of W16 v0.1.2, replace the example path with the location of your own private build.
+
+```sh
+python3 tools/w16census.py --api src/api.c --exports . --detail /private/path/winword.exe
+```
+
+| Module | Distinct imports | Missing from built-ins |
+| --- | ---: | ---: |
+| USER | 147 | 29 |
+| GDI | 69 | 19 |
+| KERNEL | 47 | 14 |
+| KEYBOARD | 3 | 1 |
+| SYSTEM | 1 | 1 |
+| **Total** | **267** | **64** |
+
+The console lists 16 entries and says 49 more. The [loader](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/ne.c#L720-L760) remembers only its first 16 distinct missing entries when checking for duplicates. In this build, `USER.235` occurs in segments 187 and 199, outside that initial list. Counting each module and ordinal pair once gives 64.
+
+I grouped the import relocations by the segment containing each reference. The seven segments marked for preloading already reference **62** of the missing entries, including 55 in the automatic data segment. Only `KEYBOARD.4` and `SYSTEM.1` appear exclusively outside that group. A reference in a table does not tell us whether Word would actually call the function during startup. W16 checks all the references before execution.
+
+### Would it fit if the imports resolved?
+
+The [W16 allocation loop](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/ne.c#L911-L942) allocates every segment at load time. I calculated the following requirements from the NE segment table. The failed guest check stopped before making these allocations.
+
+| Allocation | Bytes |
+| --- | ---: |
+| Seven segments marked for preloading, including the automatic data segment | 93,488 |
+| Other 192 code segments, all marked discardable | 814,416 |
+| All 199 segments | 907,904 |
+| [Program prefix and environment](https://github.com/astrobleem/elks-w16/blob/v0.1.2/src/kernel.c#L36-L42) | 320 |
+| **Minimum for this build under W16 0.1.2** | **908,224** |
+
+That exceeds an entire 640 KiB conventional-memory area by **252,864 bytes** before allowing for ELKS, W16, Nano-X or additional application allocations. The XMS shown in the screenshot cannot directly hold real-mode code for this loader.
+
+To reproduce the calculation, take the larger of each segment's expanded length and minimum allocation. For automatic data, add the stack, round up to an even address and add the local heap. Round each result up to a 16-byte paragraph. In this build segment 199 takes 48,608 bytes including a 14,452-byte stack and a 13,880-byte heap. The same calculation on the Pinball control predicts 27,584 + 320 = 27,904 bytes, matching the guest.
+
+### What to test next
+
+The preload total gives a starting point for an experiment. Even the entry point is in a different segment (186). We still need to measure how much code must stay in memory while a document is being edited.
+
+1. Use a small, independently written Win16 test program to exercise a call into discardable code, eviction, reload and return. Check far pointers and relocations after reloading at a different address.
+2. Trace which missing Windows services are needed during initialization. Verify their behavior before attempting to edit or save anything.
+3. Recheck in the offline guest. Move to the [PPC512](https://www.homecomputermuseum.nl/en/collectie/amstrad/amstrad-ppc-512/) and [HP 200LX](https://palmtops.net/DOSPALMTOP/hp200lx.html) once there is a viable real-mode path on their pre-286 CPUs.
 
 ## Hardware and installation plan
 
