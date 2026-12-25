@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–37 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–38 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -594,3 +594,33 @@ A low-memory warning does not identify the operation that failed. In one run the
 * An append request with the position flag set was rejected. The compatibility handler now ignores that redundant flag when appending.
 
 The menu tests exercise the string bounds, tagged separators, ID collisions and a synthetic row owned by the window manager. They do not cover live regeneration of window lists. Bitmap menu entries and populated system-menu attachment remain incomplete. The cause of the earlier warning is still uncertain.
+
+## Experiment 38. Save on both keyboards
+
+I tested [revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) with both fonts, a 19 KiB W16 heap and a 12 KiB Nano-X heap. Each short test began on a fresh disk. The first F12 opened Save As on all three runs.
+
+![The first F12 brings up Word’s Save As dialog in the 636 KiB guest. The filename box is empty.](images/firstf12.png)
+
+For each two-line test I booted a copy of the corresponding saved disk, opened PAGE.DOC, typed the [same two lines as before](#experiment-34-editing-the-saved-document) and saved over the existing file. I used Alt+F then S with translated input and Shift+F12 with scancodes. Each pair of counts below covers the save session and a fresh boot to reopen the file.
+
+| BIOS memory and input | ELKS tables | Four letters, 1,711 bytes | Two lines, 2,048 bytes |
+| --- | --- | --- | --- |
+| 636 KiB translated | Reduced | Reopened, 0 / 0 failed loads | [Reopened](images/again.png), 0 / 0 |
+| 639 KiB scancodes | Reduced | Reopened, 0 / 4 | Reopened, 4 / 4 |
+| 636 KiB translated | Larger | Reopened, 0 / 0 | Stopped opening the short file before editing |
+
+For each successful pair, both exits returned 0, the document was unchanged by reopening it and the three executables matched their original builds. Each of the four failures in the scancode reopen was an allocation failure for the 14,032-byte graphics bank. The text survived, but the buttons above it were blank.
+
+![Word with both lines present and several blank toolbar buttons on the 639 KiB guest](images/scankeys.png)
+
+### The larger configuration is sensitive to small changes
+
+The second attempt to open the same short document stopped at segment 193. I had copied the disk and reinstalled the identical W16 executable before that run. I then repeated the ten-page test with two more copies, without reinstalling W16. One reopened the file and one reported a missing document after the file bank failed to load. This rules out the reinstall as a necessary condition for failure.
+
+I also tried two smaller limits on the number of application code pages using plain copies of the saved disk. With six and eight pages I got [Document does not exist](images/openerr.png). The 1,711-byte file was present and unchanged in both cases. The two sessions logged one and five failed W16 bank loads respectively.
+
+Shrinking the W16 heap also had a cost. At 17 KiB, the first save succeeded, but W16 could not create every control while reopening. At 15 KiB it failed to grow a menu to 57 items and Word stopped before editing.
+
+![Word reports insufficient memory during startup with the 15 KiB W16 heap](images/heap15.png)
+
+The 15 KiB run returned code 0. That is why the test checks the title, visible text and saved file in addition to the return code.

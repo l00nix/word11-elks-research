@@ -54,13 +54,15 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 | QEMU profile | ELKS boot options, one per line | Nano-X heap for save → reopen |
 | --- | --- | --- |
 | Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 and 30 |
-| Experiments 30 and 36 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed in experiment 30 |
-| Experiments 29–36 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
+| Experiments 30, 36 and 38 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed in experiment 30 |
+| Experiments 29–36 and 38 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
 
 1. In `/root`, with the private application present, run `export MODE=CGA` and `exec w16 -e -t -P 10 -X winword.exe 2>log`. The shell is replaced to free memory. The smaller profile omits most call tracing. Use `-e` only in the emulator with a debug port.
 2. Enter synthetic name and initials using Tab and Enter. Wait for Document1, type `test` and press F12. If a low-memory warning appears, dismiss it and retry once. Enter `page`, press Enter and accept the summary. Check the title and text.
 3. Press Alt+F then X with translated input, or Alt+F4 with scancodes. Log in again, check the exit code in the log, run `sync` and verify `ls -l /root/*.DOC`. Stop QEMU and copy the private disk while it is offline.
 4. Boot the copy. Launch Word from `/root` again. Press Alt+F then O with translated input, or Ctrl+F12 with scancodes. Enter `page.doc` and press Enter. Wait for the title and text to finish painting. Exit and verify the log again.
+
+To repeat [experiment 38](../native.md#experiment-38-save-on-both-keyboards), boot another copy of the saved disk. Open PAGE.DOC again. At column 1 type `elks w16 research`, press Enter, then type `qemu document` followed by one space. The existing word `test` completes the second line. Press Alt+F then S with translated input or Shift+F12 with scancodes. Repeat the exit, sync, copy and reopen checks.
 
 ## Independent checks
 
