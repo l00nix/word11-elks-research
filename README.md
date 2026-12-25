@@ -2,7 +2,7 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [The original private build painted its window frame in QEMU](native.md#experiment-18-first-run-preferences-and-the-window-frame) and stalled during startup. Document input, save and reopen are unverified. [W16 patch and independent tests](w16/README.md) · PPC512, HP 200LX and EPT tests are pending.
+**25 December 2026** · [The original private build painted its window frame in QEMU](native.md#experiment-18-first-run-preferences-and-the-window-frame) and a [later trial reached CreateCaret](native.md#experiment-19-two-paths-through-window-creation). Document input, save and reopen are unverified. [W16 patch and independent tests](w16/README.md) · PPC512, HP 200LX and EPT tests are pending.
 
 ![QEMU monochrome CGA capture showing the Word menu bar, busy cursor and part of the status line](images/frame.png)
 

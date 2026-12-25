@@ -166,3 +166,19 @@ The application requested the keyboard conversion procedure VkKeyScan and looked
 *Earlier modified-build run, before the rectangle handler was added. Only W16 diagnostics are shown.*
 
 The patch is a research snapshot for the documented profile. It does not include either application, their source, or any compiler, image or resource from the museum archive. Neither test has run on physical hardware.
+
+## Experiment 19. Two paths through window creation
+
+These are follow-up trials **after** the published [Experiment 18 patch](w16/README.md). The test environment and invocation stayed the same. I changed the eviction order to rotate through eligible segments, invalidated the individual evicted entry in the handle table and kept more frequently used calls resident. Some memory layouts still stalled. In one run, sending keys to the original build left the screen unchanged while message dispatch repeated.
+
+**Original private build.** W16 checked the visibility of a window's ancestors for IsWindowVisible, but its message queue could select a child for painting even while its parent was hidden. I applied the ancestor check when selecting pending paints, leaving the invalid area available for a later redraw. With this change and a resident GetKeyState handler, the trace reached CreateCaret and stopped at GDI ordinal 64. Several changes went into this trial, so the trace does not isolate a single cause of the earlier stall.
+
+![ELKS trace showing CreateCaret, the diagnostic stop on GDI.64 and exit code 13](images/caret.png)
+
+*GDI.64 is CreateRectRgn. [W16 already implements it](https://github.com/astrobleem/elks-w16/blob/dbb64cf4895885e20ee8c25616e02fdee000164c/src/clip.c#L222), but the small CGA configuration omitted clipping regions. A call to CreateCaret does not establish that text input works.*
+
+**Modified private build with synthetic preferences.** This run displayed a warning about too many windows. The trace showed that W16 rejected a 636 × 129 child with a caption and system menu. The child had a valid parent and the window table had space.
+
+![QEMU CGA showing a window creation warning in the modified research build](images/child.png)
+
+*In a second trial I allowed that combination of decorations under the diagnostic flag. CreateWindow returned handle 011C. The same warning appeared after GetSystemMenu could not load its native bank and the child was destroyed. The warning alone cannot identify which operation failed.*
