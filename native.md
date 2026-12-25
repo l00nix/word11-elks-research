@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–39 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–40 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -652,3 +652,27 @@ The loader in this configuration can start Word with unresolved imports. It stop
 | KERNEL | 110 PatchCodeHandle |
 | KEYBOARD | 4 ToAscii |
 | USER | 11 SetSystemTimer, 123 CallMsgFilter, 126 InvalidateRgn, 182 KillSystemTimer, 185 GrayString, 187 EndMenu, 223 SetKeyboardState, 227 GetNextDlgGroupItem, 233 SetParent, 234 UnhookWindowsHook, 235 DefHookProc, 271 GlobalGetAtomName, 306 MenuWndProc, 336 LoadCursorIconHandler |
+
+## Experiment 40. A second edit after reboot
+
+Can Word update the same document again after rebooting? I kept [revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) and the 636 KiB translated-input profile from [experiment 38](#experiment-38-save-on-both-keyboards), with both fonts and the reduced ELKS tables.
+
+1. Boot a copy of the disk containing the two-line document and open PAGE.DOC.
+2. At column 1 type `field notes from qemu` and press Enter. Type `saved twice in word` and press Enter again. Both original lines move down the page.
+3. Press Alt+F then S, exit, log in and run `sync`. Stop QEMU and copy the disk.
+4. Boot the copy and open PAGE.DOC. Check all four lines, including the old text below the new paragraphs.
+
+![Word displays four lines after a second update of PAGE.DOC and a fresh boot. The fourth line reads qemu document test.](images/fourline.png)
+
+The document stayed at 2,048 bytes. Its contents changed on Save and stayed byte-identical through the subsequent reopen and exit. I compared all three executables with their original builds on both disks. Both sessions returned code 0 with zero failed W16 bank loads.
+
+### Separating keyboard and memory settings
+
+In the earlier trials I changed the BIOS memory setting and the keyboard together. I filled in the two missing combinations with the same short document test on revision 89. Each cell shows failed W16 bank loads during Save As and reopening. All four pairs returned the four letters, preserved the 1,711-byte file and exited cleanly.
+
+| Input | 636 KiB | 639 KiB |
+| --- | --- | --- |
+| Translated | 0 / 0 | 0 / 0 |
+| Scancodes | 0 / 0 | 0 / 4 |
+
+The diagonal results come from experiment 38. Each combination has only one trial. Both drivers worked at 636 KiB, and translated input also worked at 639 KiB. These guests cannot reproduce a physical machine's memory layout, keyboard timing or display.

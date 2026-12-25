@@ -2,20 +2,20 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word saved and reopened two lines using both keyboard drivers in QEMU](native.md#experiment-38-save-on-both-keyboards). The 636 KiB translated-input run completed without a failed bank load. The 639 KiB scancode run showed the same text with [blank toolbar buttons](images/scankeys.png).
+**25 December 2026** · [Word saved a second edit to the same document and reopened all four lines after reboot](native.md#experiment-40-a-second-edit-after-reboot). Both QEMU sessions exited cleanly with zero failed W16 bank loads. The physical machines still need local keyboard and display tests.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-38-save-on-both-keyboards) | Larger kernel tables, graphics and repeated edits |
+| QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-38-save-on-both-keyboards) | Larger kernel tables and graphics |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
 [Revision 92 W16 patch](w16/README.md) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Word for Windows 1.1a displaying the two-line document in QEMU after a fresh boot](images/again.png)
+![Word for Windows 1.1a displaying the four-line document in QEMU after a fresh boot](images/fourline.png)
 
-*The translated-input runs on revisions 80 and 89 produced this same frame. The ruler and status bar are only partially painted. The final word on the second line came from the previously saved document. This is a QEMU 486 with a monochrome CGA display.*
+*QEMU 486 with 636 KiB conventional memory, monochrome CGA, translated keyboard input and W16 research revision 89. The last word on the screen was the entire original document.*
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 
