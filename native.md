@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–41 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–42 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -696,3 +696,13 @@ I wrote a [small pattern probe](probe/pattern.inc) using a 16 by 8 monochrome bi
 Both revisions returned code 0. To check the drawing, I compared all six 81 by 16 rectangles in the original QEMU screen dumps. QEMU doubles each scanline. That gives 15,552 displayed pixels. Revision 92 differed from the expected output at 5,184 pixels. Revision 95 had zero mismatches with either keyboard driver.
 
 The host brush test decoded 86,450,962 pattern pixels across the original copy tests and the new cases. It also checks reversed colours, equal colours, bad dimensions and failure to resolve a colour. The frame and menu tests, ten other host suites including the bank loader, and nine previous guest loader checks passed. The five packaged banks matched the linked image. Resident size was 216,256 bytes, 560 bytes above revision 92.
+
+## Experiment 42. Correcting text after a reboot
+
+[Experiment 40](#experiment-40-a-second-edit-after-reboot) left four lines in PAGE.DOC. I booted another copy of that disk with the same 636 KiB settings, translated input and W16 revision 89. I opened the file and typed `w17` at the start of the first line. Backspace had to remove the 7 while keeping the next letter in place. I then typed `6` and a space, saved with Alt+F then S, exited and ran `sync`.
+
+| Before Backspace | Reopened from disk after a fresh boot |
+| --- | --- |
+| ![The first line starts with w17field.](images/typo.png) | ![The first line now reads w16 field notes from qemu. All three other lines are intact.](images/correct.png) |
+
+The corrected screen before Save and the reopened screen matched pixel for pixel. The document changed from the previous version and stayed at 2,048 bytes. Its contents matched byte for byte across the last reboot and exit. Both runs returned code 0 with no failed bank loads. The screenshots here are from QEMU.
