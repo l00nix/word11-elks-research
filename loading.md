@@ -62,4 +62,16 @@ I connected a private C test harness to the development loader's segment reader,
 
 All three calls returned with the expected segment and stack position. The resident call sites stayed unchanged. The harness also refused an eviction while flagged active, left a missing entry unresolved after a forced allocation failure, and finished with zero live W16 host allocations.
 
-**Remaining work.** The harness explicitly knows when the caller is back in resident code. A native loader must track outstanding far returns and callbacks automatically, including nested calls and entry points that escape as data. An unconditional jump alone cannot tell the loader when a segment is safe to evict. The next test should suspend a movable caller inside a second movable routine and attempt eviction under memory pressure.
+## Experiment 10. What if the caller is also movable?
+
+I changed the host test to call A from resident code, B from A, and C from B. Each routine depends on its callee's return value. The harness records the actual far return address and stack position on each miss, and keeps every pending caller resident. An instruction hook observes returns in the emulator.
+
+| Movable segments allowed at once | Observed behavior |
+| ---: | --- |
+| 1 | Refused to load B while A was suspended. |
+| 2 | Refused to load C while A and B were suspended. Both retained their original addresses. |
+| 3 | C returned to B, B to A and A to the resident caller. The final value was `0x0111` and the stack pointer returned to its initial value. |
+
+All three runs released every W16 host allocation. The capacity limit was imposed by the harness. It counts segments, irrespective of their byte sizes. This tests the eviction decision separately from memory fragmentation.
+
+**What this means for Word.** A single code buffer is enough for the sequential test. A nested call chain needs space for every suspended caller unless the loader also knows how to restore return addresses. The next useful measurement is the peak number of *bytes* held by active callers during initialization. The host hook only covers this controlled call sequence. A native design must also handle calls to already loaded code, nested callbacks, and exits that skip a normal return.
