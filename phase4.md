@@ -319,3 +319,33 @@ All four opens displayed the expected document and returned 0. Each disk retaine
 *The XMS line changed from 7,168 KiB before the first launch to 227 KiB after it, even with XMS disabled. I am using the conventional memory rows for this comparison.*
 
 A possible explanation is in the ELKS 0.9.2 source. [The setup header](https://github.com/ghaerr/elks/blob/e7a56a4334e0ef9a2261d1c2de54db31ba40fdf0/elks/include/linuxmt/config.h#L15-L29) says the kernel releases the setup area after initialization. [The memory accounting routine](https://github.com/ghaerr/elks/blob/e7a56a4334e0ef9a2261d1c2de54db31ba40fdf0/elks/arch/i86/mm/malloc.c#L351-L358) still uses a value from that area for the XMS total. I have not traced the exact write that changed this display.
+
+### Removing extended RAM from the test
+
+I repeated the reduced-shell setup with QEMU configured for **1 MiB of physical RAM** instead of 8 MiB. I kept the BIOS conventional memory limits and disabled XMS as before. This removes the extra RAM above 1 MiB while retaining the QEMU 486 CPU and the same CGA display.
+
+![At 620 KiB the one MiB guest reports zero XMS and a largest conventional block of 464272 bytes before starting Word](images/p4noxms.png)
+
+*I checked the guest memory setting in each launch script. The BIOS limit in this capture is 620 KiB.*
+
+On new disks I saved and reopened all four lines at both 620 and 636 KiB. At 620 KiB I measured 1,563 and 735 loads and a 1,715-byte document. At 636 KiB I measured 920 and 558 loads and a 1,713-byte document. The four sessions exited with code 0. Each file stayed identical across its own two boots.
+
+I separately took a copy of the earlier 620 KiB boot 2 disk and ran the two-launch test with 1 MiB. The XMS total started at zero. After Word closed, the screen matched the first exit in the 8 MiB guest pixel for pixel. Both reported the same 227 KiB XMS total seen after the [second exit in the 8 MiB guest](images/p4warm.png). The guest had no RAM above 1 MiB. I cannot use that field to measure memory available to Word.
+
+On this disk the first launch took 735 loads and closed cleanly. The second displayed all four lines but stopped at segment 193 on exit after 758 loads. I compared the 1,713-byte file with the original and found no change. I have not established a cause for this failure.
+
+## Checking both loading paths again
+
+I repeated the four-line test at 636 KiB with a 24 KiB kernel heap, 14 pages and the normal test launcher. I used the same 269,278-byte W16 executable for all three programs. Each started on a fresh disk.
+
+| Program | Size in bytes | Save and first reopen |
+| --- | ---: | --- |
+| Original retail executable | 899,408 | 647 and 491 loads. Both exits 0. The next two boots also passed with 680 and 455 loads. |
+| Museum build with custom loader | 899,472 | 671 and 497 loads. Both exits 0. |
+| Museum build with ordinary loader | 906,256 | Saved and exited 0. Open stopped at segment 17 with exit 14. |
+
+The ordinary executable made W16 reload the code that reads and relocates pages. In two trials W16 could not allocate the 13,024-byte startup bank for that work. One stopped on segment 17, the other on segment 196. The same 1,717-byte file opened and closed cleanly on a copy with the earlier 269,490-byte runtime, which keeps those routines resident. This is a regression in an ordinary-program test. I am keeping the retail experiment separate from published W16.
+
+I tried moving the ordinary relocation routines to another bank. The linker detected a direct reference between two banks that can be unloaded, so I discarded that arrangement. Instead, I moved the custom startup code alongside the settings routines. That left a 7,328-byte bank to reload for ordinary programs. The other bank grew from 3,696 to 9,072 bytes.
+
+The resulting 269,334-byte W16 build opened the original failed disk's document on a copy, displayed the entire expected screen and exited 0. The file stayed byte-identical. A second build matched byte for byte. I verified the five-segment exercise, the six rejection tests, the keyboard checks and the default rejection of retail Word. This single successful recovery does not establish that the change works for both loaders under memory pressure.
