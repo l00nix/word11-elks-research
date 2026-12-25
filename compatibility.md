@@ -66,3 +66,38 @@ The script cannot authenticate a product or version. The two builds above give e
 [Chapter 24 of the Windows 3.1 SDK](https://bitsavers.trailing-edge.com/pdf/microsoft/windows_3.1/Microsoft_Windows_3.1_SDK_1992/PC28915-0492_Programmers_Reference_Volume_1_199204.pdf#page=451) describes an agreement between Windows and an application's own segment loader. Windows invokes the application's startup, segment loading and exit procedures and supplies services such as allocation. A loader that assumes ordinary segment records would miss that agreement.
 
 Both of these private builds declare Windows 2.03 in the NE header. Both have first-segment relocations for pointers at offsets 4, 8 and 24, corresponding to the three application callbacks in that later manual. These are structural observations. They do not prove that the earlier protocol is identical or that any particular retail release used it.
+
+## An independent self-loader test
+
+**A Win16 test program can run the three application callbacks under W16.** The driver supplies the missing services. Launching the self-loading file directly still fails in revision 107.
+
+![W16 rejects SLAPP.EXE directly, then SLTEST.EXE reports a reload at a different address and exits with code 0.](images/sltest.png)
+
+The [driver](probe/sltest.asm) opens one small [synthetic application](probe/sload.asm). It converts three eight-byte disk rows into ten-byte memory rows with room for handles, verifies its copy of the loader and binds the three known callback addresses. The loader requests memory and reads its own segments using the guest file handle. The driver checks the owner, resolves entry 1 at a nonzero offset and verifies that entry 2 and segment 4 fail. It executes a marker routine, discards the block and occupies the released space. The next load must run at a different address and return the same marker. A second check compares the stack pointer and a guard word after the calls.
+
+The driver uses its existing stack and fixed memory blocks, with a zero size shift and a single movable entry. It puts the allocation, entry lookup and ownership callbacks at offsets 16, 20 and 36 in the first segment, following the SDK table. The owner field is local bookkeeping. Error cases end the task and rely on task cleanup. This test does not implement a general relocation reader, a separate startup stack or loading from commercial media.
+
+### Reproduce the test
+
+Use an empty host directory, Python 3, NASM and the [generator](probe/sltest.py) with both assembly sources beside it. Run `python3 /path/to/probe/sltest.py`. Copy only its two generated test files into a disposable ELKS guest with the experimental runtime. I used revision 107, translated input and the normal QEMU BIOS memory setting for this independent test.
+
+```sh
+export MODE=CGA
+w16 -e -t -P 2 -X slapp.exe 2>first
+w16 -e -t -P 2 -X sltest.exe 2>log
+cat first
+cat log
+```
+
+The first command tests the unmodified synthetic input directly. The second command runs the driver. The `-e` option is for QEMU's debug port. The driver must print PASS and exit 0.
+
+For each negative control, use a fresh directory and add `--reject` and one case name to the generator command. **Run only sltest.exe on the negative cases.** The test file is a callback fixture and has no independent application startup routine. All seven negative cases stopped without a PASS line.
+
+| Generator case | Change in the test file | Driver exit |
+| --- | --- | ---: |
+| `flags` | Missing self-loader flag | 13 |
+| `size` | Wrong loader length | 17 |
+| `loader` | Altered loader marker | 26 |
+| `segment`, `offset` | Incorrect movable entry destination | 46 |
+| `short` | Final code byte missing | 46 |
+| `code` | Changed return marker | 51 |

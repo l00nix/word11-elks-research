@@ -133,3 +133,7 @@
 !/images/p3source.png
 !/images/p3open.png
 !/probe/neinfo.py
+!/probe/sload.asm
+!/probe/sltest.asm
+!/probe/sltest.py
+!/images/sltest.png
