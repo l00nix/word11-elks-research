@@ -6,16 +6,16 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95) | [Blank page on a separate launch](native.md#experiment-44-two-files-of-the-same-size), larger kernel tables and graphics |
+| QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95) | [Keyboard focus without a mouse](native.md#experiment-46-where-does-typing-go), larger kernel tables and graphics |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
 [Revision 95 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Word for Windows 1.1a displaying the four-line document in QEMU after a fresh boot](images/correct.png)
+![Word for Windows 1.1a displaying the four-line document in QEMU after a fresh boot](images/contrast.png)
 
-*QEMU 486 with 636 KiB conventional memory, monochrome CGA, translated keyboard input and W16 research revision 89. The first line now starts with `w16`. The last word on the screen was the entire original document.*
+*QEMU 486 with 636 KiB conventional memory, monochrome CGA, translated keyboard input and W16 research revision 89. The [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) shows how the same page looked before the display change.*
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 

@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–44 and 46 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–47 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -787,3 +787,20 @@ In two additional diagnostic runs I recorded both W16’s keyboard focus and the
 | Mouse disabled, default position (320, 100) | 0x120 | 0x130 | Blank |
 
 [GsDeliverKeyboardEvent in Nano-X](https://github.com/ghaerr/microwindows/blob/ac1063aec73d341db04d5f08aa8eb601215a69bc/src/nanox/srvevent.c#L550-L601) starts from the window under the pointer when it is a descendant of the native focus window. W16 used that event recipient. This explains how a keyboard-only machine can send the letters to the wrong child even with the correct Win16 focus recorded.
+
+## Experiment 47. Why the screen looked washed out
+
+The [PPC video](#experiment-45-keyboard-input-on-the-physical-ppc512) showed dark letters on a light background. The original QEMU screen dumps showed white letters on grey. The corresponding PNGs preserved those colours.
+
+| Original QEMU display | Same guest with one BIOS call omitted |
+| --- | --- |
+| ![The keyboard probe displays ab3 in white on grey.](images/keys.png) | ![The same ab3 input appears in black on white.](images/keymono.png) |
+| ![The corrected four-line document has low contrast.](images/correct.png) | ![The same four lines appear as black letters on a white page.](images/contrast.png) |
+
+The CGA server selected BIOS mode 6, then requested colour 15 with INT 10h, AX 0B00h. [SeaVGABIOS dispatches that request](https://github.com/coreboot/seabios/blob/master/vgasrc/vgabios.c#L432-L436) to [code that changes background palette entry zero](https://github.com/coreboot/seabios/blob/master/vgasrc/stdvga.c#L17-L31). In a disposable QEMU build I kept the mode switch and omitted the subsequent colour request. The translated-input server shrank from 71,120 to 71,104 bytes. The PPC configuration stayed unchanged.
+
+I compared all 256,000 pixels of each pair of QEMU dumps. Every grey pixel (168 per channel) became white and every white pixel became black. No shapes moved in either pair. The four-line page had 40,714 dark pixels. I verified the same 2,048-byte document, application and revision 89 runtime on the disk after reopening. W16 returned 0 with no failed bank loads.
+
+### Repeating the comparison
+
+Use a separate checkout for the [QEMU server build](w16/README.md#host-build). In `drivers/scr_cga.c` omit the `int10(0x0b00,0x000f)` line in the monochrome branch. Rebuild the translated-input server with the same two fonts, regions and 12 KiB heap. Change only that server on a copy of the test disk. The captures above came from QEMU 11.1.0 with standard VGA emulating CGA. The original captures remain in the earlier experiments. Both new pictures are unadjusted guest captures. No change to a physical CGA BIOS is implied.
