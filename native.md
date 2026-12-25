@@ -4,6 +4,8 @@
 
 Experiments 11–20, 22–44 and 46–60 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
 
+The original private build in these notes is the reference executable linked from the museum source. It is separate from the modified preferences trial and from any commercial release. See the [Phase 3 comparison](compatibility.md).
+
 ## Experiment 11. Three Windows compatibility changes
 
 I used [W16 development commit dbb64cf](https://github.com/astrobleem/elks-w16/tree/dbb64cf4895885e20ee8c25616e02fdee000164c) in a separate build directory with IA-16 GCC 6.3.0, medium model, `-march=i8086`, `W16_STABLE_ENTRIES=1`, default clipping and a matching CGA Nano-X server with scancode input. The ELKS guest reported 639 KiB of conventional RAM. I ran the tests from a login shell with `MODE=CGA`. These changes are experimental and do not affect the stable EPT package.

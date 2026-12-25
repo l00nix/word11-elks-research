@@ -4,6 +4,8 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **25 December 2026** · [Word edited, saved and reopened four lines in QEMU at 620 and 636 KiB](native.md#experiment-57-four-lines-at-620-kib). All four sessions exited cleanly with no dropped messages or failed W16 bank loads. The [physical PPC512 now accepts keyboard input in a W16 window](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
 
+**[Phase 3. Would a retail executable run unchanged?](compatibility.md)** The Word results in this table use the 906,256-byte reference build from the Computer History Museum source. I built it with the custom loader disabled. No retail Word result is claimed here.
+
 | Test environment | Verified | Still open |
 | --- | --- | --- |
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [fresh save and reopen at 612 KiB](native.md#experiment-59-what-does-the-missing-file-alert-mean) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and [kernel settings](native.md#experiment-60-buffers-and-kernel-tables) |
@@ -11,13 +13,13 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
 | HP 200LX | Network adapter responded to ping | W16 untested on HP. Keyboard, LCD, memory and Word pending |
 
-[Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
+[Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
 ![Word for Windows 1.1a showing four lines after reboot in QEMU with 620 KiB of conventional memory](images/notes620.png)
 
 *QEMU 486, 620 KiB conventional memory, W16 research revision 107, translated keyboard, no mouse. The starting file came from a 636 KiB guest. The [earlier four-line edit](native.md#experiment-42-correcting-text-after-a-reboot) and [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) show the display change.*
 
-[Undo and Undo Undo at 620 KiB](native.md#experiment-58-undo-and-undo-undo) · **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. The 608 KiB run failed even though the document remained intact.
+[Undo and Undo Undo at 620 KiB](native.md#experiment-58-undo-and-undo-undo) · **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. At 608 KiB [the first Open failed and a retry succeeded](native.md#experiment-59-what-does-the-missing-file-alert-mean). W16 recorded one failed bank load.
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 
