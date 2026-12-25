@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [W16 patch](w16/README.md) · [Hardware plan](README.md#hardware-and-installation-plan)
 
-[Greg suggested](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20745592) testing a publisher-supplied executable. I tested [retail Word 1.1a](#retail-word-for-windows-11a) and two builds from the Computer History Museum source in QEMU. Revision 107 rejected both self-loading executables. Only the ordinary source build has completed a document test so far.
+[Greg suggested](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20745592) testing a publisher-supplied executable. I tested [retail Word 1.1a](#retail-word-for-windows-11a) and two builds from the Computer History Museum source in QEMU. Revision 107 rejected both self-loading executables. A [separate W16 experiment](#retail-word-reaches-the-editor) reached the retail editor.
 
 ## Two builds, one loader decision
 
@@ -199,3 +199,25 @@ I repeated the guarded test with the actual retail executable. I changed the pri
 I ran the retail loader separately in the host simulator using the same addresses for the resident groups and the same stand-ins for uncalled functions. I compared 42,480 bytes from the five grouped code segments, 812,915 bytes from the deferred segments and 20,272 bytes of automatic data with the QEMU run. All compared bytes matched. These figures use the retail segment lengths, including padding. The comparison is between two runs of the retail loader. It does not assume the local build is identical.
 
 **Scope** — The diagnostic stops before transferring control to the editor. The next experiment needs callable W16 targets, correct application stack handling and a way to request code while the application is already running.
+
+## Retail Word reaches the editor
+
+![The unchanged retail executable displays retail word on elks in Document1 on a monochrome CGA screen.](images/p3edit.png)
+
+*QEMU 486, 636 KiB conventional memory, XMS off. I entered synthetic first-run details, then typed `retail word on elks` with the translated keyboard. This is the 899,408-byte retail program. The experimental W16 executable is private.*
+
+I replaced the stand-ins with W16 API addresses and stable call targets for movable procedures. An unresolved import receives a handler that stops execution if called. The application loader runs on a reserved part of the data segment above the application’s growth allowance. I check its stack on return. This lets W16 request a missing code segment while the editor is running and resume the suspended caller.
+
+### What failed first
+
+![The conventional-memory trial reports two graphics bank allocation failures and stops at segment 197.](images/p3mem.png)
+
+The first version entered Word, completed 261 loads including the entry segment and stopped with exit 14. W16 could not allocate its 14,032-byte graphics bank twice. It later failed to bring in a 6,862-byte Word segment. The ordinary W16 fixup counter in the screenshot reads zero because the custom loader performed those relocations.
+
+With the kernel in high memory the same version reached the first-run dialog and accepted typing. I wanted to keep the conventional-memory test relevant to the two physical machines.
+
+### Reclaiming the startup group
+
+Three movable segments initially share a 27,760-byte allocation. In the simulator I moved the allocation and checked the other startup code and automatic data for changes. I also asked the loader to reload each of those three segments individually. All three matched their initial contents.
+
+I changed W16 to release the group as a unit after startup, keeping the handles and paging each segment separately on demand. The reported startup allocation fell from 118,032 to 90,192 bytes including guard space. With the original conventional-memory settings this version reached the editor shown above. These are internal allocation counts, not whole-system memory requirements.
