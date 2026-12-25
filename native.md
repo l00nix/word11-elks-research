@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–53 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–55 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -28,7 +28,7 @@ The zero result is a compatibility hypothesis informed by [Wine's implementation
 
 ## Experiment 12. Load, release and reload in the native runtime
 
-The experimental loader keeps the start segment, preload code, fixed segments and data resident. A movable, discardable code segment without a preload flag can wait on disk. Calls go through five-byte entries. The loader saves the original far return address, loads the destination if necessary, reapplies its fixups and arranges to regain control on return. Each unfinished call keeps its destination resident.
+In this early experiment the loader kept the start segment, preload code, fixed segments and data resident. [Experiment 55](#experiment-55-releasing-idle-startup-code) revisits the preload policy. A movable, discardable code segment without a preload flag can wait on disk. Calls go through five-byte entries. The loader saves the original far return address, loads the destination if necessary, reapplies its fixups and arranges to regain control on return. Each unfinished call keeps its destination resident.
 
 The prototype handles a single real-mode application, with a maximum of 32 pending calls through these entries. The `-P` limit counts deferred segments allowed in memory at once. When the limit is reached, the loader looks for an inactive segment. It stops if every candidate is in use.
 
@@ -889,7 +889,7 @@ I entered `page`, pressed Enter, accepted the summary with Enter and used Alt-F 
 
 ### A separate check for Alt
 
-The [new 8086 test](probe/keys.asm) requires no copy of Word. In a fresh host directory run `python3 /path/to/probe/keys.py alt` with NASM installed. In a disposable guest use the [translated keyboard setup](w16/README.md#mouse-free-qemu-launch) and replace the application launch line with `exec ./w16 -q 90 -t -P 2 -X alt.exe 2>log`.
+The [new 8086 test](probe/keys.asm) requires no copy of Word. In a fresh host directory run `python3 /path/to/probe/keys.py alt` with NASM installed. In a disposable guest use the [translated keyboard setup](https://github.com/l00nix/word11-elks-research/blob/4846e1c/w16/README.md#mouse-free-qemu-launch) and replace the application launch line with `exec ./w16 -q 90 -t -P 2 -X alt.exe 2>log`.
 
 ![The independent W16 test shows Ffs+ after Alt-F, s and Enter.](images/altkeys.png)
 
@@ -925,7 +925,7 @@ This result applies to the test disks. **No shell or boot configuration was repl
 
 ## Experiment 53. Is 630 KiB enough?
 
-I removed the QEMU debug and trace options from the [private launcher](w16/README.md#mouse-free-qemu-launch), used the original translated CGA server and kept mouse input off. The four local files together occupied 1,235,240 bytes before filesystem overhead, configuration, logs or documents. At 636 KiB, both sessions exited normally. I read all four files back from each image and compared them to the local inputs.
+I removed the QEMU debug and trace options from the [private launcher](https://github.com/l00nix/word11-elks-research/blob/4846e1c/w16/README.md#mouse-free-qemu-launch), used the original translated CGA server and kept mouse input off. The four local files together occupied 1,235,240 bytes before filesystem overhead, configuration, logs or documents. At 636 KiB, both sessions exited normally. I read all four files back from each image and compared them to the local inputs.
 
 At 620 and 628 KiB the first save and exit also succeeded, but the next launch could not complete Open. To isolate the second boot I copied the same 636 KiB saved disk for every repeat and for the first 630, 632 and 634 KiB trials. The first 628 KiB attempt used its own original disk. The BIOS memory value changed before the boot sector ran.
 
@@ -938,3 +938,61 @@ At 620 and 628 KiB the first save and exit also succeeded, but the next launch c
 | 636 KiB | Reopened and exited | Reopened and exited |
 
 The repeat files all matched the original 1,711 bytes, including after the controlled stops. These outcomes rule out a simple minimum-memory claim. They suggest that the placement of live allocations matters. The runs alone cannot identify which allocation split a free block. A screen that displays the saved text also needs a verified exit to count as a pass.
+
+## Experiment 54. Which change helped at 632 KiB?
+
+I repeated the second boot from the same saved disk, changing one thing at a time. A pass requires the correct title and text, exit 0, no failed bank loads or dropped messages and a byte-identical document. Each cell represents one run.
+
+| Change from revision 103 | 628 KiB | 630 KiB | 632 KiB | 634 KiB | 636 KiB |
+| --- | --- | --- | --- | --- | --- |
+| None | Stop | Pass | Stop | Pass | Pass |
+| Nano-X null mouse driver | Stop on exit | Pass | Pass | Pass | Pass |
+| Reclaim idle code before allocations of 256 bytes or more | Stop | Pass | Pass | Pass | Pass |
+| Reclaim idle code before every nonempty allocation in the same path | Stop | Pass | Pass | Pass | Pass |
+
+The first variant substituted `drivers/mou_null.o` for `drivers/mou_ser.o` in the server build. The server shrank from 71,120 bytes to 69,648. At 628 KiB this version displayed the title and text, failed two bank allocations and stopped on exit. The other two variants lowered the 64-paragraph threshold in W16's `allocate_storage` to 16 or 1. All 20 copies of PAGE.DOC matched the original, even when the application stopped.
+
+The results reinforce the need to check exit as well as the screen. These alternatives all helped at 632 KiB, but none completed the smaller test. More frequent reclamation can also add disk reads. I kept both the serial mouse driver and the existing 64-paragraph threshold for the next change.
+
+## Experiment 55. Releasing idle startup code
+
+The NE format lets a segment request loading at startup and also allow later discard. [Revision 103](https://github.com/l00nix/word11-elks-research/tree/d4f1f92/w16) kept all preloaded code resident. With the experimental `-P` and `-X` options together, revision 107 treats a preloaded segment as a candidate for later release when it is both movable and discardable. The loader still excludes data, the entry segment, fixed code and libraries. Existing rules protect locks, callers and active return paths.
+
+The first prototype counted the startup pages but loaded more than the requested limit. An independent three-level call succeeded even with a two-page budget. The [revised loader](w16/README.md#preloaded-code-tests) limits eligible startup pages to the budget and uses the same stable entry points before and after a reload. The budget counts segments of different sizes. It cannot guarantee that enough bytes are available.
+
+### Checking the boundary independently
+
+The [new generator](probe/preload.py) changes just the PRELOAD flags of movable code in the existing 8086 probes. The original tests and their generated binaries stay separate. I also ran all 16 host suites and checked all five native bank layouts. The revised W16 measured 257,762 bytes on disk and 216,464 resident bytes, an increase of 64 bytes in each case.
+
+| Independent test with revision 107 | Result |
+| --- | --- |
+| Lock one page, compact, unlock, compact and reload it | Exit 0 with two pages. The same preloaded test on revision 103 returned 33 because unlocked code stayed resident. |
+| A, B, A with a one-page budget | Exit 0 |
+| Three nested calls | Controlled stop 14 with two pages, exit 0 with three |
+| Raw return address in the caller | Controlled stop 14 with one page, exit 0 with two |
+| Far-call register, relocation and stack checks | Exit 0 with two pages |
+| Direct reference to movable preload code | Rejected during relocation with `-X`. Without it, the old resident behavior returned 0. |
+
+### A second boot at lower memory settings
+
+For each row I copied the same disk used for [experiment 53](#experiment-53-is-630-kib-enough), installed the new W16 in the private directory and confirmed its bytes. The server still used the original palette. Each session attempted to open PAGE.DOC without a mouse. I checked the title, text, exit status, logs and file after shutdown.
+
+| BIOS conventional memory in KiB | Result with revision 107 |
+| --- | --- |
+| 604 | The loader could not allocate a code segment and stopped with 14. |
+| 608 | Word reported that the document did not exist while it appeared in the file list. I stopped the guest at the alert. |
+| 612, 616, 618, 620, 624, 628, 630, 632, 634, 636 | Each opened the document and returned 0. No failed bank loads or dropped messages. |
+
+All twelve copies of PAGE.DOC were byte-identical to the original. The 608 KiB alert alone does not identify the reason for the failed Open. A pass at 612 KiB applies to reopening this file on this disk. It sets no lower bound for a fresh document, a full save or a physical computer.
+
+In a separate instrumented QEMU launch at 636 KiB, I counted releases and reloads of eligible preloaded code during Open and Exit. There were 44 releases and 42 reloads. At the peak, 1,387 paragraphs (22,192 bytes) of this code were out of memory at once. These are repeated operations on a small set of segments. The counter build and its disk layout differ from the uninstrumented runs. The cost on an 8086 with slower storage still needs to be measured.
+
+### The same disk, four more KiB
+
+I repeated the 608 and 612 KiB tests with the high-contrast QEMU server for these screenshots. The 608 KiB run reproduced the alert. The 612 KiB session returned 0 with no failed bank loads or dropped messages. I verified the file contents in both copies.
+
+| 608 KiB | 612 KiB |
+| --- | --- |
+| ![Word says Document does not exist while page.doc is listed behind the alert.](images/alert608.png) | ![Word opens PAGE.DOC with test at the start of the first line.](images/open612.png) |
+
+I also repeated the full [mouse-free test](#experiment-50-edit-and-reopen-without-a-mouse) on a fresh 636 KiB disk with revision 107, using the high-contrast server. Both sessions returned 0 and the 1,711-byte document matched after reboot. There were no failed bank loads.

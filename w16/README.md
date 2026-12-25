@@ -4,7 +4,7 @@
 
 This experimental patch changes **W16 only**. Apply it in a fresh checkout for a disposable ELKS guest. It narrows the API table and native overlays even if the small-profile flag is subsequently disabled. Start from another clean checkout for a general-purpose build. Keep installed EPT files and hardware boot settings separate.
 
-[Experiment 50](../native.md#experiment-50-edit-and-reopen-without-a-mouse) uses revision 103. [Revision 101](https://github.com/l00nix/word11-elks-research/tree/dd4b248/w16) covers experiment 49. [Revision 97](https://github.com/l00nix/word11-elks-research/tree/6b76a9d/w16) covers experiment 48. [Revision 95](https://github.com/l00nix/word11-elks-research/tree/af22cf8/w16) covers experiments 41–46. [Revision 92](https://github.com/l00nix/word11-elks-research/tree/da756c7/w16) covers experiment 39. [Revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) covers experiments 37 and 38. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
+[Experiment 55](../native.md#experiment-55-releasing-idle-startup-code) uses revision 107. [Revision 103](https://github.com/l00nix/word11-elks-research/tree/4846e1c/w16) covers experiments 50–53. [Revision 101](https://github.com/l00nix/word11-elks-research/tree/dd4b248/w16) covers experiment 49. [Revision 97](https://github.com/l00nix/word11-elks-research/tree/6b76a9d/w16) covers experiment 48. [Revision 95](https://github.com/l00nix/word11-elks-research/tree/af22cf8/w16) covers experiments 41–46. [Revision 92](https://github.com/l00nix/word11-elks-research/tree/da756c7/w16) covers experiment 39. [Revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) covers experiments 37 and 38. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
 
 ## Host build
 
@@ -94,6 +94,24 @@ From an empty directory on the host, run `python3 /path/to/probe/native.py` then
 | `w16 -t -P 1 raw.exe` | Refuse to evict a caller, stop 14 |
 | `w16 -t -P 2 raw.exe` | Return through the caller, exit 0 |
 | `w16 -t -P 2 -X compact.exe` | Keep locked code, discard idle code, reload and exit 0 |
+
+
+### Preloaded code tests
+
+Run `python3 /path/to/probe/preload.py` in the same directory after both generators above. Copy the six new test programs into the disposable guest. They contain only independent test code. Use [experiment 55](../native.md#experiment-55-releasing-idle-startup-code) to interpret the results.
+
+| Guest command | Expected outcome |
+| --- | --- |
+| `w16 -t -P 2 -X prelock.exe` | Exit 0, lock and reload preserved |
+| `w16 -t -P 1 -X prelock.exe` | Stop 14, the locked page cannot be reclaimed |
+| `w16 -t -P 1 -X precycle.exe` | Exit 0 |
+| `w16 -t -P 2 -X predeep.exe` | Stop 14. Repeat with three pages for exit 0. |
+| `w16 -t -P 1 -X preraw.exe` | Stop 14. Repeat with two pages for exit 0. |
+| `w16 -t -P 2 -X preabi.exe` | Exit 0 |
+| `w16 -t -P 1 -X predir.exe` | Reject a direct reference to discardable code |
+| `w16 -t -P 1 predir.exe` | Exit 0, preloaded code stays resident |
+
+### Window and keyboard tests
 
 For the [focus test](../native.md#experiment-49-when-a-status-window-takes-the-keyboard), run `python3 /path/to/probe/keys.py focus` in a fresh directory with NASM. Copy only the generated focus.exe into the disposable guest. Run `MOUSE_PORT=none w16 -q 90 -t -P 2 -X focus.exe` with the translated-input server. Expect exit 0. Code 10 indicates a setup failure, 11 a missing focus match, 12 an unexpected notification count, 13 lost focus on raising a sibling and 14 lost focus on hiding it. Run `python3 tests/childtest.py` and `python3 tests/windowfindtest.py` from the patched W16 tree to check the guards.
 

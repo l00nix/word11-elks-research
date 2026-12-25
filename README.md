@@ -6,16 +6,18 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [keyboard-only edit at 636 KiB](native.md#experiment-50-edit-and-reopen-without-a-mouse) | [Memory placement](native.md#experiment-53-is-630-kib-enough), larger kernel tables and graphics |
+| QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [keyboard-only edit at 636 KiB](native.md#experiment-50-edit-and-reopen-without-a-mouse) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and reload cost |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
 | HP 200LX | [Resident shell tested in QEMU](native.md#experiment-52-can-the-console-shell-stay-running) | Physical keyboard, LCD, memory and Word |
 
-[Revision 103 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
+[Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
 ![Word for Windows 1.1a displaying the four-line document in QEMU after a fresh boot](images/contrast.png)
 
 *[Four-line edit after reboot](native.md#experiment-42-correcting-text-after-a-reboot) on a QEMU 486 with 636 KiB conventional memory, monochrome CGA, translated keyboard input and W16 research revision 89. The [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) shows how the same page looked before the display change.*
+
+**Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. The 608 KiB run failed even though the document remained intact.
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 

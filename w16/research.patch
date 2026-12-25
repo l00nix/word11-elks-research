@@ -3220,7 +3220,7 @@ index 3c335f0..503a29a 100644
  #endif
  void nativeovl_finish(void)
 diff --git a/src/ne.c b/src/ne.c
-index abaafdf..e8c158f 100755
+index abaafdf..2e7f5da 100755
 --- a/src/ne.c
 +++ b/src/ne.c
 @@ -2,8 +2,8 @@
@@ -3509,7 +3509,7 @@ index abaafdf..e8c158f 100755
 +{
 +    u16 bits=NES_MOVEABLE|0x1000; /* discardable */
 +    return page_limit && !m->library && s!=m->cs &&
-+        (m->seg[s-1].flags&(NES_DATA|0x40|bits))==bits;
++        (m->seg[s-1].flags&(NES_DATA|(page_diag?0:0x40)|bits))==bits;
 +}
 +#endif
  enum { SE_COUNT, SE_WRITE, SE_ORDINAL, SE_SLOT };
@@ -3865,7 +3865,7 @@ index abaafdf..e8c158f 100755
  int ne_load(struct ne_module *m)
  {
      int i, e;
-@@ -1151,13 +1449,39 @@ int ne_load(struct ne_module *m)
+@@ -1151,17 +1449,50 @@ int ne_load(struct ne_module *m)
      if(m->loaded||m->compact_export_count)return W16_EUNSUPP;
  #endif
  
@@ -3883,7 +3883,9 @@ index abaafdf..e8c158f 100755
 +            u16 largest=0;
 +            for(j=0;j<m->nseg;j++){
 +                u16 need=j+1==m->autodata?m->dgroup_size:m->seg[j].minalloc;
-+                if(!m->seg[j].paras && need>largest && !ne_deferred(m,j+1)){
++                /* Only preload discardable code while it fits the page budget. */
++                if(!m->seg[j].paras && need>largest &&
++                   (!ne_deferred(m,j+1) || ((m->seg[j].flags&0x40) && resident<page_limit))){
 +                    i=j;largest=need;
 +                }
 +            }
@@ -3909,7 +3911,16 @@ index abaafdf..e8c158f 100755
              wlog("w16: %s: no memory for segment %u (%u bytes)\n", m->path, i + 1, sp->paras << 4);
              sp->paras = 0;
              return W16_ENOMEM;
-@@ -1177,9 +1501,9 @@ int ne_load(struct ne_module *m)
+         }
++#if W16_PAGER
++        /* PRELOAD requests startup residency. Eligible code still uses
++         * stable gates and participates in the normal eviction budget. */
++        if(ne_deferred(m,i+1)) ++resident;
++#endif
+         m->total_bytes += (u32)sp->paras << 4;
+         if ((e = load_segment_data(m, i)))
+             return e;
+@@ -1177,9 +1508,9 @@ int ne_load(struct ne_module *m)
      }
  #endif
      for (i = 0; i < m->nseg; i++)
@@ -3921,7 +3932,7 @@ index abaafdf..e8c158f 100755
      rmod = 0;
      m->loaded = 1;
  #if W16_COMPACT_EXPORTS
-@@ -1210,9 +1534,21 @@ void ne_free(struct ne_module *m)
+@@ -1210,9 +1541,21 @@ void ne_free(struct ne_module *m)
  {
      int i;
      if (rmod == m) rmod = 0;
