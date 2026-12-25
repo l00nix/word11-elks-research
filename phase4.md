@@ -116,6 +116,25 @@ I used the same generator with `--reject` followed by one name per run. Each out
 
 I compared all seven generated files byte for byte with the inputs from the [private loader checks](#checks-before-running-the-entry-point). No Word file is needed to build them.
 
+### Inspect a local executable without running it
+
+Use the [header reader](probe/neinfo.py) with the optional `--preloads` argument. I used it on the host, outside ELKS. No W16 build or network connection is needed.
+
+```sh
+python3 /path/to/probe/neinfo.py --preloads mini.exe
+python3 /path/to/probe/neinfo.py --preloads /path/to/WINWORD.EXE
+```
+
+| Local input | Fixed segments | Fixed span | Movable segments | Movable span |
+| --- | ---: | ---: | ---: | ---: |
+| Five-segment exercise | 1 | 48 bytes | 1 | 80 bytes |
+| Retail 1.1a | 2 | 14,768 bytes | 3 | 27,760 bytes |
+| Self-loading museum build | 2 | 14,768 bytes | 3 | 27,760 bytes |
+
+For a self-loading file the option asks for up to 254 eight-byte segment records in addition to the two headers. I count the space between rows within each group and exclude the loader and the data segment. A different layout may be outside this reader's scope. An ordinary executable reports `null` for the groups.
+
+The [original exit codes](compatibility.md#check-a-local-executable-without-sharing-it) still describe the revision 107 header check. A self-loader can report both spans and still return 1. An unreadable or unsupported table returns 2. The summary cannot determine the product version, predict available memory or check callbacks and relocations. For example, the `skip` case produces the same spans as the control and fails at runtime. I ran the original 38 checks and 38 more for this option.
+
 ## Updating an existing document
 
 I returned to the successful 636 KiB run with the 4,960-byte startup bank. I kept the original disk and continued on a copy. I used the same retail executable, W16 build, keyboard input and display server throughout. Each row begins with a new boot.
