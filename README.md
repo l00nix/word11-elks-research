@@ -17,7 +17,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 *QEMU 486, 620 KiB conventional memory, W16 research revision 107, translated keyboard, no mouse. The starting file came from a 636 KiB guest. The [earlier four-line edit](native.md#experiment-42-correcting-text-after-a-reboot) and [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) show the display change.*
 
-**Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. The 608 KiB run failed even though the document remained intact.
+[Undo and Undo Undo at 620 KiB](native.md#experiment-58-undo-and-undo-undo) · **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. The 608 KiB run failed even though the document remained intact.
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 

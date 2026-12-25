@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–57 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
+Experiments 11–20, 22–44 and 46–58 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -1033,3 +1033,22 @@ The last line combines newly typed text with the original word. Both reopened sc
 | 636 KiB | 1,711 bytes | 2,048 bytes | Identical to its saved copy | 0 and 0 |
 
 All four sessions completed without dropped messages or failed bank loads. I compared the runtime, server and application on each disk with the local inputs. The initial document was created at 636 KiB. The result at 620 KiB covers opening, editing, saving and reopening that existing document.
+
+## Experiment 58. Undo and Undo Undo
+
+I booted a fresh copy of the 620 KiB four-line disk with revision 107. After Open I added `xyz` and a space before the first word. Alt-E opened the Edit menu. The same menu choice changed meaning after executing it.
+
+| Before the first U | Before the second U |
+| --- | --- |
+| ![The Edit menu offers Undo Typing.](images/undo.png) | ![The Edit menu now offers Undo Undo.](images/undotwo.png) |
+
+| Step | Visible result |
+| --- | --- |
+| Type the prefix | [The first line starts with xyz](images/xyz.png). |
+| Alt-E, U | The entire screen matched the original [four-line screen](images/notes620.png). |
+| Alt-E, U again | The prefix returned. The text area matched the typed version. |
+| Alt-E, U once more | The entire screen matched the original again. |
+
+I exited without saving. Word returned 0 without failed bank loads or dropped messages. After sync, the 2,048-byte document matched the file from before this experiment byte for byte.
+
+The menu screenshots also show a rendering limitation. Several rows are blank, and the menu reaches into the title bar. These checks cover the visible Undo command and its effect on this particular edit. They do not establish that every Edit menu item is usable.
