@@ -4,6 +4,10 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **25 December 2026** · [The original private build painted its window frame in QEMU](native.md#experiment-18-first-run-preferences-and-the-window-frame) and stalled during startup. Document input, save and reopen are unverified. [W16 patch and independent tests](w16/README.md) · PPC512, HP 200LX and EPT tests are pending.
 
+![QEMU monochrome CGA capture showing the Word menu bar, busy cursor and part of the status line](images/frame.png)
+
+*First application frame with the original private build and the experimental W16 runtime. The busy cursor remained. This run did not reach a usable document.*
+
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 
 ## Experiment 1. Establish a CGA control

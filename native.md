@@ -157,6 +157,8 @@ The application requested the keyboard conversion procedure VkKeyScan and looked
 
 **Original private build.** The application frame, menu labels and part of the status line became visible. The trace reached message dispatch and painting. Two bank requests failed in the same run, and execution stalled with the busy cursor still present. There is no verified typing, save or reopen result.
 
+[View the full QEMU capture](images/frame.png). I compared the executable staged in this run with the original locally compiled file, byte for byte. The busy cursor is [W16’s own drawing](https://github.com/astrobleem/elks-w16/blob/dbb64cf4895885e20ee8c25616e02fdee000164c/src/cursor.c#L32-L38). The trace recorded a successful CreateWindowEx return and a later paint sequence. The guest stopped progressing with an invalid code segment. A successful paint alone does not establish that the main editing loop is running.
+
 **Separate modified research build.** I compiled one first-run initialization unit with synthetic name and initials in place of the user prompt and relinked the private copy. The purpose was to isolate the preference dialog. The original executable remained intact. The modified trial reached USER.102, AdjustWindowRect. The patch now calculates the rectangle using the W16 border, caption and menu dimensions. Subsequent testing also stalled, so skipping the name prompt alone did not resolve startup.
 
 ![Modified-build ELKS trace with screen coordinate calls and stop on AdjustWindowRect](images/adjust.png)
