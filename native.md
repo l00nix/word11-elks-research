@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–44 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20 and 22–44 and 46 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -743,7 +743,7 @@ Both files measured **1,711 bytes**. The first contained `test`. The other did n
 - Sourcing the script in the existing login shell instead of launching it with `exec sh` gave the same result. In all five trials the QEMU frames immediately before and after sending `test` matched byte for byte.
 - Opening the File menu in follow-up runs produced 25 dropped `WM_SYSCHAR` messages per run. The missing text preceded the warnings. The original blank save produced no such warnings. There was no normal W16 exit marker on that save run.
 
-The next comparison should keep the working directory and launch environment fixed while changing just the runtime path. Before testing installation, require visible text before Save, then check the contents on disk and again on screen after reboot.
+The [next comparison](#experiment-46-where-does-typing-go) held the working directory and launch environment fixed while changing the runtime path. Before testing installation, require visible text before Save, then check the contents on disk and again on screen after reboot.
 
 ## Experiment 45. Keyboard input on the physical PPC512
 
@@ -762,3 +762,28 @@ Compare the [same test in QEMU](images/keys.png). The emulator’s original grap
 Use the [keyboard probe generator](probe/keys.py) and the translated-input CGA server. The PPC used the revision 55 test set from experiment 43 in a temporary directory, with a 276,786-byte W16 runtime, 74,608-byte Nano-X server, 1,648-byte probe and a short launcher. The launcher selected the local server, disabled the mouse and server persistence, and ran `./w16 -q 90 -t -P 2 -X keys.exe 2>log`. The operator replaced a normal login shell to free memory, so quitting logged out. Keep a system’s initial shell running if it is process 1.
 
 This test exercised graphics, keyboard input and shutdown. The PPC has yet to run Word. No application files from the museum archive were needed.
+
+## Experiment 46. Where does typing go?
+
+In experiment 44, the same file size concealed two different outcomes. I repeated the test on revision 95 with three commands, each from the same directory. I used the standard launcher, called the installed runtime directly, then called an identical copy in a private directory. With the serial mouse set to an unused port all three pages stayed blank. With QEMU’s mouse on the second serial port, even the isolated script accepted `test`. The default QEMU mouse settings also worked. I saved, exited, synced, copied the disk, rebooted and reopened the default-settings file. It contained the four letters. Both runs returned 0 with no failed bank loads.
+
+### One session, two pointer positions
+
+I started a separate 636 KiB guest using the private script with the mouse connected to the second serial port. I typed `test`, moved the pointer straight up by 18 native pixels and typed `abc`. Then I moved it back down by 18 pixels and typed the same letters again. I never clicked.
+
+| Pointer over the ruler | Pointer over the page |
+| --- | --- |
+| ![The page still says test and the status bar shows column 5.](images/ruler.png) | ![After moving the pointer back down and typing abc again, the page says testabc at column 8.](images/paper.png) |
+
+The first movement and keystrokes changed just 64 displayed pixels, all in the two pointer positions. The second movement returned the pointer to its starting point. All 106 differences from the original frame were now in the document and status area.
+
+### Following a keystroke
+
+In two additional diagnostic runs I recorded both W16’s keyboard focus and the Nano-X event recipient. Both had the same Win16 focus and Nano-X reported native focus on the root. The difference was which child received the letters.
+
+| Pointer location in 640 × 200 coordinates | Win16 focus | Win16 recipient | Visible text |
+| --- | --- | --- | --- |
+| Over page at (395, 116) | 0x120 | 0x120 | test |
+| Mouse disabled, default position (320, 100) | 0x120 | 0x130 | Blank |
+
+[GsDeliverKeyboardEvent in Nano-X](https://github.com/ghaerr/microwindows/blob/ac1063aec73d341db04d5f08aa8eb601215a69bc/src/nanox/srvevent.c#L550-L601) starts from the window under the pointer when it is a descendant of the native focus window. W16 used that event recipient. This explains how a keyboard-only machine can send the letters to the wrong child even with the correct Win16 focus recorded.
