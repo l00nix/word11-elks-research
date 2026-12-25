@@ -29,6 +29,33 @@ For this offline experiment I staged the files from the [stable EPT index](https
 
 *The shell reported 380K of main memory free before launching W16. The no-execution check loaded three segments, processed 271 fixups and freed the segments. The 27,904 bytes reported for this control exclude W16 and the graphics server.*
 
+## Experiment 2 · The cost of a waiting shell
+
+I set the BIOS conventional-memory count to 512 KiB in QEMU before the boot sector ran and verified the ELKS boot banner. The cache was 8 KiB, XMS was off and the extra dmesg buffer was disabled. The W16 browser still opened. The loader test gave two different results on fresh boots.
+
+| Command from /lib/w16 | Result |
+| --- | --- |
+| `w16 -n pinball.exe` | 253K free before launch. ELKS could not start the W16 runtime (error 12). |
+| `exec w16 -n pinball.exe` | Replacing the login shell freed enough memory for the same check. W16 loaded all three segments and returned to login. |
+
+![Load check fails to start W16 with the login shell resident](images/512-shell.png)
+
+![512K boot banner and successful load check after replacing the shell](images/512-exec.png)
+
+This is a useful control for the PPC512. Opening the program selector alone tells us little about how much room remains for an application. The check does not execute Pinball or establish that Word fits.
+
+## Experiment 3 · Reconstruct the DOS build
+
+I used the museum archive with SHA-256 `b424c3c1c1d7083cc74c9b1b77823eb511739c4237cb7a2f1650b75391f43ff6`. Keep an untouched copy and work on a private duplicate. The archive contains the period tools, including the CSL compiler and the assembler. [Richard Lewis's DOS build notes](https://richardlewis.org/blog/2020/7/31/opus-compiling-word-for-windows-1-1a) provide useful context.
+
+1. Boot [FreeDOS 1.4](https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/) in a separate network-disabled QEMU 486 guest with 32 MiB, JemmEx, 80 file handles and a 4 KiB shell environment. This is the development machine.
+2. Put Opus in `C:\OPUS`. Create `C:\BUILD` for objects and `C:\TEMP` for both temporary-directory variables. Put the DOS tools and then the main tools directory on PATH.
+3. Copy the supplied fast configuration to `FAST.INI` under the tools directory. Point the source and WordTech paths at the local tree, the build directory at `C:\BUILD` and the output at `C:\OPUS\PROGRAM`. Keep the non-debug full link.
+4. The first attempt asked for the 386MAX driver. Remove the 386MAX option (digit 3) from the option string and omit the MMEM setting entirely. Add `NOAPPLOADER=` to skip custom-loader installation.
+5. Run `MAKEOPUS @FAST.INI` from `C:\OPUS\TOOLS`. Check the generated command list in the build directory. In this run the custom-loader postprocessor was absent, the resource step ran, and the compiler produced its first objects.
+
+For the local experiment I split independent compiler and assembler commands from the generated batch across private copies of the FreeDOS guest. The generated resources and compiler options are common to those copies. A serial build can use the original generated sequence.
+
 ## Why real mode comes first
 
 The [PPC512](https://www.homecomputermuseum.nl/en/collectie/amstrad/amstrad-ppc-512/) and [HP 200LX](https://palmtops.net/DOSPALMTOP/hp200lx.html) are both pre-286 designs. A 286 protected-mode result would answer a different question. The intended path is a Win16 New Executable (NE) loaded in real mode.
