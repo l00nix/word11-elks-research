@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–28 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–29 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -304,9 +304,9 @@ Other runs with fewer code slots returned to login after the save dialog. The la
 
 ## Experiment 27. Reopening after a fresh boot
 
-I added USER.2 as a separate zero-argument entry that shares the session query and veto logic with ExitWindows. The host tests now exercise consent and veto for both calling conventions. All six host suites passed. The eight independent loader checks and the scancode keyboard test also matched expectations with the [new W16 patch and 12 KiB Nano-X recipe](w16/README.md).
+I added USER.2 as a separate zero-argument entry that shares the session query and veto logic with ExitWindows. The host tests now exercise consent and veto for both calling conventions. All six host suites passed. The eight independent loader checks and the scancode keyboard test also matched expectations with the [experiment 27 W16 patch and 12 KiB Nano-X recipe](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16).
 
-**Save session.** The original private application and a smaller W16 trace profile ran with the high-memory settings from experiment 26 and an 8 KiB Nano-X heap. The first F12 attempt produced a low-memory warning. A retry opened Save As. Word displayed PAGE.DOC with `test` at column 5. Alt+F4 now returned code 0 and W16 reported freeing all 199 segments. I ran `sync` and [listed the 1,711-byte file](images/file62.png).
+**Save session.** The original private application and a smaller W16 trace profile ran with the high-memory settings from experiment 26 and an 8 KiB Nano-X heap. The first F12 attempt produced a low-memory warning. A retry opened Save As. Word displayed PAGE.DOC with `test` at column 5. Alt+F4 now returned code 0 and the exit log listed 199 image segments. I ran `sync` and [listed the 1,711-byte file](images/file62.png).
 
 ![Original application showing the saved PAGE.DOC before exit](images/saved62.png)
 
@@ -320,7 +320,7 @@ This verifies persistence for a short synthetic document. The warning, partial t
 
 ## Experiment 28. One configuration across both boots
 
-I repeated the [private document test](w16/README.md#private-document-test) with the 12 KiB server throughout. I copied the first disk after a clean Word exit and `sync`, then booted the copy without replacing any files. From the new Document1 I opened PAGE.DOC through Ctrl+F12. [The text returned at column 1](images/repeat.png).
+I repeated the [private document test](w16/README.md#private-document-test) with the 12 KiB server throughout. I copied the first disk after a clean Word exit and `sync`, then booted the copy without replacing any files. From the new Document1 I opened PAGE.DOC through Ctrl+F12. [The text returned at column 1](images/reopen.png).
 
 I compared the application, W16 and Nano-X from inside both disk images against their local build outputs. Each comparison matched byte for byte. The two copies of PAGE.DOC also matched, at 1,711 bytes. Both sessions ended with code 0. The first session needed a retry after a low-memory warning and logged one failed W16 bank load. The second logged none.
 
@@ -336,3 +336,31 @@ For the next runs I disabled XMS, omitted the high-memory kernel option and redu
 ![Conventional-memory save showing PAGE.DOC and test under QEMU](images/leansave.png)
 
 In both cases the next launch needed 7,652 bytes for segment 196. The failure occurred before I could select the saved file. Reducing the page limit alone did not solve it.
+
+## Experiment 29. A 636 KiB guest with translated input
+
+The previous conventional-memory failure occurred during a second launch. I tried a smaller runtime with a 12 KiB Nano-X server, the reduced kernel settings from experiment 28, a 636 KiB BIOS limit, and the translated keyboard driver. A [separate shell check](images/tty408.png) showed 408 KiB free and a largest block of 391,408 bytes. This isolates two constraints of the HP 200LX. It still uses a QEMU 486 and the guest kernel.
+
+### Changes to W16
+
+The linker kept entire W16 code banks even when the reduced API table had no entry for some routines. Removing those unused objects reduced the general bank from 17,392 to 14,416 bytes and the document bank from 23,088 to 19,120 bytes. W16 also accepts the translated driver's F12 value. The scancode driver supplies a different value.
+
+The new [ScrollDC](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-scrolldc) implementation handles one-to-one display coordinates with a simple rectangular clip. It copies the overlapping pixels and reports the uncovered area. A host test checks the requested copy coordinates and exposed pixels for 25 shifts against an in-memory grid. The display driver still needs separate verification.
+
+### Save, restart and reopen
+
+With revision 67 I typed `test` in the original private build. I dismissed a low-memory warning and retried F12. The resulting PAGE.DOC was 1,711 bytes. I used Alt+F followed by X to exit. The File menu below comes from a separate high-memory control with the same translated driver.
+
+![Word File menu in the translated keyboard control showing Open, Save As and Exit](images/filemenu.png)
+
+I ran `sync`, stopped QEMU, copied the disk and booted the copy without replacing any files. Alt+F followed by O opened the file list.
+
+![PAGE.DOC listed under Files in the 636 KiB guest](images/openfile.png)
+
+I entered `page.doc` and pressed Enter. The [final screen](images/reopen.png) showed the title PAGE.DOC, `test` and column 1. The final frame and [guest file listing](images/file62.png) matched earlier screenshots byte for byte, so the links reuse those images. I also compared the two disks directly. Both held the same original application, W16, Nano-X and identical document bytes. Both sessions exited with code 0.
+
+There were 20 unsuccessful W16 bank loads in the first session and 15 in the second. A successful short document test can coexist with missing graphics and unreliable operations. This result does not establish readiness on the PPC512 or HP 200LX.
+
+### Reference patch
+
+The [build instructions](w16/README.md) use revision 71. After the persistence test I added a check that rejects an unexpectedly empty ScrollDC update for a nonzero shift of a nonempty rectangle. Its regression simulates a dropped region update and checks that the old region and output coordinates survive. Seven host suites, eight independent loader checks and the translated keyboard fixture passed on the reference revision.
