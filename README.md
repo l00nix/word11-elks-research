@@ -2,11 +2,15 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Retail Word 1.1a saved, reopened, edited and reopened a four-line document across four QEMU boots](phase4.md#updating-an-existing-document). I used the unchanged 899,408-byte executable with a private experimental W16 build, 636 KiB of conventional memory and XMS off. All four sessions exited cleanly.
+**25 December 2026** · [I saved, reopened, edited and reopened a four-line document across four QEMU boots at 620 KiB](phase4.md#four-boots-at-620-kib). I used the original 899,408-byte retail executable unchanged, a private 269,278-byte W16 build, a 20 KiB kernel heap and XMS off. All four sessions exited cleanly. Two fresh repeats stopped on the first Open.
 
-[The original retail file also saved and reopened at 620 KiB](phase4.md#retail-save-and-reopen-at-620-kib) with a 22 KiB kernel heap and 14-page limit. The same W16 build passed at 628 and 636 KiB. A third boot at 620 KiB stopped during Open. Other settings failed while closing an already visible document.
+![Word for Windows 1.1a showing the edited four-line document on boot 4 at 620 KiB](images/p4edit620.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Before editing](images/p3four.png) · [Four boots at 636 KiB with the earlier 268,834-byte runtime](phase4.md#updating-an-existing-document) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
 The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
+
+## Earlier source-build and hardware tests
 
 The earlier QEMU results in this table use the 906,256-byte build from the Computer History Museum source with its custom loader disabled. It [saved and reopened four lines at 620 and 636 KiB](native.md#experiment-57-four-lines-at-620-kib).
 
@@ -18,10 +22,6 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 | HP 200LX | Network adapter responded to ping | W16 untested on HP. Keyboard, LCD, memory and Word pending |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
-
-![Microsoft Word for Windows 1.1a displaying an edit to FOUR.DOC after a fourth boot](images/p4edit.png)
-
-*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Before the edit](images/p3four.png) · [Four-boot test](phase4.md#updating-an-existing-document), QEMU 486, 636 KiB conventional memory, XMS off. [Earlier source-build screenshot at 620 KiB](images/notes620.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
 [Undo and Undo Undo at 620 KiB](native.md#experiment-58-undo-and-undo-undo) · **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. At 608 KiB [the first Open failed and a retry succeeded](native.md#experiment-59-what-does-the-missing-file-alert-mean). W16 recorded one failed bank load.
 

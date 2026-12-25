@@ -51,7 +51,7 @@ I removed the checks for one specific file size, segment count, entry segment, d
 
 The supported layout is narrow. I expect a loader first, contiguous fixed preloads, a group of movable preloads, discardable code and a final automatic data segment. I check the spacing within a group, the total size before reducing it to 16 bits and the location of the entry point. A program with its own loader runs real-mode code. These checks do not isolate the guest from untrusted software. I only test known inputs in disposable offline VMs.
 
-At 636 KiB the 268,626-byte W16 build calculated preload spans of 14,768 and 27,760 bytes for both self-loading inputs. The museum build that previously stopped on segment 80 now reached a blank document and exited with code 0. The ordinary museum build also reached a blank document and exited with code 0. Several parts of W16 changed between builds, so I cannot attribute the difference to a single fix.
+At 636 KiB the 268,626-byte W16 build calculated a fixed preload span of 14,768 bytes and a movable span of 27,760 bytes for both retail Word (899,408 bytes) and the self-loading museum build (899,472 bytes). These spans describe the layout of the two groups. They exclude the loader, data, stack and later allocations. The museum build that previously stopped on segment 80 now reached a blank document and exited with code 0. The ordinary museum build also reached a blank document and exited with code 0. Several parts of W16 changed between builds, so I cannot attribute the difference to a single fix.
 
 Retail Word completed both boots with 983 and 657 loads. It saved a 1,717-byte file and reopened it unchanged. I found the exact 64 bytes of typed text and line endings, including the final CRLF. The whole file can differ between fresh saves. I compare a file with its own copy after reopening.
 
@@ -179,4 +179,29 @@ The 1,717-byte file survived unchanged. Both sessions exited with code 0. W16 re
 
 A clean rebuild produced the same W16 file byte for byte. Its SHA-256 is `2af7b3da805250efd1fab5f299b800555d9016cb6483d1bdd1b5df7b9711362a`. The four input files occupied 1,240,176 bytes before filesystem overhead, settings and documents. That includes the user's 899,408-byte retail executable. I have not distributed those files.
 
-**Repeatability limit.** On a third boot of a copy of the successful 620 KiB disk, I tried to open FOUR.DOC for editing. W16 stopped on segment 196 before I could type the change. Only four of fourteen pages were resident when it requested 7,652 bytes. The two-boot result is a demonstrated success under tight memory conditions. I do not yet have a reliable hardware configuration.
+### Repeating the 269,490-byte build
+
+I started three fresh trials at 620 KiB with a 22 KiB kernel heap and a 14-page limit, including the success above. Two passed both boots. In the other trial Word wrote the same 1,717 bytes and then stopped while closing on the first boot, at segment 193. I count that as a failure.
+
+I continued both successful trials on copies. Both stopped during Open on boot 3, before I could edit. The 628 KiB run stopped there too. All three requested segment 196 (7,652 bytes) with only four of fourteen pages resident. In each case the document and both settings files were byte-identical across boots 1 and 2. At 636 KiB the same runtime completed all four boots with 893, 518, 690 and 508 segment loads. The final screen matched the [earlier four-boot result](#updating-an-existing-document) pixel for pixel.
+
+## Four boots at 620 KiB
+
+I moved the code that reads and relocates ordinary executable segments into the startup bank. When an ordinary program needs that code again, W16 can reload the bank while keeping the requested segment in memory. The self-loading path can now release 13,024 bytes of startup code, up from 9,904. I also changed the kernel heap to 20 KiB. I kept the 14-page ceiling, CGA, XMS off and the unchanged retail program. These changes together let me finish the [four-boot procedure](#updating-an-existing-document) at 620 KiB.
+
+| Boot | Action | File after sync | Segment loads | Exit code |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Save four lines as FOUR.DOC | 1,717 bytes | 971 | 0 |
+| 2 | Open and read | Same 1,717 bytes | 699 | 0 |
+| 3 | Insert `edit` and a space at the start, then save | 2,048 bytes | 950 | 0 |
+| 4 | Open and read the edit | Same 2,048 bytes | 645 | 0 |
+
+![Retail Word displaying FOUR.DOC after boot 4 at 620 KiB, with the added prefix and a 69-character count](images/p4edit620.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU 486, 620 KiB conventional memory, 20 KiB kernel heap.*
+
+I compared the displayed text area with the saved view and checked the whole document byte for byte across boots 3 and 4. The four input hashes stayed fixed. The heap guards passed each time. The callback stack check reported 92 bytes touched in all four sessions.
+
+**One of three fresh trials reached boot 4.** On both other trials the save succeeded but the first Open stopped at segment 80 (8,638 bytes) with three of fourteen pages resident. A clean run demonstrates that the edit can survive a reboot. I still need to make it repeatable.
+
+Two independent builds produced the same 269,278-byte W16 executable with SHA-256 `92657df2bbc2bfd7bcd372a10bd0abaa4cc1b21cba7d94255260e31835d64483`. The four input files occupied 1,239,964 bytes before filesystem overhead. The rebuild passed the [seven loader checks](#checks-before-running-the-entry-point). The ordinary keyboard test displayed `ab3` and returned 0 with the self-loader switch both on and off. I also checked that leaving it off still rejects retail Word before entry.
