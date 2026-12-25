@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–51 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–53 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -898,3 +898,43 @@ The [new 8086 test](probe/keys.asm) requires no copy of Word. In a fresh host di
 3. Look for `Ffs+` and press Q in lower case to exit. In QEMU the log reported code 0. Without Alt the control run displayed `?s+` and returned 13. Ordinary letters cannot imitate the two system messages.
 
 This probe checks keyboard messages. The File menu itself was tested in Word in QEMU. The physical PPC test so far covers `ab3` and Q.
+
+## Experiment 52. Can the console shell stay running?
+
+The PPC has a login process that can restart its shell. In the HP configuration the shell itself runs as process 1. If we replace that shell and the application exits, there may be no prompt to return to. I tested this constraint on disposable QEMU disks, keeping a parent shell alive during the entire run.
+
+All three guests used revision 103, 636 KiB, the reduced kernel settings, translated input and the high-contrast server. I ran `meminfo -mf` before launching. The middle column adds the shell's code and data segments. The third column measures the largest free block while meminfo was running.
+
+| Parent shell | Resident bytes | Largest free block in bytes | Result |
+| --- | ---: | ---: | --- |
+| Standard ash | 66,560 | 424,960 | Bank allocation failed during startup, exit 14 |
+| Full sash | 50,016 | 441,504 | A code segment would not fit, exit 14 |
+| Reduced sash | 16,720 | 476,560 | Saved, returned to the shell, rebooted, reopened and exited again |
+
+The smaller shell freed 49,840 bytes compared with ash. Its data segment also fit in a different memory arena. I verified the prompt after the first exit by running sync and ps. The second session reopened the 1,711-byte file unchanged. Both returned 0 with no failed bank loads or dropped messages.
+
+![After exiting Word, ps shows the 16,720-byte shell still running as process 1.](images/shell.png)
+
+### Repeat only on a disposable guest
+
+I built the 8,544-byte shell from a separate copy of ELKS 0.9.2's `elkscmd/sash`. I disabled `BUILTINS` and `WILDCARDS` in config.h and set `-maout-heap=2048 -maout-stack=2048` in its Makefile. I kept ash available for interpreting the launcher. The reduced shell has no job here beyond taking commands, starting a child and waiting for it.
+
+My guest requested `init=/bin/sash`, but the boot console reported a fallback to `/bin/sh`. I verified the binary in that slot on each disk. On the disposable sash images ash was available separately as `/bin/ash`. From the resident shell I ran `/bin/ash /root/wlab/go` as a child. Keeping regular init in memory as well as the small shell in another test still led to exit 14.
+
+This result applies to the test disks. **No shell or boot configuration was replaced on either physical machine.** The PPC has a second independent keyboard check staged in a separate directory. The [original PPC result](#experiment-45-keyboard-input-on-the-physical-ppc512) remains the confirmed hardware keyboard test.
+
+## Experiment 53. Is 630 KiB enough?
+
+I removed the QEMU debug and trace options from the [private launcher](w16/README.md#mouse-free-qemu-launch), used the original translated CGA server and kept mouse input off. The four local files together occupied 1,235,240 bytes before filesystem overhead, configuration, logs or documents. At 636 KiB, both sessions exited normally. I read all four files back from each image and compared them to the local inputs.
+
+At 620 and 628 KiB the first save and exit also succeeded, but the next launch could not complete Open. To isolate the second boot I copied the same 636 KiB saved disk for every repeat and for the first 630, 632 and 634 KiB trials. The first 628 KiB attempt used its own original disk. The BIOS memory value changed before the boot sector ran.
+
+| Conventional memory | First attempt | Repeat from the 636 KiB disk |
+| --- | --- | --- |
+| 628 KiB | Failed to load 7,306 bytes on a disk originally saved at 628 KiB | Failed to load 7,306 bytes |
+| 630 KiB | Reopened and exited | Reopened and exited |
+| 632 KiB | Failed to load 8,638 bytes | Failed to load 8,638 bytes |
+| 634 KiB | Reopened and exited | Reopened and exited |
+| 636 KiB | Reopened and exited | Reopened and exited |
+
+The repeat files all matched the original 1,711 bytes, including after the controlled stops. These outcomes rule out a simple minimum-memory claim. They suggest that the placement of live allocations matters. The runs alone cannot identify which allocation split a free block. A screen that displays the saved text also needs a verified exit to count as a pass.
