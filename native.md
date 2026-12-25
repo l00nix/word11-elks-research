@@ -101,3 +101,23 @@ I also tried a separate Nano-X build with translated keyboard input for the palm
 [Compare the identical selector display in the CGA control](images/cga-browser.png).
 
 The editor has yet to open. All application runs use a private local build. The experimental runtime changes are under review. Stock W16 lacks these options.
+
+## Experiment 15. From a low-memory dialog to CreateMenu
+
+The application requested a low-memory dialog after an icon lookup failed. The legacy monochrome icon and cursor experiment and a larger window-class table let startup proceed through 15 class registrations. Icon rendering fidelity still needs verification.
+
+A second low-memory dialog followed a successful 4 KiB allocation. The trace showed that GlobalHandle was handed the movable handle itself. Looking up the handle as well as its current segment got past that check. The next runs varied with the addresses chosen by ELKS.
+
+A [1990 account of Windows segment tables](https://jacobfilipp.com/DrDobbs/articles/DDJ/1990/9002/9002a/9002a.htm) explains why parity matters. The runtime now reserves one extra 16-byte paragraph for each diagnostic image or heap allocation and exposes an odd segment address, retaining the original allocation for release. This allows the guest to distinguish a resident segment from an even movable handle. The loader also clears stale code addresses in the registered table. This is an experimental approximation of [the Windows 3.0 table contract](https://www.bitsavers.org/pdf/microsoft/windows_3.0/Windows_Programmers_Reference_1990.pdf#page=252).
+
+![ELKS trace reaches CreateCompatibleDC, releases three guest code segments and stops with error 14](images/display.png)
+
+*With two native API banks, a guest code allocation still failed after the display capability queries. This run used the same 639 KiB guest and the 10-segment limit. The limit is a ceiling, with no guarantee that ten segments fit.*
+
+I enabled the third native W16 bank with `W16_NATIVE_OVL=4`. It moved 32,544 bytes of document and profile code out of the permanent set. The first trial repeatedly failed to bring the bank back. Releasing idle code before large data allocations helped avoid fragmentation. A further test caught a raw return address into code that was about to be released. The loader now checks the caller's segment before selecting a victim.
+
+![ELKS trace shows a successful 8,554-byte request, segment locks and a stop on USER.151](images/menu-stop.png)
+
+*In this run 26 guest loads covered eight distinct segments, with 26 subsequent releases. No native bank load failed. The next unsupported import was CreateMenu. The reported exit 13 is the diagnostic stop. There is still no editor window.*
+
+Several limitations matter for interpreting this result. The diagnostic profile declines a message-filter hook, provides no separate swap area and treats wiring as locking. It mirrors the locked segment in DX as an ABI experiment. DOS set-DTA and find-first requests still returned errors in this run. The guest continued, so locating and opening a document remain separate tests.
