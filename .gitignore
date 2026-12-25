@@ -13,3 +13,9 @@
 !/images/compiler-memory.png
 !/images/resources.png
 !/images/word-check.png
+!/probe/
+!/probe/bank.asm
+!/probe/build.py
+!/images/bank-load.png
+!/images/bank-return.png
+!/images/bank-low.png

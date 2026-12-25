@@ -2,7 +2,7 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · **Word 1.1a compiled and linked privately.** [W16 rejected the build](#experiment-4-can-w16-load-word) before execution in ELKS under QEMU. W16 lacks 64 imported entries, and loading every segment would require at least 908,224 bytes. The CGA control worked. Physical tests and EPT packaging are pending.
+**25 December 2026** · **Word 1.1a compiled and linked privately.** [W16 rejected the build](#experiment-4-can-w16-load-word) before execution in ELKS under QEMU. W16 lacks 64 imported entries, and loading every segment would require at least 908,224 bytes. The CGA control worked. An [independent overlay test](#experiment-5-reloading-code-at-a-different-address) passed on stock W16. Physical tests and EPT packaging are pending.
 
 ## Experiment 1. Establish a CGA control
 
@@ -135,9 +135,48 @@ To reproduce the calculation, take the larger of each segment's expanded length 
 
 The preload total gives a starting point for an experiment. Even the entry point is in a different segment (186). We still need to measure how much code must stay in memory while a document is being edited.
 
-1. Use a small, independently written Win16 test program to exercise a call into discardable code, eviction, reload and return. Check far pointers and relocations after reloading at a different address.
+1. Test eviction, reload and far returns in a small independent program. See Experiment 5 below.
 2. Trace which missing Windows services are needed during initialization. Verify their behavior before attempting to edit or save anything.
 3. Recheck in the offline guest. Move to the [PPC512](https://www.homecomputermuseum.nl/en/collectie/amstrad/amstrad-ppc-512/) and [HP 200LX](https://palmtops.net/DOSPALMTOP/hp200lx.html) once there is a viable real-mode path on their pre-286 CPUs.
+
+## Experiment 5. Reloading code at a different address
+
+**The test program completed 21 far calls on unmodified W16 0.1.2.** The test program itself manages the disk reads and relocations. W16 still loads every segment it sees in the NE table.
+
+I built two 166,208-byte test files from the same original [8086 assembly](probe/bank.asm) and [NE generator](probe/build.py). Both carry twenty 8 KiB code blocks. The blocks are mostly padding so the memory cost is easy to measure.
+
+| File | What W16 sees | Result in the 639 KiB guest |
+| --- | --- | --- |
+| `eager.exe` | Two resident segments and 20 discardable code segments | The no-execution check ran out of memory allocating segment 17. |
+| `bank.exe` | Two resident segments with the same 20 blocks stored after them | W16 reported 2,064 bytes including the PSP and environment. The program allocated its own code buffer after launch. |
+
+![ELKS runs both checks and reports an allocation failure for eager.exe and a successful load for bank.exe](images/bank-load.png)
+
+The resident routine reads a block and its relocation record, patches an internal far pointer, calls into the block and checks the returned block number and code segment. It reuses one 8 KiB buffer for blocks 0 through 19. Then it frees the buffer, reserves an 8 KiB spacer to occupy the old address and reloads block 0 in a fresh buffer. Peak extra allocation in that last step is 16 KiB. The test fails if the address stays the same.
+
+![W16 returns zero and the program reports 21 calls with page zero moved from 2F53 to 324F](images/bank-return.png)
+
+*The first attempt with a 256-byte spacer returned 24 because the allocator reused the address. With the larger spacer, block 0 moved from 2F53 to 324F. A separate run with the last block's relocation offset changed from 8 to 7 returned 18 as intended.*
+
+### Repeat the test
+
+Run `python3 /path/to/probe/build.py` on a host with NASM in an empty directory. Copy the two resulting files into the same empty, writable directory in a disposable ELKS guest. Use the filenames exactly as generated. The probe opens its own `bank.exe` and writes `bank.txt`. Use only the pair you just built.
+
+```sh
+export MODE=CGA
+w16 -n eager.exe
+w16 -n bank.exe
+w16 bank.exe
+cat bank.txt
+```
+
+Memory layout affects which allocation fails and which addresses appear. The key result is exit code 0 and two different addresses. The test always returns to resident code before changing the buffer. A general loader must also protect suspended callers, callbacks and pointers stored in application data.
+
+### Keeping the 512 KiB limit in view
+
+With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-X before executing the probe. Application code loading alone cannot solve that startup problem.
+
+![ELKS reports 512K of RAM and W16 cannot connect to Nano-X for the small test application](images/bank-low.png)
 
 ## Hardware and installation plan
 
@@ -151,4 +190,4 @@ The preload total gives a starting point for an experiment. Even the entry point
 
 Obtain the source independently from the [Computer History Museum](https://computerhistory.org/blog/microsoft-word-for-windows-1-1a-source-code/) and read the [Microsoft Research License](https://computerhistory.org/blog/microsoft-research-license-agreement-msword-v-1-1a/). It permits noncommercial experimentation and publication of research findings, and prohibits distribution of the software and derivative works. Restricting a server to an internal network does not grant redistribution rights.
 
-This repository contains original notes and reviewed screenshots only. Please keep Word source, modified files, build tools, executables, archives and disk images out of issues and pull requests.
+This repository contains original notes, reviewed screenshots and an independently written test program in source form. Please keep Word source, modified files, build tools, executables, archives and disk images out of issues and pull requests.
