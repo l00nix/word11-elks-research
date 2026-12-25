@@ -202,9 +202,9 @@ I ran the retail loader separately in the host simulator using the same addresse
 
 ## Retail Word reaches the editor
 
-![The unchanged retail executable displays retail word on elks in Document1 on a monochrome CGA screen.](images/p3edit.png)
+![The unchanged retail executable displays etail word on elks in Document1 on a monochrome CGA screen.](images/p3edit.png)
 
-*QEMU 486, 636 KiB conventional memory, XMS off. I entered synthetic first-run details, then typed `retail word on elks` with the translated keyboard. This is the 899,408-byte retail program. The experimental W16 executable is private.*
+*QEMU 486, 636 KiB conventional memory, XMS off. I sent `retail word on elks` with the translated keyboard. The first character is missing. Checking the saved file confirmed it contains `etail word on elks`. I am counting this as a failed input test. This is the 899,408-byte retail program. The experimental W16 executable is private.*
 
 I replaced the stand-ins with W16 API addresses and stable call targets for movable procedures. An unresolved import receives a handler that stops execution if called. The application loader runs on a reserved part of the data segment above the application’s growth allowance. I check its stack on return. This lets W16 request a missing code segment while the editor is running and resume the suspended caller.
 
