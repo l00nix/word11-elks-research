@@ -2,20 +2,20 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word saved and reopened a four-letter file with both keyboard drivers](native.md#experiment-35-a-smaller-bank-for-dialog-boxes). Revision 79 logged no bank failures in these QEMU runs. The [longer edit stalled on a low-memory warning](native.md#longer-edit).
+**25 December 2026** · [Word reopened a two-line edit after a fresh boot with no failed W16 bank loads](native.md#experiment-36-recovering-4288-resident-bytes). The 636 KiB QEMU guest used translated input, both fonts and reduced ELKS kernel tables. With larger tables even the short document [failed to reopen on the same build](native.md#larger-elks-tables).
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | [Four-letter test at 636 and 639 KiB](native.md#short-document), [two-line update on revision 77](native.md#experiment-34-editing-the-saved-document) | Repeat the longer save reliably |
+| QEMU, conventional memory | [Four-letter test at 636 and 639 KiB](native.md#short-document), [two-line update on revision 80](native.md#experiment-36-recovering-4288-resident-bytes) | Repeat the longer save reliably |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
-[Revision 79 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
+[Revision 80 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Word for Windows 1.1a displaying the two-line document in QEMU after a fresh boot](images/revised.png)
+![Word for Windows 1.1a displaying the two-line document in QEMU after a fresh boot](images/again.png)
 
-*Revision 77. Word reports 33 characters in PAGE.DOC. The final word on the second line came from the previously saved document. This is a QEMU 486 with a monochrome CGA display.*
+*Revision 80. The ruler and status bar are only partially painted. The final word on the second line came from the previously saved document. This is a QEMU 486 with a monochrome CGA display.*
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 

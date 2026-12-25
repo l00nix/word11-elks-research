@@ -86,9 +86,18 @@ index 1beb53e..ab414eb 100644
  out=Path(sys.argv[2]);out.write_bytes(image);out.chmod(0o755)
  print('NE code:',minimum[:3],'data/BSS:',len(blobs[3]),z[5],'fixups:',[len(x) for x in fix[:count]],'heap/stack:',heap,stack,'shared constants:',minimum[4:count])
 diff --git a/scripts/nativeovl-sections.py b/scripts/nativeovl-sections.py
-index b863131..3f6a6f8 100644
+index b863131..00f416a 100644
 --- a/scripts/nativeovl-sections.py
 +++ b/scripts/nativeovl-sections.py
+@@ -20,7 +20,7 @@ HELPERS={'mapping':('set_pair','points'),
+                  'ctl_create','wep_dialog_frame','resource_dialog','dialog_bytes')}
+ 
+ ASSET_HELPERS={
+- 'bitmap':('read_bitmap','put_rle4_pixel','bitmap_bits','bitmap_flood','flood_bit',
++ 'bitmap':('old_arrow_bitmap','read_bitmap','put_rle4_pixel','bitmap_bits','bitmap_flood','flood_bit',
+            'flood_row_data','flood_read_row','stretch_index','stretch_color_row',
+            'stretch_mono_colors','stretch_color_pair','stretch_pair_bitmap',
+            'memory_stretch_identity','dib_span','dib_long','dib_wlong',
 @@ -38,7 +38,10 @@ def rename(path,mode=2):
      sections=[s.unpack_from('<10I',b,off+i*esz) for i in range(n)]
      h=sections[st];pool=b[h[4]:h[4]+h[5]]
@@ -2944,10 +2953,275 @@ index 3c335f0..503a29a 100644
  #endif
  void nativeovl_finish(void)
 diff --git a/src/ne.c b/src/ne.c
-index abaafdf..a7768ab 100755
+index abaafdf..e8c158f 100755
 --- a/src/ne.c
 +++ b/src/ne.c
-@@ -564,6 +564,26 @@ int ne_entry(struct ne_module *m, u16 ord, u16 *seg, u16 *off)
+@@ -2,8 +2,8 @@
+  * ne.c - Win16 New Executable (NE) parsing, loading and relocation.
+  *
+  * Portable C: the same code runs on ELKS (real-mode segments from fmemalloc)
+- * and on the host test harness (simulated 1 MB memory). Every rejection names
+- * the feature that is not supported instead of guessing.
++ * and on the host test harness (simulated 1 MB memory). The size profile uses source line
++ * numbers for validation errors.
+  */
+ #include <string.h>
+ #include <fcntl.h>
+@@ -15,6 +15,17 @@
+ int w16_host_api_usage;
+ #endif
+ 
++/* Keep the startup-only explanations out of the resident data segment. */
++#if W16_SMALL_API == 2 && !defined(W16_HOST)
++static void ne_reject_at(unsigned line)
++{
++    wlog("w16: NE validation failed at ne.c line %u\n", line);
++}
++#define ne_reject(...) ne_reject_at(__LINE__)
++#else
++#define ne_reject wlog
++#endif
++
+ /* NE header offsets */
+ #define NE_ENTOFF   0x04
+ #define NE_ENTLEN   0x06
+@@ -90,7 +101,7 @@ const char *ne_errstr(int e)
+ static int rd_at(struct ne_module *m, u32 off, void *buf, u16 n, const char *what)
+ {
+     if (off > m->filesize || (u32)n > m->filesize - off) {
+-        wlog("w16: %s: %s at file offset %lu (+%u) lies beyond the end of the file (%lu bytes)\n",
++        ne_reject("w16: %s: %s at file offset %lu (+%u) lies beyond the end of the file (%lu bytes)\n",
+              m->path, what, (unsigned long)off, n, (unsigned long)m->filesize);
+         return W16_EIO;
+     }
+@@ -142,7 +153,7 @@ static int iterated_data(struct ne_module *m,struct ne_seg *sp,int load)
+     if(!load)sp->size=(u16)out;
+     return 0;
+ bad:
+-    wlog("w16: %s: invalid iterated segment data\n",m->path);
++    ne_reject("w16: %s: invalid iterated segment data\n",m->path);
+     return W16_EFORMAT;
+ }
+ 
+@@ -153,7 +164,7 @@ static int rd_pstr(struct ne_module *m, u32 off, char *out, int max, const char
+     if (rd_at(m, off, &len, 1, what))
+         return -1;
+     if (len > max) {
+-        wlog("w16: %s: %s of %u characters (limit %d)\n", m->path, what, len, max);
++        ne_reject("w16: %s: %s of %u characters (limit %d)\n", m->path, what, len, max);
+         return -1;
+     }
+     if (len && rd_at(m, off + 1, out, len, what))
+@@ -194,37 +205,37 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+     }
+     m->filesize = (u32)size;
+     if (m->filesize < 64) {
+-        wlog("w16: %s: %lu bytes is too small for an MZ header\n", path, (unsigned long)m->filesize);
++        ne_reject("w16: %s: %lu bytes is too small for an MZ header\n", path, (unsigned long)m->filesize);
+         return W16_EFORMAT;
+     }
+     if ((e = rd_at(m, 0, h, 64, "MZ header")))
+         return e;
+     if (h[0] != 'M' || h[1] != 'Z') {
+-        wlog("w16: %s: not an MZ executable (starts %02x %02x)\n", path, h[0], h[1]);
++        ne_reject("w16: %s: not an MZ executable (starts %02x %02x)\n", path, h[0], h[1]);
+         return W16_EFORMAT;
+     }
+     lfarlc = g16(h + 0x18);
+     m->ne_off = g32(h + 0x3C);
+     if (lfarlc < 0x40) {
+-        wlog("w16: %s: plain DOS program (no new-executable header)\n", path);
++        ne_reject("w16: %s: plain DOS program (no new-executable header)\n", path);
+         return W16_EFORMAT;
+     }
+     if (m->ne_off < 0x40 || m->ne_off > m->filesize - 64) {
+-        wlog("w16: %s: new-executable header offset %lu is outside the file\n", path, (unsigned long)m->ne_off);
++        ne_reject("w16: %s: new-executable header offset %lu is outside the file\n", path, (unsigned long)m->ne_off);
+         return W16_EFORMAT;
+     }
+     if ((e = rd_at(m, m->ne_off, h, 64, "NE header")))
+         return e;
+     if (h[0] == 'P' && h[1] == 'E') {
+-        wlog("w16: %s: 32-bit PE executable; only 16-bit NE (Windows 3.x) is supported\n", path);
++        ne_reject("w16: %s: 32-bit PE executable; only 16-bit NE (Windows 3.x) is supported\n", path);
+         return W16_EUNSUPP;
+     }
+     if (h[0] == 'L' && (h[1] == 'E' || h[1] == 'X')) {
+-        wlog("w16: %s: %c%c executable (VxD/OS2 2.x); only 16-bit NE is supported\n", path, h[0], h[1]);
++        ne_reject("w16: %s: %c%c executable (VxD/OS2 2.x); only 16-bit NE is supported\n", path, h[0], h[1]);
+         return W16_EUNSUPP;
+     }
+     if (h[0] != 'N' || h[1] != 'E') {
+-        wlog("w16: %s: no NE signature at offset %lu\n", path, (unsigned long)m->ne_off);
++        ne_reject("w16: %s: no NE signature at offset %lu\n", path, (unsigned long)m->ne_off);
+         return W16_EFORMAT;
+     }
+     m->nonres_off = g32(h + 0x2c); m->nonres_len = g16(h + 0x20);
+@@ -246,62 +257,62 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+ 
+     /* what kind of NE is this? */
+     if (m->target_os == 1) {
+-        wlog("w16: %s: OS/2 1.x executable, not Windows (ELKS can exec some OS/2 programs itself)\n", path);
++        ne_reject("w16: %s: OS/2 1.x executable, not Windows (ELKS can exec some OS/2 programs itself)\n", path);
+         return W16_EUNSUPP;
+     }
+     if (m->target_os != 0 && m->target_os != 2) {
+-        wlog("w16: %s: target OS %u is not Windows\n", path, m->target_os);
++        ne_reject("w16: %s: target OS %u is not Windows\n", path, m->target_os);
+         return W16_EUNSUPP;
+     }
+     if (!library && (m->flags & NEF_LIBRARY)) {
+-        wlog("w16: %s: is a library (DLL), not an application\n", path);
++        ne_reject("w16: %s: is a library (DLL), not an application\n", path);
+         return W16_EUNSUPP;
+     }
+     if (library && !(m->flags & NEF_LIBRARY))
+         return W16_EUNSUPP;
+     if (m->flags & NEF_LINKERR) {
+-        wlog("w16: %s: the linker marked this image as containing errors\n", path);
++        ne_reject("w16: %s: the linker marked this image as containing errors\n", path);
+         return W16_EFORMAT;
+     }
+     if (m->flags & NEF_SELFLOAD) {
+-        wlog("w16: %s: self-loading application (custom segment loader) is not supported\n", path);
++        ne_reject("w16: %s: self-loading application (custom segment loader) is not supported\n", path);
+         return W16_EUNSUPP;
+     }
+     if (m->flags & NEF_PROTMODE) {
+-        wlog("w16: %s: marked protected-mode only; an 8088 runs real mode\n", path);
++        ne_reject("w16: %s: marked protected-mode only; an 8088 runs real mode\n", path);
+         return W16_EUNSUPP;
+     }
+     if (m->flags & (NEF_I286 | NEF_I386)) {
+-        wlog("w16: %s: linker flags say it needs an 80%s86 CPU; refusing on an 8088 target\n", path,
++        ne_reject("w16: %s: linker flags say it needs an 80%s86 CPU; refusing on an 8088 target\n", path,
+              (m->flags & NEF_I386) ? "3" : "2");
+         return W16_EUNSUPP;
+     }
+     if ((m->flags & 3) != (library ? NEF_SINGLEDATA : NEF_MULTIDATA)) {
+-        wlog("w16: %s: data model %s; applications use one automatic data segment per instance\n", path,
++        ne_reject("w16: %s: data model %s; applications use one automatic data segment per instance\n", path,
+              (m->flags & 3) == 0 ? "NOAUTODATA" : (m->flags & 3) == 1 ? "SINGLEDATA (library style)" : "invalid");
+         return W16_EUNSUPP;
+     }
+     if (m->nseg == 0 || m->nseg > MAXSEG) {
+-        wlog("w16: %s: %u segments (this layer handles 1..%d)\n", path, m->nseg, MAXSEG);
++        ne_reject("w16: %s: %u segments (this layer handles 1..%d)\n", path, m->nseg, MAXSEG);
+         return m->nseg ? W16_EUNSUPP : W16_EFORMAT;
+     }
+     if (!m->autodata || m->autodata > m->nseg || !m->cs || m->cs > m->nseg || (!library && !m->ss) || m->ss > m->nseg) {
+-        wlog("w16: %s: segment numbers out of range (autodata %u, CS %u, SS %u, %u segments)\n", path,
++        ne_reject("w16: %s: segment numbers out of range (autodata %u, CS %u, SS %u, %u segments)\n", path,
+              m->autodata, m->cs, m->ss, m->nseg);
+         return W16_EFORMAT;
+     }
+     if ((!library && m->ss != m->autodata) || (library && (m->ss || m->sp || m->stack))) {
+-        wlog("w16: %s: stack segment %u is not the automatic data segment %u\n", path, m->ss, m->autodata);
++        ne_reject("w16: %s: stack segment %u is not the automatic data segment %u\n", path, m->ss, m->autodata);
+         return W16_EUNSUPP;
+     }
+     if (m->nmod > MAXMOD) {
+-        wlog("w16: %s: imports from %u modules (limit %d)\n", path, m->nmod, MAXMOD);
++        ne_reject("w16: %s: imports from %u modules (limit %d)\n", path, m->nmod, MAXMOD);
+         return W16_EUNSUPP;
+     }
+     if (m->align == 0)
+         m->align = 9;
+     if (m->align > 15) {
+-        wlog("w16: %s: sector alignment shift %u is invalid\n", path, m->align);
++        ne_reject("w16: %s: sector alignment shift %u is invalid\n", path, m->align);
+         return W16_EFORMAT;
+     }
+ 
+@@ -318,18 +329,18 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+         sp->fileoff = g16(s); sp->file_size = g16(s + 2); sp->size = sp->file_size;
+         sp->flags = g16(s + 4); sp->minalloc = g16(s + 6);
+         if ((sp->fileoff && sp->file_size == 0) || sp->minalloc == 0) {
+-            wlog("w16: %s: segment %u is 64 KB; not supported by this layer\n", path, i + 1);
++            ne_reject("w16: %s: segment %u is 64 KB; not supported by this layer\n", path, i + 1);
+             return W16_EUNSUPP;
+         }
+         if (sp->fileoff) {
+             u32 start = (u32)sp->fileoff << m->align;
+             if (start > m->filesize || sp->file_size > m->filesize - start) {
+-                wlog("w16: %s: segment %u data (%u bytes at %lu) runs past the end of the file\n", path, i + 1,
++                ne_reject("w16: %s: segment %u data (%u bytes at %lu) runs past the end of the file\n", path, i + 1,
+                      sp->file_size, (unsigned long)start);
+                 return W16_EIO;
+             }
+         } else if (sp->flags & NES_RELOC) {
+-            wlog("w16: %s: segment %u has relocations but no data\n", path, i + 1);
++            ne_reject("w16: %s: segment %u has relocations but no data\n", path, i + 1);
+             return W16_EFORMAT;
+         }
+         if (sp->flags & NES_ITERATED) {
+@@ -339,17 +350,17 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+         if (sp->size > sp->minalloc)
+             sp->minalloc = sp->size;
+         if ((i + 1 == m->cs) && (sp->flags & NES_DATA)) {
+-            wlog("w16: %s: entry segment %u is a data segment\n", path, i + 1);
++            ne_reject("w16: %s: entry segment %u is a data segment\n", path, i + 1);
+             return W16_EFORMAT;
+         }
+     }
+     if (!(m->seg[m->autodata - 1].flags & NES_DATA)) {
+-        wlog("w16: %s: automatic data segment %u is a code segment\n", path, m->autodata);
++        ne_reject("w16: %s: automatic data segment %u is a code segment\n", path, m->autodata);
+         return W16_EFORMAT;
+     }
+     /* entry point: inside the code that is actually loaded for its segment */
+     if (!m->seg[m->cs - 1].fileoff || (u32)m->ip >= m->seg[m->cs - 1].size) {
+-        wlog("w16: %s: entry point %u:%04x is outside the %u bytes of code in segment %u\n", path, m->cs, m->ip,
++        ne_reject("w16: %s: entry point %u:%04x is outside the %u bytes of code in segment %u\n", path, m->cs, m->ip,
+              m->seg[m->cs - 1].fileoff ? m->seg[m->cs - 1].size : 0, m->cs);
+         return W16_EFORMAT;
+     }
+@@ -360,7 +371,7 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+         u32 hs = (data + m->stack + 1) & ~(u32)1;
+         u32 total = hs + m->heap, sp;
+         if (total > 0xFFF0ul) {
+-            wlog("w16: %s: automatic data segment would be %lu bytes (data %lu + stack %u + heap %u), over 64 KB\n",
++            ne_reject("w16: %s: automatic data segment would be %lu bytes (data %lu + stack %u + heap %u), over 64 KB\n",
+                  path, (unsigned long)total, (unsigned long)data, m->stack, m->heap);
+             return W16_ENOMEM;
+         }
+@@ -368,7 +379,7 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+          * above the static data, be even, and lie inside the segment */
+         sp = m->sp ? m->sp : (data + m->stack) & ~(u32)1;
+         if (!library && ((sp & 1) || sp < data + 18 || sp > total)) {
+-            wlog("w16: %s: initial SP %04lx is invalid: it must be even, at least 18 bytes above the %lu bytes "
++            ne_reject("w16: %s: initial SP %04lx is invalid: it must be even, at least 18 bytes above the %lu bytes "
+                  "of static data, and inside the %lu-byte data segment\n", path, (unsigned long)sp,
+                  (unsigned long)data, (unsigned long)total);
+             return W16_EFORMAT;
+@@ -394,7 +405,7 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+ 
+     /* entry table */
+     if (m->ent_len > 4096) {
+-        wlog("w16: %s: entry table of %u bytes (limit 4096)\n", path, m->ent_len);
++        ne_reject("w16: %s: entry table of %u bytes (limit 4096)\n", path, m->ent_len);
+         return W16_EUNSUPP;
+     }
+     m->enttab = malloc(m->ent_len + 1);
+@@ -407,7 +418,7 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+     /* resource table: from its offset up to the resident-name table that follows it */
+     if (m->rsrc_off != m->resn_off) {
+         if (m->resn_off < m->rsrc_off || m->resn_off - m->rsrc_off > 4096) {
+-            wlog("w16: %s: resource table of %d bytes is invalid or too large\n", path, (int)m->resn_off - (int)m->rsrc_off);
++            ne_reject("w16: %s: resource table of %d bytes is invalid or too large\n", path, (int)m->resn_off - (int)m->rsrc_off);
+             return W16_EUNSUPP;
+         }
+         m->rsrc_len = m->resn_off - m->rsrc_off;
+@@ -417,7 +428,7 @@ static int ne_open_image(struct ne_module *m, const char *path, int library)
+         if ((e = rd_at(m, m->ne_off + m->rsrc_off, m->rsrc, m->rsrc_len, "resource table")))
+             return e;
+         if (res_validate(m)) {
+-            wlog("w16: %s: the resource table or its NAMETABLE is malformed\n", path);
++            ne_reject("w16: %s: the resource table or its NAMETABLE is malformed\n", path);
+             return W16_EFORMAT;
+         }
+     }
+@@ -564,6 +575,26 @@ int ne_entry(struct ne_module *m, u16 ord, u16 *seg, u16 *off)
   * The immutable logical entry table supplies the ordinal-to-slot mapping.
   */
  #define STABLE_ENTRY_BYTES 5u
@@ -2974,7 +3248,7 @@ index abaafdf..a7768ab 100755
  enum { SE_COUNT, SE_WRITE, SE_ORDINAL, SE_SLOT };
  static int stable_entries(struct ne_module *m,int mode,u16 key,u16 *seg,u16 *off,u16 *slot)
  {
-@@ -593,8 +613,18 @@ static int stable_entries(struct ne_module *m,int mode,u16 key,u16 *seg,u16 *off
+@@ -593,8 +624,18 @@ static int stable_entries(struct ne_module *m,int mode,u16 key,u16 *seg,u16 *off
                  *seg=s;*off=o;*slot=used;return 1;
              }
              if(mode==SE_WRITE){
@@ -2994,7 +3268,7 @@ index abaafdf..a7768ab 100755
                  wr8(m->entryseg,at,0xea);
                  wr16(m->entryseg,at+1,o);
                  wr16(m->entryseg,at+3,sp->sel);
-@@ -635,6 +665,9 @@ static int entry_target(struct ne_module *m,u16 ord,u16 *seg,u16 *off)
+@@ -635,6 +676,9 @@ static int entry_target(struct ne_module *m,u16 ord,u16 *seg,u16 *off)
          if(found){*seg=m->entryseg;*off=slot*STABLE_ENTRY_BYTES;return 0;}
          /* stable_entries does not alter s/o on a miss. */
      }
@@ -3004,7 +3278,7 @@ index abaafdf..a7768ab 100755
      *seg=m->seg[s-1].sel;*off=o;return 0;
  }
  
-@@ -643,10 +676,14 @@ static int entry_target(struct ne_module *m,u16 ord,u16 *seg,u16 *off)
+@@ -643,10 +687,14 @@ static int entry_target(struct ne_module *m,u16 ord,u16 *seg,u16 *off)
  int ne_stable_callback(struct ne_module *m,u16 seg,u16 off)
  {
      u16 s,o,slot;
@@ -3023,7 +3297,7 @@ index abaafdf..a7768ab 100755
             rd16(seg,off+3)==m->seg[s-1].sel;
  }
  #endif
-@@ -907,6 +944,17 @@ static int chk_one(struct ne_module *m, int segi, struct reloc *r, void *ctx)
+@@ -907,6 +955,17 @@ static int chk_one(struct ne_module *m, int segi, struct reloc *r, void *ctx)
                   r->t1 == 0xFF ? "entry" : "segment", r->t1 == 0xFF ? r->t2 : r->t1);
              c->bad++;
          }
@@ -3041,7 +3315,7 @@ index abaafdf..a7768ab 100755
          return 0;
      }
      c->nimp++;
-@@ -938,6 +986,18 @@ static int chk_one(struct ne_module *m, int segi, struct reloc *r, void *ctx)
+@@ -938,6 +997,18 @@ static int chk_one(struct ne_module *m, int segi, struct reloc *r, void *ctx)
          c->bad++;
          return 0;
      }
@@ -3060,7 +3334,7 @@ index abaafdf..a7768ab 100755
      for (k = 0; k < c->missing && k < 16; k++)
          if (!strcmp(c->seen[k], desc))
              return 0;
-@@ -970,6 +1030,20 @@ int ne_check_imports(struct ne_module *m)
+@@ -970,6 +1041,20 @@ int ne_check_imports(struct ne_module *m)
          return c.bad && !c.missing ? W16_ERELOC : W16_EIMPORT;
      if (c.missing)
          return W16_EIMPORT;
@@ -3081,7 +3355,7 @@ index abaafdf..a7768ab 100755
      for (i = 0; i < m->nmod; i++)
          if (m->modid[i] < 0 && !m->dependencies[i])
              return W16_EIMPORT;
-@@ -1013,6 +1087,15 @@ static int apply_one(struct ne_module *m, int segi, struct reloc *r, void *ctx)
+@@ -1013,6 +1098,15 @@ static int apply_one(struct ne_module *m, int segi, struct reloc *r, void *ctx)
  #endif
          if(bound>0) goto resolved_import;
          idx = resolve_import(m, r, desc, sizeof(desc));
@@ -3097,7 +3371,7 @@ index abaafdf..a7768ab 100755
          if (idx < 0)
              return W16_EIMPORT;
          if (api_table[idx].flags & API_CONST) {
-@@ -1108,7 +1191,7 @@ static int load_segment_data(struct ne_module *m, int i)
+@@ -1108,7 +1202,7 @@ static int load_segment_data(struct ne_module *m, int i)
   * "push ds; pop ax; nop" (1E 58 90) or "mov ax,ds; nop" (8C D8 90) becomes three NOPs, so the
   * caller's AX (the instance data segment) is loaded into DS by the rest of the prologue.
   * Single-data DLL exports instead load AX with their own DGROUP selector. */
@@ -3106,7 +3380,7 @@ index abaafdf..a7768ab 100755
  {
      u16 p = 0, ord = 1;
      while (p + 2 <= m->ent_len) {
-@@ -1124,6 +1207,7 @@ static void patch_prologues(struct ne_module *m)
+@@ -1124,6 +1218,7 @@ static void patch_prologues(struct ne_module *m)
                  continue;
              if (ne_entry(m, ord, &s, &o) || (m->seg[s - 1].flags & NES_DATA) || (u32)o + 3 > m->seg[s - 1].size)
                  continue;
@@ -3114,7 +3388,7 @@ index abaafdf..a7768ab 100755
              sel = m->seg[s - 1].sel;
              b0 = rd8(sel, o); b1 = rd8(sel, o + 1); b2 = rd8(sel, o + 2);
              if ((b0 == 0x1E && b1 == 0x58 && b2 == 0x90) || (b0 == 0x8C && b1 == 0xD8 && b2 == 0x90)) {
-@@ -1140,6 +1224,209 @@ static void patch_prologues(struct ne_module *m)
+@@ -1140,6 +1235,209 @@ static void patch_prologues(struct ne_module *m)
      }
  }
  
@@ -3324,7 +3598,7 @@ index abaafdf..a7768ab 100755
  int ne_load(struct ne_module *m)
  {
      int i, e;
-@@ -1151,13 +1438,39 @@ int ne_load(struct ne_module *m)
+@@ -1151,13 +1449,39 @@ int ne_load(struct ne_module *m)
      if(m->loaded||m->compact_export_count)return W16_EUNSUPP;
  #endif
  
@@ -3368,7 +3642,7 @@ index abaafdf..a7768ab 100755
              wlog("w16: %s: no memory for segment %u (%u bytes)\n", m->path, i + 1, sp->paras << 4);
              sp->paras = 0;
              return W16_ENOMEM;
-@@ -1177,9 +1490,9 @@ int ne_load(struct ne_module *m)
+@@ -1177,9 +1501,9 @@ int ne_load(struct ne_module *m)
      }
  #endif
      for (i = 0; i < m->nseg; i++)
@@ -3380,7 +3654,7 @@ index abaafdf..a7768ab 100755
      rmod = 0;
      m->loaded = 1;
  #if W16_COMPACT_EXPORTS
-@@ -1210,9 +1523,21 @@ void ne_free(struct ne_module *m)
+@@ -1210,9 +1534,21 @@ void ne_free(struct ne_module *m)
  {
      int i;
      if (rmod == m) rmod = 0;

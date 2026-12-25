@@ -4,7 +4,7 @@
 
 This experimental patch changes **W16 only**. Apply it in a fresh checkout for a disposable ELKS guest. It narrows the API table and native overlays even if the small-profile flag is subsequently disabled. Start from another clean checkout for a general-purpose build. Keep installed EPT files and hardware boot settings separate.
 
-[Experiment 35](../native.md#experiment-35-a-smaller-bank-for-dialog-boxes) uses revision 79. Its five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
+[Experiment 36](../native.md#experiment-36-recovering-4288-resident-bytes) uses revision 80. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
 
 ## Host build
 
@@ -54,8 +54,8 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 | QEMU profile | ELKS boot options, one per line | Nano-X heap for save → reopen |
 | --- | --- | --- |
 | Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 and 30 |
-| Experiment 30 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed |
-| Experiments 29–35 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
+| Experiments 30 and 36 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed in experiment 30 |
+| Experiments 29–36 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
 
 1. In `/root`, with the private application present, run `export MODE=CGA` and `exec w16 -e -t -P 10 -X winword.exe 2>log`. The shell is replaced to free memory. The smaller profile omits most call tracing. Use `-e` only in the emulator with a debug port.
 2. Enter synthetic name and initials using Tab and Enter. Wait for Document1, type `test` and press F12. If a low-memory warning appears, dismiss it and retry once. Enter `page`, press Enter and accept the summary. Check the title and text.
@@ -79,7 +79,7 @@ From an empty directory on the host, run `python3 /path/to/probe/native.py` then
 
 The [keyboard test](../native.md#experiment-24-isolating-the-keyboard) uses a third generator. Run `python3 /path/to/probe/keys.py` from an empty directory. In the guest, run `w16 -t -P 2 -X keys.exe 2>log`, type `ab3` and press `q`. Expect the text on screen and exit 0 in the log.
 
-For the [multiline control test](../native.md#can-the-control-survive-a-callback), run `python3 /path/to/probe/keys.py edit` on the host. Copy the resulting independent probe to the guest, run `w16 -t -P 2 -X edit.exe 2>log`, check for A and B on separate lines and press `q`. Check that the confirmation appears and press Enter. Expect exit 0.
+For the [multiline control test](../native.md#independent-checks), run `python3 /path/to/probe/keys.py edit` on the host. Copy the resulting independent probe to the guest, run `w16 -t -P 2 -X edit.exe 2>log`, check for A and B on separate lines and press `q`. Check that the confirmation appears and press Enter. Expect exit 0.
 
 ## Limits
 

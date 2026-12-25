@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–35 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–36 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -66,7 +66,7 @@ The first A/B/A test reused the same address. To test whether a caller could sur
 
 ![A moves from 00ac to 2b2a after two evictions, then the program exits with code zero](images/native-reloc.png)
 
-Run `native.py` and then [extra.py](probe/extra.py) in an empty host directory using Python 3 and NASM. Copy the generated test programs to a writable guest directory and run the following with the experimental runtime.
+Run `native.py` and then [extra.py](https://github.com/l00nix/word11-elks-research/tree/015be72/probe) in an empty host directory using Python 3 and NASM. Copy the generated test programs to a writable guest directory and run the following with the experimental runtime.
 
 ```sh
 w16 -t apis.exe 2>log
@@ -199,7 +199,7 @@ In the separate modified build, making GetSystemMenu resident revealed missing s
 
 The physical PPC ran ELKS 0.9.2 with its existing network services and upper memory configuration. During the remote session, `meminfo -mf` reported 412 KiB free in main memory. The largest listed free block was 321,664 bytes (314 KiB plus 128 bytes). The kernel reported XMS disabled. These observations describe one boot with a shell active. The target has no installed W16 in the standard package paths.
 
-**Load-only check.** I staged the 270,190-byte W16 runtime from Experiment 18 and a freshly built [API probe](probe/apis.asm) in a separate temporary directory. I read the files back and compared them byte for byte. Running `./w16 -n apis.exe` loaded two segments, resolved 16 fixups and freed both segments.
+**Load-only check.** I staged the 270,190-byte W16 runtime from Experiment 18 and a freshly built [API probe](https://github.com/l00nix/word11-elks-research/blob/015be72/probe/apis.asm) in a separate temporary directory. I read the files back and compared them byte for byte. Running `./w16 -n apis.exe` loaded two segments, resolved 16 fixups and freed both segments.
 
 **Execution checks.** I compiled a separate 272,482-byte test version of the later W16 branch. It bypasses Nano-X startup and USER initialization and shutdown for a short list of independent probes. The name check is a convenience, and provides no isolation. The normal program entry, API dispatcher, page gates and return path remained active. I checked the same binary and probes under QEMU before executing them on the PPC.
 
@@ -320,7 +320,7 @@ This verifies persistence for a short synthetic document. The warning, partial t
 
 ## Experiment 28. One configuration across both boots
 
-I repeated the [private document test](w16/README.md#private-document-test) with the 12 KiB server throughout. I copied the first disk after a clean Word exit and `sync`, then booted the copy without replacing any files. From the new Document1 I opened PAGE.DOC through Ctrl+F12. [The text returned at column 1](images/reopen.png).
+I repeated the [private document test](https://github.com/l00nix/word11-elks-research/blob/64d848d/w16/README.md#private-document-test) with the 12 KiB server throughout. I copied the first disk after a clean Word exit and `sync`, then booted the copy without replacing any files. From the new Document1 I opened PAGE.DOC through Ctrl+F12. [The text returned at column 1](images/reopen.png).
 
 I compared the application, W16 and Nano-X from inside both disk images against their local build outputs. Each comparison matched byte for byte. The two copies of PAGE.DOC also matched, at 1,711 bytes. Both sessions ended with code 0. The first session needed a retry after a low-memory warning and logged one failed W16 bank load. The second logged none.
 
@@ -363,11 +363,11 @@ There were 20 unsuccessful W16 bank loads in the first session and 15 in the sec
 
 ### Reference patch
 
-The [build instructions](w16/README.md) use revision 71. After the persistence test I added a check that rejects an unexpectedly empty ScrollDC update for a nonzero shift of a nonempty rectangle. Its regression simulates a dropped region update and checks that the old region and output coordinates survive. Seven host suites, eight independent loader checks and the translated keyboard fixture passed on the reference revision.
+The [build instructions](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) use revision 71. After the persistence test I added a check that rejects an unexpectedly empty ScrollDC update for a nonzero shift of a nonempty rectangle. Its regression simulates a dropped region update and checks that the old region and output coordinates survive. Seven host suites, eight independent loader checks and the translated keyboard fixture passed on the reference revision.
 
 ## Experiment 30. Retesting the published patch
 
-I tested the [published revision 71](w16/README.md) with the original private application and a 12 KiB Nano-X heap. Each profile began on a separate writable QEMU disk with networking disabled. I used ten demand-loaded application pages. W16 also loads parts of its own Windows API implementation in banks. The failure counts below refer to those W16 banks.
+I tested the [published revision 71](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) with the original private application and a 12 KiB Nano-X heap. Each profile began on a separate writable QEMU disk with networking disabled. I used ten demand-loaded application pages. W16 also loads parts of its own Windows API implementation in banks. The failure counts below refer to those W16 banks.
 
 | BIOS memory | Input | Kernel profile | Save | Fresh boot |
 | --- | --- | --- | --- | --- |
@@ -402,7 +402,7 @@ I also appended `page.doc` after `winword.exe` on the launch command line on a f
 
 ### High-memory control
 
-With the [experiment 28 settings](w16/README.md#private-document-test) and scancodes, F12 opened Save As on the first attempt. I saved, exited, ran `sync` and booted a copy of the disk. Ctrl+F12, `page.doc` and Enter brought back [the four letters at column 1](images/reopen.png). The frame matches the earlier capture byte for byte. Both sessions returned code 0 with zero failed W16 bank loads. The application, W16 and Nano-X matched their local builds on both disks, and the two 1,711-byte documents were identical.
+With the [experiment 28 settings](https://github.com/l00nix/word11-elks-research/blob/64d848d/w16/README.md#private-document-test) and scancodes, F12 opened Save As on the first attempt. I saved, exited, ran `sync` and booted a copy of the disk. Ctrl+F12, `page.doc` and Enter brought back [the four letters at column 1](images/reopen.png). The frame matches the earlier capture byte for byte. Both sessions returned code 0 with zero failed W16 bank loads. The application, W16 and Nano-X matched their local builds on both disks, and the two 1,711-byte documents were identical.
 
 This control uses high memory unavailable on the target machines. The next diagnostic needs to distinguish a failed memory allocation from a file or relocation error when a W16 bank cannot load. The current log combines all three.
 
@@ -461,7 +461,7 @@ The two test builds differ in resident layout as well as bank size. To keep the 
 
 ### Can the control survive a callback?
 
-I wrote an [independent 8086 probe](probe/edit.asm). It creates a multiline EDIT control and sends a character. The parent destroys the control from inside the change notification. The probe creates another control, sends A, Enter and B, then reads back A, carriage return, line feed, B and a terminating zero. It checks all four change notifications, including the first one. Pressing `q` in the parent finishes the test.
+I wrote an [independent 8086 probe](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/probe). It creates a multiline EDIT control and sends a character. The parent destroys the control from inside the change notification. The probe creates another control, sends A, Enter and B, then reads back A, carriage return, line feed, B and a terminating zero. It checks all four change notifications, including the first one. Pressing `q` in the parent finishes the test.
 
 ![Independent W16 multiline probe showing A and B on separate lines in the second control](images/editctrl.png)
 
@@ -502,7 +502,7 @@ The edit exposed an unimplemented [DOS drive-locality query, INT 21h AX=4409h](h
 
 ## Experiment 35. A smaller bank for dialog boxes
 
-Revision 78 split the 14,416-byte general bank into 7,696 bytes of general APIs and 6,736 bytes for message boxes and help. This slightly increased the total. The advantage is that W16 can allocate either piece separately. [Revision 79](w16/README.md) also implements the [DOS drive query](https://fd.lod.bz/rbil/interrup/dos_kernel/214409.html) from experiment 34. W16 reports the default drive and its virtual C drive as local, with direct block access unavailable. It returns error 15 for an absent drive.
+Revision 78 split the 14,416-byte general bank into 7,696 bytes of general APIs and 6,736 bytes for message boxes and help. This slightly increased the total. The advantage is that W16 can allocate either piece separately. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) also implements the [DOS drive query](https://fd.lod.bz/rbil/interrup/dos_kernel/214409.html) from experiment 34. W16 reports the default drive and its virtual C drive as local, with direct block access unavailable. It returns error 15 for an absent drive.
 
 ### Independent checks
 
@@ -532,3 +532,39 @@ I copied the same 636 KiB disk used to start experiment 34 and changed just W16 
 ![Word displays the two lines behind a low-memory warning on the 636 KiB QEMU guest](images/lowedit.png)
 
 I stopped the guest without a clean exit. The file on disk was byte for byte the original 1,711-byte file. W16 had logged zero failed bank loads. That counter alone cannot predict whether Word will save. This run did not establish that Word reached the new DOS handler.
+
+## Experiment 36. Recovering 4,288 resident bytes
+
+At 636 KiB with translated input, both fonts and the reduced ELKS settings, [revision 80](w16/README.md) completed the two-line edit with **zero failed W16 bank loads** in both sessions. I started from a copy of the saved four-letter document from experiment 33, replaced only W16, then opened PAGE.DOC and repeated the edit from experiment 34.
+
+![The File menu open over the edited two-line document. Save is available and some rows are blank.](images/update.png)
+
+I pressed S, exited, ran `sync` and booted a copy of the disk. Here is the result of opening the saved file.
+
+![Word shows PAGE.DOC at column 1 with both lines after a new boot. Parts of the ruler and status bar are missing.](images/again.png)
+
+Both sessions returned code 0. The file grew from 1,711 to 2,048 bytes and stayed byte-identical through the second exit. The application, W16 and Nano-X on both disks matched their original builds. The unsupported drive-query message disappeared. In a separate instrumented build I confirmed that Save actually called the handler.
+
+### What changed?
+
+The size profile now reports a source line for most NE validation failures. It keeps the checks and the detailed file I/O errors. I also moved the arrow bitmap helper into the same bank as its caller.
+
+| W16 measurement | Revision 79 | Revision 80 |
+| --- | ---: | ---: |
+| Resident segments | 219,632 bytes | 215,344 bytes |
+| Graphics bank loaded on demand | 12,400 bytes | 14,032 bytes |
+| File on disk | 259,418 bytes | 256,410 bytes |
+
+The extra 1,632 bytes in the graphics bank matter while it is loaded. The five banks matched the linked image. I repeated the 99 loader cases, nine other host suites and eight guest checks. They gave the expected results.
+
+### Larger ELKS tables
+
+I also ran the shorter save and reopen sequence from a fresh disk at 636 KiB, with the larger kernel tables from experiment 30. The three runs below used translated input, a 12 KiB Nano-X heap and conventional memory. Each produced a 1,711-byte file.
+
+| Revision and fonts | Failed bank loads, save / reopen | Reopen result |
+| --- | ---: | --- |
+| 79, both | 0 / 2 | [Open failed](images/openerr.png). Retrying stopped at application segment 20. |
+| 79, one | 0 / 0 | [Four letters returned](images/reopen.png). Both sessions exited 0. |
+| 80, both | 0 / 0 | Loading application segment 193 failed. Exit 14. |
+
+The W16 bank counter does not include failures to load the application's own segments. Revision 80 still needed a contiguous 7,306 bytes for segment 193. A clean run with smaller tables does not establish how the same program will behave on either physical machine.
