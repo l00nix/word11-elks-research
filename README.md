@@ -17,9 +17,9 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Word for Windows 1.1a showing four lines after reboot in QEMU with 620 KiB of conventional memory](images/notes620.png)
+![Microsoft Word for Windows 1.1a displaying the retail test document FOUR.DOC after a reboot](images/p3four.png)
 
-*QEMU 486, 620 KiB conventional memory, W16 research revision 107, translated keyboard, no mouse. The starting file came from a 636 KiB guest. The [earlier four-line edit](native.md#experiment-42-correcting-text-after-a-reboot) and [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) show the display change.*
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Retail four-line test](compatibility.md#four-lines-after-reboot), QEMU 486, 636 KiB conventional memory, XMS off. [Earlier source-build screenshot at 620 KiB](images/notes620.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
 [Undo and Undo Undo at 620 KiB](native.md#experiment-58-undo-and-undo-undo) · **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. At 608 KiB [the first Open failed and a retry succeeded](native.md#experiment-59-what-does-the-missing-file-alert-mean). W16 recorded one failed bank load.
 

@@ -257,3 +257,13 @@ The document was 1,717 bytes. I checked the full marker in the file and compared
 I used the [same boot settings and launch command](#two-builds-one-loader-decision) as the initial comparison. The private W16 build for this series occupied 264,338 bytes on disk. With the high-contrast server, launcher and executable, the four files took 1,235,021 bytes before filesystem overhead. The first session also created win.ini and WINWORD.INI. An installer would have to keep user settings and documents separate from removable package files.
 
 The smaller settings tested reopening an existing document and profile. They do not establish the minimum RAM for first use. A separate fresh 620 KiB boot failed before the name dialog. These tests cover one English executable and a short document. They do not establish compatibility with another release, a real 8086 CPU or the rest of the application.
+
+## Four lines after reboot
+
+![Microsoft Word for Windows 1.1a displays FOUR.DOC with the four test lines after restarting QEMU.](images/p3four.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. Unchanged English retail program, QEMU 486, 636 KiB conventional memory and XMS off.*
+
+I removed the ordinary executable-loading path from a dedicated private test build. The lab checks the selected executable’s full SHA-256 before staging it. The private guest build also checks its name, length and selected header fields. It cannot replace a general W16 installation. I also fixed cleanup when startup fails before the shared allocation splits. W16 must release the owning allocation once, without freeing the three internal segment addresses individually.
+
+I typed four lines separated by Enter, saved FOUR.DOC and reopened it in a fresh guest. The 105 × 105 pixel region containing the four lines matched before saving, after saving and after reboot. The file contained all four lines in order and remained byte-identical at 1,713 bytes. The two sessions exited with code 0 after 1,776 and 638 segment loads respectively. Neither reported a failed bank load or a dropped message.
