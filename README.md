@@ -4,6 +4,10 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **25 December 2026** · **Word 1.1a compiled and linked privately.** [W16 rejected the build](#experiment-4-can-w16-load-word) before execution in ELKS under QEMU. W16 lacks 64 imported entries, and loading every segment would require at least 908,224 bytes. The CGA control worked. An [independent overlay test](#experiment-5-reloading-code-at-a-different-address) passed on stock W16. Physical tests and EPT packaging are pending.
 
+**Latest findings** · [Demand loading and the 94,032-byte memory test](loading.md) · [Startup trace and all 64 missing imports](imports.md)
+
+The host prototype reloaded movable code through the same entry address. The private startup model stopped first at `DefineHandleTable`. Two standalone ELKS tests also exposed compatibility gaps in `OpenFile` and `GetCurPID`, both of which already bind.
+
 ## Experiment 1. Establish a CGA control
 
 Before introducing Word, I tested a known executable with the stable W16 package. This separates problems with the guest, graphics or loader from problems specific to Word.
@@ -136,7 +140,7 @@ To reproduce the calculation, take the larger of each segment's expanded length 
 The preload total gives a starting point for an experiment. Even the entry point is in a different segment (186). We still need to measure how much code must stay in memory while a document is being edited.
 
 1. Test eviction, reload and far returns in a small independent program. See Experiment 5 below.
-2. Trace which missing Windows services are needed during initialization. Verify their behavior before attempting to edit or save anything.
+2. Check the first calls reached in the [private startup trace](imports.md). Verify their behavior before attempting to edit or save anything.
 3. Recheck in the offline guest. Move to the [PPC512](https://www.homecomputermuseum.nl/en/collectie/amstrad/amstrad-ppc-512/) and [HP 200LX](https://palmtops.net/DOSPALMTOP/hp200lx.html) once there is a viable real-mode path on their pre-286 CPUs.
 
 ## Experiment 5. Reloading code at a different address
