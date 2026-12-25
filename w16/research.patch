@@ -1,5 +1,126 @@
+diff --git a/scripts/elf2w16ne.py b/scripts/elf2w16ne.py
+index 1beb53e..b846aa9 100644
+--- a/scripts/elf2w16ne.py
++++ b/scripts/elf2w16ne.py
+@@ -12,12 +12,12 @@ def name(h):return names[h[0]:names.index(0,h[0])].decode()
+ def contents(h):
+  need(h[4]+h[5]<=len(b),'section exceeds ELF file')
+  return bytes(h[5]) if h[1]==8 else b[h[4]:h[4]+h[5]]
+-sec={name(h):h for h in sections};required={'.text','.fartext','.bitmap','.data','.bss','.rel.dyn'};allowed=required|{'.sharedconst','.nativeovl','.nativeasset','.nativedoc'}
++sec={name(h):h for h in sections};required={'.text','.fartext','.bitmap','.data','.bss','.rel.dyn'};allowed=required|{'.sharedconst','.nativeovl','.nativeasset','.nativedoc','.nativeedit'}
+ for h in sections:
+  need(not(h[2]&2 and h[5]) or name(h) in allowed,'unhandled allocated section '+name(h))
+ for nm in required:need(sum(name(h)==nm for h in sections)==1,'missing or duplicate '+nm)
+ need(sum(name(h)=='.sharedconst' for h in sections)<=1,'duplicate shared constant section')
+-need(all(sum(name(h)==nm for h in sections)<=1 for nm in ('.nativeovl','.nativeasset','.nativedoc')),'duplicate native cold section')
++need(all(sum(name(h)==nm for h in sections)<=1 for nm in ('.nativeovl','.nativeasset','.nativedoc','.nativeedit')),'duplicate native cold section')
+ for h in sections:need(h[1] not in (4,9) or not h[5] or name(h)=='.rel.dyn','unhandled relocation section '+name(h))
+ code=[sec[x] for x in ['.text','.fartext','.bitmap']];d=sec['.data'];z=sec['.bss']
+ need(d[3]+d[5]==z[3],'non-contiguous near data/BSS')
+@@ -40,6 +40,11 @@ if doc_section:need(doc,'empty native document bank')
+ if doc:
+  need(asset and not(doc_section[2]&1) and doc_section[3]==0x80000,'invalid third native bank')
+  groups.append(doc_section)
++edit_section=sec.get('.nativeedit');edit=bool(edit_section and edit_section[5])
++if edit_section:need(edit,'empty native editor bank')
++if edit:
++ need(doc and not(edit_section[2]&1) and edit_section[3]==0x90000,'invalid fourth native bank')
++ groups.append(edit_section)
+ blobs=[bytearray(contents(h)) for h in groups];bases=[h[3] for h in groups]
+ minimum=[len(x) for x in blobs];minimum[3]+=z[5];heap=int(sys.argv[3],0) if len(sys.argv)>3 else 0x2800;stack=0x1800
+ need(0<heap<=0xfff0 and heap%16==0,'invalid near heap size')
+@@ -49,7 +54,7 @@ for i in range(len(groups)):
+ need(minimum[3]+heap+stack+1024<=0xfff0,'near data/heap/stack/argv budget exceeded')
+ need(code[0][3]<=entry<code[0][3]+code[0][5],'entry outside first code group')
+ data_segment_references=0
+-fix=[[] for _ in blobs];seen=set();ovfix=[];assetfix=[];docfix=[];r=sec['.rel.dyn'];need(r[1]==9 and r[9]==8 and r[5]%8==0,'bad relocation section')
++fix=[[] for _ in blobs];seen=set();ovfix=[];assetfix=[];docfix=[];editfix=[];r=sec['.rel.dyn'];need(r[1]==9 and r[9]==8 and r[5]%8==0,'bad relocation section')
+ for at in range(r[4],r[4]+r[5],8):
+  address,info=s.unpack_from('<II',b,at);need(info==48,'unsupported dynamic relocation '+str(info))
+  places=[i for i,base in enumerate(bases) if base<=address and address+2<=base+len(blobs[i])]
+@@ -61,9 +66,9 @@ for at in range(r[4],r[4]+r[5],8):
+   if target==bases[3]:data_segment_references+=1
+   fix[i].append(s.pack('<BBHBBH',2,0,place,bases.index(target)+1,0,0))
+  else:
+-  need((overlay and i==resident_count) or (asset and i==resident_count+1) or (doc and i==resident_count+2),'unexpected nonresident relocation')
++  need((overlay and i==resident_count) or (asset and i==resident_count+1) or (doc and i==resident_count+2) or (edit and i==resident_count+3),'unexpected nonresident relocation')
+   need(bases.index(target)<resident_count or bases.index(target)==i,'cold bank relocation directly references another unloaded bank')
+-  (ovfix if i==resident_count else assetfix if i==resident_count+1 else docfix).append(s.pack('<HBB',place,bases.index(target)+1,0))
++  (ovfix,assetfix,docfix,editfix)[i-resident_count].append(s.pack('<HBB',place,bases.index(target)+1,0))
+  s.pack_into('<H',blobs[i],place,0xffff)
+ # Sharing native text is enabled only when no absolute DS selector occurs.
+ # Keep every normal relocation above; incompatible images still run privately.
+@@ -149,6 +154,13 @@ if overlay:
+   payload=group_payload(count+2,docfix,'nativeovl-doc-entries.h','w16_doc_',b'w16_native_doc')
+   image+=payload
+   print('Native document bank:',len(blobs[count+2]),'bytes,',len(docfix),'relocations, stored outside resident NE segments')
++ if edit:
++  need(grouped and b'w16_native_edit' in symbols and len(editfix)<=768 and len(blobs[count+3])+len(editfix)*4<=0xfff0,'invalid native editor bank metadata or extent')
++  places4=sorted(s.unpack_from('<H',record)[0] for record in editfix)
++  need(all(y>=x+2 for x,y in zip(places4,places4[1:])),'overlapping editor relocation words')
++  payload=group_payload(count+3,editfix,'nativeovl-edit-entries.h','w16_edit_',b'w16_native_edit')
++  image+=payload
++  print('Native editor bank:',len(blobs[count+3]),'bytes,',len(editfix),'relocations, stored outside resident NE segments')
+ s.pack_into('<HH',image,2,len(image)%512,(len(image)+511)//512)
+ out=Path(sys.argv[2]);out.write_bytes(image);out.chmod(0o755)
+ print('NE code:',minimum[:3],'data/BSS:',len(blobs[3]),z[5],'fixups:',[len(x) for x in fix[:count]],'heap/stack:',heap,stack,'shared constants:',minimum[4:count])
+diff --git a/scripts/nativeovl-sections.py b/scripts/nativeovl-sections.py
+index b863131..0b6855d 100644
+--- a/scripts/nativeovl-sections.py
++++ b/scripts/nativeovl-sections.py
+@@ -53,11 +53,11 @@ def rename(path,mode=2):
+     doc_helpers={'kernel':('profile_int','profile_string','private_ini','write_settings'),
+                  'ansistr':('case30','case_string30','alpha30','codepage_string'),
+                  'files':('new_handle','access_mode','transfer')}
+-    doc_whole={'editmulti','profile','drag','windowenum','textlayout'}
++    doc_whole={'profile','drag','windowenum','textlayout'}
+     selected=[];piece={}
+     for h in sections:
+         name=pool[h[0]:pool.index(0,h[0])].decode()
+-        if name.startswith(('.nativecold.','.nativeasset.','.nativedoc.')):
++        if name.startswith(('.nativecold.','.nativeasset.','.nativedoc.','.nativeedit.')):
+             raise ValueError('already transformed input: '+str(path))
+         if path.stem in WHOLE and (name.startswith('.fartext.') or name.startswith('.farrodata.') or name in ('.fartext','.farrodata')):
+             match=True
+@@ -67,10 +67,11 @@ def rename(path,mode=2):
+         doc=mode==4 and (
+             (path.stem in doc_whole and (name.startswith(('.fartext.','.farrodata.')) or name in ('.fartext','.farrodata'))) or
+             any(name.startswith('.fartext.s.'+fn+'.') for fn in docs|set(doc_helpers.get(path.stem,()))))
+-        if sum((bool(match),bool(asset),bool(doc)))>1:raise ValueError('multiply selected cold section: '+name)
+-        if not(match or asset or doc):continue
++        editor=mode==4 and path.stem=='editmulti' and name.startswith(('.fartext','.farrodata'))
++        if sum((bool(match),bool(asset),bool(doc),bool(editor)))>1:raise ValueError('multiply selected cold section: '+name)
++        if not(match or asset or doc or editor):continue
+         if h[1]!=1 or h[2]&1 or not h[2]&2:raise ValueError('unexpected cold section flags: '+name)
+-        namespace='.nativedoc' if doc else '.nativeasset' if asset else '.nativecold'
++        namespace='.nativeedit' if editor else '.nativedoc' if doc else '.nativeasset' if asset else '.nativecold'
+         if name.endswith(('!','$','&')):piece.setdefault((namespace,name[:-1]),set()).add(name[-1])
+         selected.append((name,namespace))
+     if any(edges!={'!','$','&'} for edges in piece.values()):raise ValueError('incomplete IA16 section markers in '+str(path))
+diff --git a/scripts/w16-ne-layout.py b/scripts/w16-ne-layout.py
+index 3517821..5ddef93 100644
+--- a/scripts/w16-ne-layout.py
++++ b/scripts/w16-ne-layout.py
+@@ -96,6 +96,12 @@ if mode==4:
+    KEEP(*(".nativedoc.*&"))
+    . = ALIGN(0x10);
+  }
++ .nativeedit 0x90000 : {
++   KEEP(*(".nativeedit.*!"))
++   KEEP(*(".nativeedit.*$" ".nativeedit.*[^&]"))
++   KEEP(*(".nativeedit.*&"))
++   . = ALIGN(0x10);
++ }
+ """
+ anchor='\n\t.rel.dyn :'
+ if tail.count(anchor)!=1:raise SystemExit('unexpected relocation section')
+@@ -108,3 +114,4 @@ if overlay: print('ASSERT (SIZEOF (.nativeovl) <= 0xfff0, "W16 native overlay ex
+ if mode>=3: print('ASSERT (SIZEOF (.nativeasset) <= 0xfff0, "W16 native asset overlay exceeds ELKS limit");')
+ 
+ if mode==4: print('ASSERT (SIZEOF (.nativedoc) <= 0xfff0, "W16 native document overlay exceeds ELKS limit");')
++if mode==4: print('ASSERT (SIZEOF (.nativeedit) <= 0xfff0, "W16 native editor overlay exceeds ELKS limit");')
 diff --git a/src/Makefile b/src/Makefile
-index 17d733b..fc53932 100755
+index 17d733b..b22919c 100755
 --- a/src/Makefile
 +++ b/src/Makefile
 @@ -23,6 +23,8 @@ OBJS    = shell.o legacy.o main.o ne.o api.o mem.o kernel.o localheap.o files.o
@@ -11,8 +132,12 @@ index 17d733b..fc53932 100755
  W16_NATIVE_OVL ?= 0
  CFLAGS += -DW16_NATIVE_OVL=$(W16_NATIVE_OVL)
  ifneq ($(filter 1 2,$(W16_NATIVE_OVL)),)
-@@ -36,8 +38,8 @@ nativeovl.o .ro/nativeovl.o: nativeovl-entries.h
- nativeovl_multi.o .ro/nativeovl_multi.o: nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
+@@ -33,11 +35,11 @@ OBJS += nativeovl_multi.o
+ endif
+ $(OBJS) $(addprefix .ro/,$(OBJS)): .rm-nativeovl
+ nativeovl.o .ro/nativeovl.o: nativeovl-entries.h
+-nativeovl_multi.o .ro/nativeovl_multi.o: nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
++nativeovl_multi.o .ro/nativeovl_multi.o: nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
  .PHONY: force-nativeovl
  .rm-nativeovl: force-nativeovl
 -	@if test "$$(cat $@ 2>/dev/null)" != "$(W16_NATIVE_OVL)"; then \
@@ -32,7 +157,7 @@ index 17d733b..fc53932 100755
  $(OBJS) $(addprefix .ro/,$(OBJS)): .rm-entry
  .PHONY: force-rm-entry
  .rm-entry: force-rm-entry
-@@ -190,6 +195,11 @@ int21route-probe: int21.o int21-route.o thunk.o mem.o w16-ne.ld
+@@ -190,12 +195,17 @@ int21route-probe: int21.o int21-route.o thunk.o mem.o w16-ne.ld
  # Default runtime: private task data, lazy UI storage and a shared read-only bank.
  # Keep these objects separate from the small native routing probe above.
  RO_OBJS = $(addprefix .ro/,$(OBJS))
@@ -44,7 +169,14 @@ index 17d733b..fc53932 100755
  .ro/user.o .ro/menu.o: CFLAGS += -fno-inline
  # Keep cold DIB operations in the second native code bank. ia16 emits
  # valid inter-section far calls when function sections are enabled.
-@@ -216,7 +226,7 @@ W16_NE_HEAP ?= 0x2800
+ $(RO_OBJS): CFLAGS += -ffunction-sections
+ ifneq ($(filter 2 3 4,$(W16_NATIVE_OVL)),)
+-$(RO_OBJS): ../scripts/nativeovl-sections.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
++$(RO_OBJS): ../scripts/nativeovl-sections.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
+ endif
+ .ro/%.o: %.c w16.h wapi.h api-slots.h int21.h launch.h taskimage.h polygon.h rasterfont-data.h
+ 	mkdir -p .ro
+@@ -216,14 +226,14 @@ W16_NE_HEAP ?= 0x2800
  	@mkdir -p .ro
  	@if test "$$(cat $@ 2>/dev/null)" != "$(W16_NE_HEAP)"; then \
  	  printf '%s\n' '$(W16_NE_HEAP)' > $@.tmp && mv $@.tmp $@; fi
@@ -53,6 +185,14 @@ index 17d733b..fc53932 100755
  	mkdir -p ../build
  	@ne_crt=$$($(CC) -mcmodel=medium -mregparmcall -melks-libc -print-file-name=crt0.o); \
  	ne_libc=$$($(CC) -mcmodel=medium -mregparmcall -melks-libc -print-file-name=libc.a); \
+ 	ne_gcc=$$($(CC) -mcmodel=medium -mregparmcall -melks-libc -print-libgcc-file-name); \
+ 	ia16-elf-ld.gold -m i386elks --gc-sections --defsym=_heap=$(W16_NE_HEAP) --defsym=_stack=0x1800 \
+ 	-T w16-ne.ld -Map ../build/w16-ro.map -o $@ "$$ne_crt" $(RO_OBJS) $(NANOX_LIB) "$$ne_gcc" "$$ne_libc" "$$ne_gcc"
+-w16-ro.ne: w16-ro.elf ../scripts/elf2w16ne.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
++w16-ro.ne: w16-ro.elf ../scripts/elf2w16ne.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
+ 	python3 ../scripts/elf2w16ne.py $< $@ $(W16_NE_HEAP)
+ 
+ .PHONY: check-shared-rodata
 diff --git a/src/ansistr.c b/src/ansistr.c
 index ed9520a..b81e503 100644
 --- a/src/ansistr.c
@@ -153,13 +293,19 @@ index ed9520a..b81e503 100644
  /* wsprintf(lpOutput, lpFormat, ...) - cdecl, all string arguments are far pointers */
  u32 u_wsprintf(u16 ss, u16 ap)
 diff --git a/src/api-slots.h b/src/api-slots.h
-index dc4472d..85f6aea 100644
+index dc4472d..a25d234 100644
 --- a/src/api-slots.h
 +++ b/src/api-slots.h
-@@ -1,2 +1,2 @@
- /* Shared by the C dispatch bound and the assembly stub table. */
+@@ -1,2 +1,7 @@
+-/* Shared by the C dispatch bound and the assembly stub table. */
 -#define W16_API_SLOTS 414
++/* Shared by the C dispatch bound and the assembly stub table.
++ * api_stub_capacity in api.c rejects a table larger than this limit. */
++#if W16_SMALL_API == 2
++#define W16_API_SLOTS 312
++#else
 +#define W16_API_SLOTS 451
++#endif
 diff --git a/src/api.c b/src/api.c
 index bcfeac8..031d17e 100755
 --- a/src/api.c
@@ -1065,6 +1211,27 @@ index 6731c9e..be83568 100644
  /* Win3's basic beep policy has one enabled/disabled switch; this backend
   * requests the system bell, rather than claiming support for sound schemes. */
  u32 u_MessageBeep(u16 ss,u16 ap)
+diff --git a/src/editmulti.c b/src/editmulti.c
+index 2abc261..ca3cb7c 100644
+--- a/src/editmulti.c
++++ b/src/editmulti.c
+@@ -6,11 +6,11 @@
+ #include <string.h>
+ #include "wapi.h"
+ #if W16_NATIVE_OVL == 4 && !defined(W16_HOST)
+-#define editmulti_init w16_doc_editmulti_init
+-#define editmulti_free w16_doc_editmulti_free
+-#define editmulti_paint w16_doc_editmulti_paint
+-#define editmulti_click w16_doc_editmulti_click
+-#define editmulti_message w16_doc_editmulti_message
++#define editmulti_init w16_edit_editmulti_init
++#define editmulti_free w16_edit_editmulti_free
++#define editmulti_paint w16_edit_editmulti_paint
++#define editmulti_click w16_edit_editmulti_click
++#define editmulti_message w16_edit_editmulti_message
+ #endif
+ 
+ #define EDIT_MAX 0x7ffeu
 diff --git a/src/files.c b/src/files.c
 index f5ce2d8..1ebc543 100644
 --- a/src/files.c
@@ -2180,12 +2347,13 @@ index 53290e2..b230482 100644
 -OVL_ENTRY(u_DumpIcon, w16_asset_u_DumpIcon, 0)
 +OVL_ENTRY(g_CreateDIBitmap, w16_asset_g_CreateDIBitmap, 0)
 diff --git a/src/nativeovl-doc-entries.h b/src/nativeovl-doc-entries.h
-index 0b9f678..1434df6 100644
+index 0b9f678..b03c779 100644
 --- a/src/nativeovl-doc-entries.h
 +++ b/src/nativeovl-doc-entries.h
 @@ -1,9 +1,7 @@
- /* Third native cold bank: editor, profiles, selection and other document APIs. */
+-/* Third native cold bank: editor, profiles, selection and other document APIs. */
 -OVL_ENTRY(u_DragObject, w16_doc_u_DragObject, 0)
++/* Third native cold bank: profiles, selection and other document APIs. */
  OVL_ENTRY(u_MessageBeep, w16_doc_u_MessageBeep, 0)
  OVL_ENTRY(u_EnumWindows, w16_doc_u_EnumWindows, 0)
  OVL_ENTRY(u_EnumChildWindows, w16_doc_u_EnumChildWindows, 0)
@@ -2254,7 +2422,7 @@ index 0b9f678..1434df6 100644
  OVL_ENTRY(k_lopen, w16_doc_k_lopen, 65535)
  OVL_ENTRY(k_lcreat, w16_doc_k_lcreat, 65535)
  OVL_ENTRY(k_lclose, w16_doc_k_lclose, 65535)
-@@ -74,26 +32,15 @@ OVL_ENTRY(k_lread, w16_doc_k_lread, 65535)
+@@ -74,29 +32,13 @@ OVL_ENTRY(k_lread, w16_doc_k_lread, 65535)
  OVL_ENTRY(k_lwrite, w16_doc_k_lwrite, 65535)
  OVL_ENTRY(k_llseek, w16_doc_k_llseek, 65535)
  OVL_ENTRY(k_OpenFile, w16_doc_k_OpenFile, 65535)
@@ -2279,8 +2447,23 @@ index 0b9f678..1434df6 100644
  OVL_ENTRY(u_CheckMenuItem, w16_doc_u_CheckMenuItem, 0)
 -OVL_ENTRY(u_EnableMenuItem, w16_doc_u_EnableMenuItem, 0)
  OVL_ENTRY(u_DrawMenuBar, w16_doc_u_DrawMenuBar, 0)
- OVL_TYPED(editmulti_init, w16_doc_editmulti_init)
- OVL_TYPED(editmulti_free, w16_doc_editmulti_free)
+-OVL_TYPED(editmulti_init, w16_doc_editmulti_init)
+-OVL_TYPED(editmulti_free, w16_doc_editmulti_free)
+-OVL_TYPED(editmulti_paint, w16_doc_editmulti_paint)
+-OVL_TYPED(editmulti_click, w16_doc_editmulti_click)
+-OVL_TYPED(editmulti_message, w16_doc_editmulti_message)
+diff --git a/src/nativeovl-edit-entries.h b/src/nativeovl-edit-entries.h
+new file mode 100644
+index 0000000..ae1d812
+--- /dev/null
++++ b/src/nativeovl-edit-entries.h
+@@ -0,0 +1,6 @@
++/* Multiline controls load independently of the file handlers. */
++OVL_TYPED(editmulti_init, w16_edit_editmulti_init)
++OVL_TYPED(editmulti_free, w16_edit_editmulti_free)
++OVL_TYPED(editmulti_paint, w16_edit_editmulti_paint)
++OVL_TYPED(editmulti_click, w16_edit_editmulti_click)
++OVL_TYPED(editmulti_message, w16_edit_editmulti_message)
 diff --git a/src/nativeovl-entries.h b/src/nativeovl-entries.h
 index 9c7aca6..7930179 100644
 --- a/src/nativeovl-entries.h
@@ -2337,10 +2520,61 @@ index 9c7aca6..7930179 100644
 -OVL_ENTRY(u_DlgDirSelect, w16_overlay_u_DlgDirSelect, 0)
  OVL_ENTRY(u_WinHelp, w16_overlay_u_WinHelp, 0)
 diff --git a/src/nativeovl_multi.c b/src/nativeovl_multi.c
-index 3c335f0..692a489 100644
+index 3c335f0..81063c5 100644
 --- a/src/nativeovl_multi.c
 +++ b/src/nativeovl_multi.c
-@@ -52,6 +52,24 @@ volatile struct doc_meta w16_native_doc={{0xfeedfaceUL,0xffff,0xffff},{[0 ... DO
+@@ -1,6 +1,6 @@
+ /* Independent optional real-mode native code banks. Guest imports still
+- * point only to resident API wrappers. Keep a loaded bank until task exit:
+- * live callbacks/returns never depend on eviction or another cold selector. */
++ * point only to resident API wrappers. Keep banks pinned while in use.
++ * A new bank stays private until its entire payload passes validation. */
+ #include <unistd.h>
+ #include <fcntl.h>
+ #include <errno.h>
+@@ -11,7 +11,8 @@
+ #define OVL_MAX_FIX 768
+ #if W16_NATIVE_OVL == 4
+ #include "wapi.h"
+-#define OVL_BANKS 3
++#define OVL_BANKS 4
++#define EDIT_BANK 3
+ #else
+ #define OVL_BANKS 2
+ #endif
+@@ -30,28 +31,53 @@ enum asset_entry {
+ #if W16_NATIVE_OVL == 4
+ enum doc_entry {
+ #define OVL_ENTRY(api,symbol,fail) DOC_##api,
+-#define OVL_TYPED(api,symbol) DOC_##api,
+ #include "nativeovl-doc-entries.h"
+ #undef OVL_ENTRY
+-#undef OVL_TYPED
+     DOC_COUNT
+ };
++enum edit_entry {
++#define OVL_TYPED(api,symbol) EDIT_##api,
++#include "nativeovl-edit-entries.h"
++#undef OVL_TYPED
++    EDIT_COUNT
++};
+ #endif
+ struct native_header {u32 fileoff;u16 bytes,nfix;};
+ struct general_meta {struct native_header h;u16 entry[GENERAL_COUNT];u32 crc;};
+ struct asset_meta {struct native_header h;u16 entry[ASSET_COUNT];u32 crc;};
+ typedef char general_meta_size[(sizeof(struct general_meta)==12+2*GENERAL_COUNT)?1:-1];
+ typedef char asset_meta_size[(sizeof(struct asset_meta)==12+2*ASSET_COUNT)?1:-1];
+-/* The NE converter writes two independently CRC-bound payload descriptions. */
++/* The NE converter writes independently CRC-bound payload descriptions. */
+ volatile struct general_meta w16_native_group={{0xfeedfaceUL,0xffff,0xffff},{[0 ... GENERAL_COUNT-1]=0xffff},0xdeadbeefUL};
+ volatile struct asset_meta w16_native_assets={{0xfeedfaceUL,0xffff,0xffff},{[0 ... ASSET_COUNT-1]=0xffff},0xdeadbeefUL};
+ #if W16_NATIVE_OVL == 4
+ struct doc_meta {struct native_header h;u16 entry[DOC_COUNT];u32 crc;};
+ typedef char doc_meta_size[(sizeof(struct doc_meta)==12+2*DOC_COUNT)?1:-1];
+ volatile struct doc_meta w16_native_doc={{0xfeedfaceUL,0xffff,0xffff},{[0 ... DOC_COUNT-1]=0xffff},0xdeadbeefUL};
++struct edit_meta {struct native_header h;u16 entry[EDIT_COUNT];u32 crc;};
++typedef char edit_meta_size[(sizeof(struct edit_meta)==12+2*EDIT_COUNT)?1:-1];
++volatile struct edit_meta w16_native_edit={{0xfeedfaceUL,0xffff,0xffff},{[0 ... EDIT_COUNT-1]=0xffff},0xdeadbeefUL};
  #endif
  static char overlay_path[128];
  static u16 overlay_segments[OVL_BANKS];
@@ -2365,21 +2599,110 @@ index 3c335f0..692a489 100644
  extern int W16_CDECL w16_thunk_init(void);
  extern int main(int,char **);
  extern u32 g_BitBlt(u16,u16);
-@@ -136,7 +154,12 @@ static int load_bank(unsigned active)
+@@ -99,7 +125,8 @@ static u16 bank_selector(u8 target,u16 seg,unsigned active)
+ 
+ static int load_bank(unsigned active)
+ {
+-    u8 buf[128],target;
++    /* Failure stages: metadata, open/seek, allocation, read, CRC, relocation. */
++    u8 buf[128],target,stage=0;
+     u16 seg=0,n,i,j,off,end,pos,place,previous=0;
+     unsigned long total,crc=0xffffffffUL,fileoff,expected_crc;
+     int fd=-1,got,k;
+@@ -110,7 +137,7 @@ static int load_bank(unsigned active)
+     if(overlay_segments[active])return 0;
+     if(active==0){meta=&w16_native_group.h;entries=w16_native_group.entry;
+         expected_crc=w16_native_group.crc;count=GENERAL_COUNT;}
+-    #if W16_NATIVE_OVL == 4
++#if W16_NATIVE_OVL == 4
+     else if(active==1){meta=&w16_native_assets.h;
+ #else
+     else{meta=&w16_native_assets.h;
+@@ -120,6 +147,8 @@ static int load_bank(unsigned active)
+ #if W16_NATIVE_OVL == 4
+     else if(active==2){meta=&w16_native_doc.h;entries=w16_native_doc.entry;
+         expected_crc=w16_native_doc.crc;count=DOC_COUNT;}
++    else{meta=&w16_native_edit.h;entries=w16_native_edit.entry;
++        expected_crc=w16_native_edit.crc;count=EDIT_COUNT;}
+ #endif
+     bytes=meta->bytes;nfix=meta->nfix;fileoff=meta->fileoff;
+     if(w16_pm||!overlay_path[0]||!bytes||nfix>OVL_MAX_FIX||!count||count>128)goto failed;
+@@ -134,12 +163,22 @@ static int load_bank(unsigned active)
+     }
+     total=(u32)bytes+(u32)nfix*4;
      if(total>0xfff0UL||fileoff<256||fileoff>0x7fffffffUL-total)goto failed;
++    stage=1;
      fd=open(overlay_path,O_RDONLY);
      if(fd<0||lseek(fd,(long)fileoff,SEEK_SET)!=(long)fileoff)goto failed;
 -    if(seg_alloc((u16)((total+15)/16),&seg))goto failed;
-+    while(seg_alloc((u16)((total+15)/16),&seg)){
++    stage=2;
++    while(seg_alloc((u16)((bytes+15u)/16),&seg)){
 +#if W16_PAGER && W16_NATIVE_OVL>=3
 +        if(page_limit && (native_release_idle()||page_release_idle()))continue;
 +#endif
 +        goto failed;
 +    }
++    stage=3;
      end=(u16)total;
      for(off=0;off<end;off+=n){
-         n=end-off;if(n>sizeof(buf))n=sizeof(buf);
-@@ -233,7 +256,17 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
+-        n=end-off;if(n>sizeof(buf))n=sizeof(buf);
++        /* Never mix code and four-byte relocation records in one chunk. */
++        n=(off<bytes ? bytes : end)-off;
++        if(n>sizeof(buf))n=sizeof(buf);
+         pos=0;
+         while(pos<n){
+             got=read(fd,buf+pos,n-pos);
+@@ -151,29 +190,35 @@ static int load_bank(unsigned active)
+             crc^=buf[i];
+             for(k=0;k<8;k++)crc=(crc>>1)^((crc&1)?0xedb88320UL:0);
+         }
+-        fcopy_out(seg,off,buf,n);
++        if(off<bytes)fcopy_out(seg,off,buf,n);
++        else{
++            /* Patch only this unpublished allocation, in strictly ascending
++             * order. Reject overlapping sites even across buffer boundaries.
++             * The CRC covers the original file bytes, before relocation. */
++            stage=5;
++            for(i=0;i<n;i+=4){
++                u16 selector;
++                place=(u16)buf[i]|((u16)buf[i+1]<<8);
++                target=buf[i+2];
++                selector=bank_selector(target,seg,active);
++                if((u32)place+2>bytes||buf[i+3]||!selector||
++                   place<previous||rd16(seg,place)!=0xffff)goto failed;
++                previous=place+2;
++                wr16(seg,place,selector);
++            }
++            stage=3;
++        }
+     }
+     close(fd);fd=-1;
++    stage=4;
+     if((crc^0xffffffffUL)!=expected_crc)goto failed;
+-    /* Validate every relocation before modifying code. Only ascending,
+-     * nonoverlapping selector words to resident banks or this bank are legal. */
+-    for(i=0;i<nfix;i++){
+-        pos=bytes+i*4;place=rd16(seg,pos);target=rd8(seg,pos+2);
+-        if((u32)place+2>bytes||rd8(seg,pos+3)||!bank_selector(target,seg,active)||
+-           rd16(seg,place)!=0xffff||(i&&(u32)previous+2>place))goto failed;
+-        previous=place;
+-    }
+-    for(i=0;i<nfix;i++){
+-        pos=bytes+i*4;place=rd16(seg,pos);target=rd8(seg,pos+2);
+-        wr16(seg,place,bank_selector(target,seg,active));
+-    }
+     overlay_segments[active]=seg;
+     if(opt_trace)wlog("w16: native overlay bank %u loaded %u bytes, %u relocations, segment %04x\n",active+6,bytes,nfix,seg);
+     return 0;
+ failed:
+     if(fd>=0)close(fd);
+     if(seg)seg_free(seg);
+-    wlog("w16: native cold API bank %u unavailable (memory, file or relocation validation)\n",active+6);
++    wlog("w16: native cold API bank %u unavailable stage %u bytes %u fix %u\n",active+6,(unsigned)stage,bytes,nfix);
+     return -1;
+ }
+ 
+@@ -233,7 +278,17 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
          return fail;
      }
      handler=(api_fn)(((u32)overlay_segments[bank]<<16)|entries[id]);
@@ -2397,17 +2720,38 @@ index 3c335f0..692a489 100644
  }
  #define OVL_ENTRY(api,symbol,fail) \
      u32 api(u16 ss,u16 ap){return overlay_call(0,GENERAL_##api,ss,ap,fail);}
-@@ -261,13 +294,29 @@ static u32 doc_address(unsigned id)
+@@ -245,47 +300,72 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
+ #undef OVL_ENTRY
+ 
+ #if W16_NATIVE_OVL == 4
+-/* A document control cannot exist until its bank has loaded; retain it
+- * for the whole task.  Free/paint calls on non-editor windows do not load it. */
+ #define OVL_ENTRY(api,symbol,fail) \
+     u32 api(u16 ss,u16 ap){return overlay_call(2,DOC_##api,ss,ap,fail);}
+-#define OVL_TYPED(api,symbol)
+ #include "nativeovl-doc-entries.h"
+ #undef OVL_ENTRY
+-#undef OVL_TYPED
+-static u32 doc_address(unsigned id)
++/* A live multiline control retains its bank across callbacks. */
++static u32 edit_address(unsigned id)
+ {
+-    if(id>=DOC_COUNT||load_bank(2))return 0;
+-    return ((u32)overlay_segments[2]<<16)|w16_native_doc.entry[id];
++    if(id>=EDIT_COUNT||load_bank(EDIT_BANK))return 0;
++    return ((u32)overlay_segments[EDIT_BANK]<<16)|w16_native_edit.entry[id];
+ }
  int editmulti_init(struct wnd *w,u16 s,u16 o)
  {
-     int (*volatile f)(struct wnd *,u16,u16)=(int (*)(struct wnd *,u16,u16))doc_address(DOC_editmulti_init);
+-    int (*volatile f)(struct wnd *,u16,u16)=(int (*)(struct wnd *,u16,u16))doc_address(DOC_editmulti_init);
++    int (*volatile f)(struct wnd *,u16,u16)=(int (*)(struct wnd *,u16,u16))edit_address(EDIT_editmulti_init);
 +#if W16_PAGER
 +    int result;
 +    if(!f)return 0;
 +    /* A live editor can receive nested callbacks into this bank. */
-+    ++bank_busy[2];
++    ++bank_busy[EDIT_BANK];
 +    result=f(w,s,o);
-+    if(!result)--bank_busy[2];
++    if(!result)--bank_busy[EDIT_BANK];
 +    return result;
 +#else
      return f?f(w,s,o):0;
@@ -2418,28 +2762,40 @@ index 3c335f0..692a489 100644
      void (*volatile f)(struct wnd *);
      if(!w||!w->multiedit)return;
 -    f=(void (*)(struct wnd *))doc_address(DOC_editmulti_free);if(f)f(w);
-+    f=(void (*)(struct wnd *))doc_address(DOC_editmulti_free);
++    f=(void (*)(struct wnd *))edit_address(EDIT_editmulti_free);
 +    if(f){
 +        f(w);
 +#if W16_PAGER
-+        if(bank_busy[2])--bank_busy[2];
++        if(bank_busy[EDIT_BANK])--bank_busy[EDIT_BANK];
 +#endif
 +    }
  }
  void editmulti_paint(struct wnd *w,int focused)
  {
-@@ -285,7 +334,19 @@ u32 editmulti_message(struct wnd *w,u16 msg,u16 wp,u32 lp)
+     void (*volatile f)(struct wnd *,int);
+     if(!w||!w->multiedit)return;
+-    f=(void (*)(struct wnd *,int))doc_address(DOC_editmulti_paint);if(f)f(w,focused);
++    f=(void (*)(struct wnd *,int))edit_address(EDIT_editmulti_paint);if(f)f(w,focused);
+ }
+ void editmulti_click(struct wnd *w,int x,int y)
+ {
+     void (*volatile f)(struct wnd *,int,int);
+     if(!w||!w->multiedit)return;
+-    f=(void (*)(struct wnd *,int,int))doc_address(DOC_editmulti_click);if(f)f(w,x,y);
++    f=(void (*)(struct wnd *,int,int))edit_address(EDIT_editmulti_click);if(f)f(w,x,y);
+ }
+ u32 editmulti_message(struct wnd *w,u16 msg,u16 wp,u32 lp)
  {
      u32 (*volatile f)(struct wnd *,u16,u16,u32);
      if(!w||!w->multiedit)return 0;
 -    f=(u32 (*)(struct wnd *,u16,u16,u32))doc_address(DOC_editmulti_message);return f?f(w,msg,wp,lp):0;
-+    f=(u32 (*)(struct wnd *,u16,u16,u32))doc_address(DOC_editmulti_message);
++    f=(u32 (*)(struct wnd *,u16,u16,u32))edit_address(EDIT_editmulti_message);
 +#if W16_PAGER
 +    if(f){
 +        u32 result;
-+        ++bank_busy[2];
++        ++bank_busy[EDIT_BANK];
 +        result=f(w,msg,wp,lp);
-+        --bank_busy[2];
++        --bank_busy[EDIT_BANK];
 +        return result;
 +    }
 +    return 0;
@@ -3729,6 +4085,230 @@ index 28cc7ea..1b4b3b9 100644
      assert(global_pointer(h,&p2)&&!p2);assert(resize(h,33,0x40)==h);
      assert(global_size(h)==48);assert(!release(h));assert(release(h)==h);
      fix=alloc(0,33);assert(fix && global_pointer(fix,&ptr)&&ptr==((u32)fix<<16));
+diff --git a/tests/nativebanktest.py b/tests/nativebanktest.py
+new file mode 100644
+index 0000000..651c2d3
+--- /dev/null
++++ b/tests/nativebanktest.py
+@@ -0,0 +1,192 @@
++#!/usr/bin/env python3
++"""Exercise W16's native bank loader with synthetic bytes and a mock ELKS allocator.
++
++Pass a path to nativeovl_multi.c to test a different worktree.
++"""
++from pathlib import Path
++import os
++import shlex
++import struct
++import subprocess
++import sys
++import tempfile
++import zlib
++
++here = Path(__file__).resolve()
++source = here.parents[1] / 'src/nativeovl_multi.c'
++if len(sys.argv) > 1:
++    source = Path(sys.argv[1])
++elif not source.is_file():
++    source = Path.cwd() / 'src/nativeovl_multi.c'
++src = source.read_text()
++loader = src[src.index('static u16 bank_selector('):src.index('\n}', src.index('static int load_bank('))+2]
++
++harness = r"""
++#include <assert.h>
++#include <errno.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <stdint.h>
++#include <string.h>
++typedef uint8_t u8;
++typedef uint16_t u16;
++typedef uint32_t u32;
++#define W16_NATIVE_OVL 4
++#define W16_PAGER 1
++#define OVL_BANKS 4
++#define OVL_MAX_FIX 768
++#define GENERAL_COUNT 2
++#define ASSET_COUNT 2
++#define DOC_COUNT 2
++#define EDIT_COUNT 2
++#define O_RDONLY 0
++#define FSEG(s) seg_##s
++enum { seg_w16_thunk_init=0x1111,seg_main=0x2222,seg_g_BitBlt=0x3333,
++       seg_api_table=0x5555,SELF=0x7777,FD=23 };
++static u16 w16_get_ds(void){return 0x4444;}
++struct native_header {u32 fileoff;u16 bytes,nfix;};
++static struct meta {struct native_header h;u16 entry[2];u32 crc;} banks[4];
++#define w16_native_group banks[0]
++#define w16_native_assets banks[1]
++#define w16_native_doc banks[2]
++#define w16_native_edit banks[3]
++static u16 overlay_segments[4];
++static const char overlay_path[]="fixture";
++static int w16_pm,opt_trace,page_limit=10;
++static unsigned active,size,cursor,length,opens,attempts,freed,reads,patched;
++static int opened,allocated;
++static char *fault;
++static u8 file[65536],mem[65536];
++#define mode(x) (!strcmp(fault,x))
++static void unpublished(void){assert(!overlay_segments[active]);}
++static void wlog(const char *fmt,...){
++    (void)fmt;unpublished();assert(!opened&&!allocated);
++}
++static int open(const char *path,int flags){
++    unpublished();assert(!opened&&!opens&&!strcmp(path,overlay_path)&&!flags);++opens;
++    if(mode("open"))return -1;
++    opened=1;return FD;
++}
++static long lseek(int fd,long off,int whence){
++    assert(opened&&fd==FD&&off==256&&whence==SEEK_SET);
++    return mode("seek")?-1:off;
++}
++static int close(int fd){
++    unpublished();assert(fd==FD&&opened);opened=0;return 0;
++}
++static int read(int fd,u8 *buf,unsigned n){
++    unpublished();assert(opened&&allocated&&fd==FD&&n&&n<=128);
++    assert(cursor>=size||cursor+n<=size);
++    if(!reads++){errno=EINTR;return -1;}
++    if(mode("io")&&cursor>=size+128){errno=EIO;return -1;}
++    if(n>length-cursor)n=length-cursor;
++    if(n>7)n=7; /* partial reads can split a relocation record */
++    memcpy(buf,file+cursor,n);cursor+=n;return n;
++}
++static int seg_alloc(u16 paras,u16 *seg){
++    unpublished();assert(opened&&!allocated&&paras==(size+15)/16);
++    ++attempts;
++    if(mode("oom")||(mode("retry")&&attempts<=2))return -1;
++    allocated=1;*seg=SELF;return 0;
++}
++static int native_release_idle(void){return mode("retry")&&attempts==1;}
++static int page_release_idle(void){return mode("retry")&&attempts==2;}
++static void seg_free(u16 seg){
++    assert(allocated&&seg==SELF);allocated=0;++freed;
++}
++static void fcopy_out(u16 seg,u16 off,const u8 *buf,u16 n){
++    unpublished();assert(allocated&&seg==SELF&&off+n<=size);
++    memcpy(mem+off,buf,n);
++}
++static u16 rd16(u16 seg,u16 pos){
++    unpublished();assert(allocated&&seg==SELF&&pos+2<=size);
++    return mem[pos]|(mem[pos+1]<<8);
++}
++static void wr16(u16 seg,u16 pos,u16 value){
++    assert(rd16(seg,pos)==0xffff);++patched;
++    mem[pos]=value;mem[pos+1]=value>>8;
++}
++""" + loader + r"""
++int main(int argc,char **argv){
++    assert(argc==7);
++    active=atoi(argv[1]);size=atoi(argv[2]);unsigned count=atoi(argv[3]);
++    u32 crc=(u32)strtoul(argv[4],NULL,10);fault=argv[5];int success=atoi(argv[6]);
++    banks[active]=(struct meta){{256,size,count},{0,2},crc};
++    if(mode("entry"))banks[active].entry[1]=0;
++    length=fread(file,1,sizeof file,stdin);
++    int result=load_bank(active);
++    assert(!opened);
++    if(success){
++        assert(!result&&overlay_segments[active]==SELF&&allocated&&!freed);
++        assert(cursor==length&&patched==count&&attempts==(mode("retry")?3:1));
++        assert(!load_bank(active)&&opens==1&&patched==count);
++        assert(fwrite(mem,1,size,stdout)==size);
++    }else{
++        assert(result==-1&&!allocated&&!overlay_segments[active]);
++        assert(freed==(attempts&&!mode("oom")));
++        if(mode("meta")||mode("entry"))assert(!opens);
++        else if(mode("open")||mode("seek"))assert(opens&&!attempts);
++        else if(mode("oom"))assert(attempts==1&&!reads);
++        else assert(freed==1&&reads>1);
++        if(mode("late")||mode("io")||mode("placeholder"))assert(patched==32);
++        if(mode("crc"))assert(patched==count&&cursor==length);
++    }
++    for(unsigned i=0;i<4;i++)if(i!=active)assert(!overlay_segments[i]);
++    return 0;
++}
++"""
++
++with tempfile.TemporaryDirectory() as tmp:
++    exe = str(Path(tmp) / 'check-stream')
++    subprocess.run(shlex.split(os.environ.get('CC', 'cc')) +
++                   ['-std=c99', '-Wall', '-Wextra', '-x', 'c', '-', '-o', exe],
++                   input=harness.encode(), check=True, cwd=tmp)
++    tests = 0
++
++    def check(size, records, bank=2, fault='ok', *, truncate=0, damage=None):
++        global tests
++        code = bytearray(b'\xff' * size)
++        if fault == 'placeholder':
++            code[records[-1][0]] = 0
++        payload = code + b''.join(struct.pack('<HBB', *r) for r in records)
++        crc = zlib.crc32(struct.pack('<HH', 0, 2) + payload)
++        if damage is not None:
++            payload[damage] ^= 1
++        if truncate:
++            del payload[-truncate:]
++        good = fault in ('ok', 'retry')
++        result = subprocess.run([exe, str(bank), str(size), str(len(records)),
++                                 str(crc), fault, str(int(good))],
++                                input=payload, stdout=subprocess.PIPE, check=True, cwd=tmp)
++        if good:
++            for pos, target, unused in records:
++                struct.pack_into('<H', code, pos, 0x7777 if target == bank+6 else 0x1111*target)
++            assert result.stdout == code
++        tests += 1
++
++    for bank in range(4):
++        for size in (127, 128, 129, 255, 256, 257):
++            check(size, [], bank)
++            check(size, [(0, 1, 0), (size-2, 6+bank, 0)], bank)
++    records = [(4*i, i%5+1, 0) for i in range(768)]
++    for count in (31, 32, 33, 63, 64, 65, 768):
++        check(4097, records[:count])
++    check(0xfff0, [])
++    check(0xffec, [(0xffea, 8, 0)])
++    check(0xffed, [(0, 8, 0)], fault='meta')
++    check(4097, records + [(3000, 1, 0)], fault='meta')
++    check(257, [(127, 1, 0), (129, 8, 0)])
++    first = records[:32]
++    valid = first + [(255, 8, 0)]
++    for fault in ('open', 'seek', 'oom', 'retry', 'io', 'entry', 'placeholder'):
++        check(257, valid, fault=fault)
++    for cut in (1, 2, 3, 4, 5, 128, 132, 133, 389):
++        check(257, valid, fault='late' if cut<=4 else 'short', truncate=cut)
++    # Corrupt otherwise valid code and trailer separately without updating the CRC.
++    check(257, valid, fault='crc', damage=254)
++    check(257, valid, fault='crc', damage=-4)
++    # Malformed records with correct CRC after a full chunk of valid records.
++    for last in ((2, 2, 0), (124, 1, 0), (125, 1, 0), (256, 1, 0), (65535, 1, 0),
++                 (200, 0, 0), (200, 6, 0), (200, 7, 0), (200, 8, 1)):
++        check(257, first+[last], fault='late')
++    print(f'{tests} streamed bank loader cases passed')
+diff --git a/tests/nativeovltest.py b/tests/nativeovltest.py
+index 56cf9b1..f6910b1 100644
+--- a/tests/nativeovltest.py
++++ b/tests/nativeovltest.py
+@@ -23,6 +23,7 @@ def inspect(elf, ne):
+     order=('.text','.fartext','.bitmap','.data','.sharedconst','.nativeovl')
+     if '.nativeasset' in sects:order+=('.nativeasset',)
+     if '.nativedoc' in sects:order+=('.nativedoc',)
++    if '.nativeedit' in sects:order+=('.nativeedit',)
+     banks=[sects[k] for k in order];bases=[h[3] for h in banks]
+     assert bases==[i*0x10000 for i in range(1,len(order)+1)]
+     codes=[bytearray(data(h)) for h in banks[5:]];fixes=[[] for _ in codes];seen=set()
+@@ -85,9 +86,12 @@ def inspect(elf, ne):
+         if len(banks)>=7:
+             result.append(group(1,'nativeovl-asset-entries.h','w16_asset_','w16_native_assets'))
+             nextoff+=result[-1][1]+4*result[-1][2]
+-        if len(banks)==8:
++        if len(banks)>=8:
+             result.append(group(2,'nativeovl-doc-entries.h','w16_doc_','w16_native_doc'))
+             nextoff+=result[-1][1]+4*result[-1][2]
++        if len(banks)==9:
++            result.append(group(3,'nativeovl-edit-entries.h','w16_edit_','w16_native_edit'))
++            nextoff+=result[-1][1]+4*result[-1][2]
+     else:
+         assert len(banks)==6
+         code=codes[0];records=fixes[0]
 diff --git a/tests/regionpolytest.py b/tests/regionpolytest.py
 index f91bcd3..d69bd13 100644
 --- a/tests/regionpolytest.py

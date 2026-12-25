@@ -1,13 +1,18 @@
-"""Generate a tiny keyboard probe for the experimental W16 build."""
+"""Generate the keyboard or multiline control probe for the experimental W16 build."""
 from pathlib import Path
 import re
+import sys
 from struct import pack, pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
+if sys.argv[1:] not in ([], ['edit']):
+    raise SystemExit('usage: keys.py [edit]')
+edit = len(sys.argv) == 2
+stem = 'edit' if edit else 'keys'
 with TemporaryDirectory() as temp:
     binary = Path(temp) / 'keys.bin'
-    run(['nasm','-f','bin',Path(__file__).with_suffix('.asm'),'-o',binary],check=True)
+    run(['nasm','-f','bin',Path(__file__).with_name(stem + '.asm'),'-o',binary],check=True)
     code = bytearray(binary.read_bytes())
 
 refs = []
@@ -28,8 +33,14 @@ pack_into('<4H',image,128,32,512,65,512)
 pack_into('<4H',image,136,64,len(code),0x140,len(code))
 pack_into('<HH',image,152,0,5)
 image[156:165] = b'\x04USER\x03GDI'
-for offset,value in [(112,b'KeyCheck'),(128,b'W16 input check'),
-                     (160,b'Type a b 3 without spaces then q'),(224,b'Input: ')]:
+if edit:
+    pack_into('<H', image, 64+16, 4096)  # local heap for the edit buffer
+    data = [(112,b'EditTest'), (128,b'W16 multiline check'),
+            (160,b'Read back A and B. Quit with q'), (275,b'EDIT')]
+else:
+    data = [(112,b'KeyCheck'), (128,b'W16 input check'),
+            (160,b'Type a b 3 without spaces then q'), (224,b'Input: ')]
+for offset,value in data:
     image[512+offset:512+offset+len(value)] = value
-with open('keys.exe','xb') as output:
+with open(stem+'.exe','xb') as output:
     output.write(image + code + pack('<H',len(refs)) + b''.join(refs))

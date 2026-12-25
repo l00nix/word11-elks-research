@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–32 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–33 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -454,3 +454,30 @@ In the 639 KiB revision 75 run, the [saved document at column 5](images/saved.pn
 ![Word showing PAGE.DOC and test after the fresh boot](images/reopen.png)
 
 The two test builds differ in resident layout as well as bank size. To keep the control available, the next experiment puts it in a separate bank that W16 can load on demand.
+
+## Experiment 33. A separate multiline EDIT bank
+
+[Revision 77](w16/README.md) restores the control removed in experiment 32. W16 loads it in a separate 7,776-byte bank. Opening a document can now request the 11,360-byte file bank without bringing in the multiline control. The four W16 banks are independent of the demand-loaded application segments.
+
+### Can the control survive a callback?
+
+I wrote an [independent 8086 probe](probe/edit.asm). It creates a multiline EDIT control and sends a character. The parent destroys the control from inside the change notification. The probe creates another control, sends A, Enter and B, then reads back A, carriage return, line feed, B and a terminating zero. It checks all four change notifications, including the first one. Pressing `q` in the parent finishes the test.
+
+![Independent W16 multiline probe showing A and B on separate lines in the second control](images/editctrl.png)
+
+Both keyboard builds produced the same image and returned code 0. I also checked all four linked code banks against the packaged W16 executable, ran 87 synthetic bank-loader cases, nine other host suites and eight QEMU loader checks. The checks include expected refusals and controlled stops.
+
+### What happened to Word?
+
+I repeated the four-letter test under the reduced kernel settings with the smaller Nano-X servers. The last two rows are a separate experiment that redirects the fixed-font requests to the existing proportional font. This saves space but changes font behavior.
+
+| BIOS memory and keyboard | Fonts | Failed bank loads, save / reopen | Document size | Reopened text |
+| --- | --- | ---: | ---: | --- |
+| 636 KiB translated | Both | 4 / 0 | 1,711 bytes | [test](images/reopen.png) |
+| 639 KiB scancodes | Both | 86 / 1 | 1,711 bytes | [Open failed](images/openerr.png) |
+| 636 KiB translated | One | 4 / 0 | 1,711 bytes | test |
+| 639 KiB scancodes | One | 1 / 0 | 1,713 bytes | test |
+
+Each session returned 0. For each pair I checked the application, W16 and Nano-X against their original build outputs and compared the saved file before and after reboot. All four files contained the expected text followed by a carriage return and line feed. The two extra bytes in the last row remain unexplained. Cross-run binary identity is not a condition of this test.
+
+The 636 KiB run with both fonts needed extra time to repaint. The final screen matched the earlier capture exactly. These are single trials. The scancode failure and the remaining pressure on the general API bank make it premature to claim reliable operation on physical hardware.
