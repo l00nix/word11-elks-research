@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–29 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–30 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -364,3 +364,37 @@ There were 20 unsuccessful W16 bank loads in the first session and 15 in the sec
 ### Reference patch
 
 The [build instructions](w16/README.md) use revision 71. After the persistence test I added a check that rejects an unexpectedly empty ScrollDC update for a nonzero shift of a nonempty rectangle. Its regression simulates a dropped region update and checks that the old region and output coordinates survive. Seven host suites, eight independent loader checks and the translated keyboard fixture passed on the reference revision.
+
+## Experiment 30. Retesting the published patch
+
+I tested the [published revision 71](w16/README.md) with the original private application and a 12 KiB Nano-X heap. Each profile began on a separate writable QEMU disk with networking disabled. I used ten demand-loaded application pages. W16 also loads parts of its own Windows API implementation in banks. The failure counts below refer to those W16 banks.
+
+### Conventional memory
+
+With the 636 KiB limit and translated input from experiment 29, the first F12 brought up a low-memory warning. A retry let me save PAGE.DOC. The title and text appeared, though the ruler was only partly drawn. Word exited with code 0 after 16 failed attempts to load bank 6. I ran `sync` and verified the 1,711-byte file on disk.
+
+![Word showing PAGE.DOC, the four typed letters and a partially drawn ruler at 636 KiB](images/save71.png)
+
+At 639 KiB with scancodes and the same reduced kernel settings, Word failed to create the file twice. I declined to save on exit. The log ended with code 0 and recorded 25 failures for bank 8 and one for bank 6. No PAGE.DOC appeared on disk. An exit code alone would have missed the failure.
+
+![Word reports that it cannot create the file, with the save indicator at zero percent](images/nocreate.png)
+
+I also tried the larger kernel tables and heap from experiment 25 at 636 KiB with translated input. Accepting the document summary led to a stop with code 14. The loader could not bring in the 8,638-byte application segment 80. This run logged 69 failed W16 bank loads. The settings change the memory layout as well as the free space, so the comparison cannot isolate the keyboard driver as a cause.
+
+### File list versus document contents
+
+I booted two separate copies of the 636 KiB save disk. On the first, typing the name did not visibly update the field. A retry after navigating the controls produced the error below. On the second, I used Alt+F, O, typed `page.doc` and pressed Enter. The same error appeared immediately. Both captures match byte for byte.
+
+![Open dialog listing page.doc on the left, with a blank filename field and a Document does not exist message](images/openerr.png)
+
+The first run logged 19 failed bank loads across the retries. The second logged only one, for bank 8. Both exited with code 0 after I dismissed the error. I compared the application, runtime and display server with the local builds. All matched. PAGE.DOC on both disks was still identical to the saved file. A file in the directory proves persistence on disk. To pass the application test, the editor must display the saved text again.
+
+Reducing the page limit to eight on another copy did not recover the text. That attempt ended with code 14 at segment 80 after I tried to leave the dialog and exit.
+
+I also appended `page.doc` after `winword.exe` on the launch command line on a fresh copy with ten pages. Word displayed an empty Document1 and exited with code 0. There were no failed bank loads. I have not verified how far the filename traveled through the launcher and W16.
+
+### High-memory control
+
+With the [experiment 28 settings](w16/README.md#private-document-test) and scancodes, F12 opened Save As on the first attempt. I saved, exited, ran `sync` and booted a copy of the disk. Ctrl+F12, `page.doc` and Enter brought back [the four letters at column 1](images/reopen.png). The frame matches the earlier capture byte for byte. Both sessions returned code 0 with zero failed W16 bank loads. The application, W16 and Nano-X matched their local builds on both disks, and the two 1,711-byte documents were identical.
+
+This control uses high memory unavailable on the target machines. The next diagnostic needs to distinguish a failed memory allocation from a file or relocation error when a W16 bank cannot load. The current log combines all three.

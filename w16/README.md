@@ -4,7 +4,7 @@
 
 This experimental patch changes **W16 only**. Apply it in a fresh checkout for a disposable ELKS guest. It narrows the API table and native overlays even if the small-profile flag is subsequently disabled. Start from another clean checkout for a general-purpose build. Keep installed EPT files and hardware boot settings separate.
 
-This snapshot is the experiment 29 reference build (revision 71). Its only runtime change from the revision 67 persistence run is a ScrollDC error check for a missing update region. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
+This snapshot is the reference build tested in [experiment 30](../native.md#experiment-30-retesting-the-published-patch) (revision 71). Its only runtime change from the revision 67 persistence run is a ScrollDC error check for a missing update region. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
 
 ## Host build
 
@@ -35,9 +35,9 @@ make -C src TOPDIR="$TOPDIR" MWDIR="$CGA_OUT" W16_STABLE_ENTRIES=1 \
   W16_RM_CLIP=1 W16_NATIVE_OVL=4 W16_RM_PATTERN_BRUSH=1 W16_NE_HEAP=0x4c00 W16_SMALL_API=2
 ```
 
-The tested combination uses `src/w16` as the runtime and `$CGA_OUT/nano-x` as its matching server. In the test image I retained the stable 0.1.2 launcher and w16run, and installed the two experimental files under `/lib/w16`. Build the server and client with matching region support. For the experiment 29 translated-input run set `ELKS_KBD=tty` instead of `scancode` when building the server. Use a separate output directory for each server.
+The tested combination uses `src/w16` as the runtime and `$CGA_OUT/nano-x` as its matching server. In the test image I retained the stable 0.1.2 launcher and w16run, and installed the two experimental files under `/lib/w16`. Build the server and client with matching region support. For the translated-input runs set `ELKS_KBD=tty` instead of `scancode` when building the server. Use a separate output directory for each server.
 
-The offline VM used CGA, a 486 CPU, 8 MiB RAM and a single console login. The BIOS reported 639 KiB conventional memory by default. For experiment 29 I changed the word at physical address `0x413` to 636 (`7c 02` in memory) in QEMU before boot-sector execution. The independent checks used four buffers, `dmesg=0` and `xms=off`. This does not measure an 8086's speed.
+The offline VM used CGA, a 486 CPU, 8 MiB RAM and a single console login. The BIOS reported 639 KiB conventional memory by default. For the 636 KiB runs I changed the word at physical address `0x413` to 636 (`7c 02` in memory) in QEMU before boot-sector execution. The independent checks used four buffers, `dmesg=0` and `xms=off`. This does not measure an 8086's speed.
 
 ## Private document test
 
@@ -45,8 +45,8 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 
 | QEMU profile | ELKS boot options, one per line | Nano-X heap for save → reopen |
 | --- | --- | --- |
-| Experiments 27 and 28 | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 |
-| Experiment 29 | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
+| Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 |
+| Experiments 29 and 30 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
 
 1. In `/root`, with the private application present, run `export MODE=CGA` and `exec w16 -e -t -P 10 -X winword.exe 2>log`. The shell is replaced to free memory. The smaller profile omits most call tracing. Use `-e` only in the emulator with a debug port.
 2. Enter synthetic name and initials using Tab and Enter. Wait for Document1, type `test` and press F12. If a low-memory warning appears, dismiss it and retry once. Enter `page`, press Enter and accept the summary. Check the title and text.

@@ -2,20 +2,20 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word saved and reopened a document without high memory](native.md#experiment-29-a-636-kib-guest-with-translated-input). The original private build displayed `test` after a fresh QEMU boot and exited cleanly twice. The 636 KiB guest needed a save retry and logged 35 failed attempts to load W16 code banks. Physical Word tests are still pending.
+**25 December 2026** · [Revision 71 completed the QEMU document test with the kernel in high memory](native.md#experiment-30-retesting-the-published-patch). Both sessions exited cleanly with no failed W16 bank loads. At 636 KiB the same patch saved the file, then failed to reopen it through the dialog on two fresh boots. Word still awaits testing on both physical machines.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | Edit, save, exit, reboot, reopen and exit at 636 KiB | Eliminate bank failures and retry |
-| QEMU, kernel in high memory | Edit, save, exit, reboot, reopen and exit | Remove warning and failed bank load |
+| QEMU, conventional memory | [Revision 67 reopened the saved text at 636 KiB](native.md#experiment-29-a-636-kib-guest-with-translated-input) | Revision 71 failed to reopen through the dialog at 636 KiB and failed to save at 639 KiB |
+| QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
-[Experiment 29 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
+[Revision 71 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
 ![Microsoft Word for Windows 1.1a showing test in the reopened PAGE.DOC at column 1](images/reopen.png)
 
-*The 636 KiB translated-input run and the earlier high-memory run produced identical final screens. Both used QEMU 486 and monochrome CGA. The physical machines have different controllers and memory layouts.*
+*The high-memory control with revision 71 produced the same final screen as the earlier 636 KiB run with revision 67. Both used a QEMU 486 and monochrome CGA.*
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 
