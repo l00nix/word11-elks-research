@@ -248,3 +248,74 @@ I compared the displayed text area with the saved view and checked the whole doc
 **One of three fresh trials reached boot 4.** On both other trials the save succeeded but the first Open stopped at segment 80 (8,638 bytes) with three of fourteen pages resident. A clean run demonstrates that the edit can survive a reboot. I still need to make it repeatable.
 
 Two independent builds produced the same 269,278-byte W16 executable with SHA-256 `92657df2bbc2bfd7bcd372a10bd0abaa4cc1b21cba7d94255260e31835d64483`. The four input files occupied 1,239,964 bytes before filesystem overhead. The rebuild passed the [seven loader checks](#checks-before-running-the-entry-point). The ordinary keyboard test displayed `ab3` and returned 0 with the self-loader switch both on and off. I also checked that leaving it off still rejects retail Word before entry.
+
+### Does waiting help?
+
+I took one saved disk from a failed reopen trial and checked that all six starting copies were byte-identical. These are six attempts to open an existing document. They are separate from the three trials that started with an empty work directory.
+
+| When I sent Alt-F then O | Four lines displayed | Clean exits | Where the other run stopped |
+| --- | ---: | ---: | --- |
+| As soon as the blank window matched the reference | 2 of 3 | 2 of 3 | Segment 80 during Open |
+| After another 20 seconds | 3 of 3 | 2 of 3 | Segment 193 while closing |
+
+The 1,717-byte document remained identical on every disk. I then tried the extra delay on three fresh disks. All three saved. Two stopped at segment 196 during Open. One opened the file and closed cleanly. I have no evidence that a fixed delay makes this reliable.
+
+### How much memory is enough?
+
+I kept the private 269,278-byte W16 executable, its 19 KiB heap and the 14-page ceiling. I changed the conventional memory limit and the **ELKS kernel heap**. These are individual trials with the normal test launcher. The separate parent shell trials follow below.
+
+| Conventional RAM | Kernel heap | Furthest verified result |
+| --- | --- | --- |
+| 612 KiB | 20 KiB | Stopped at segment 80 before saving |
+| 616 KiB | 20 KiB | Wrote 1,717 bytes, stopped at segment 193 on the first exit |
+| 620 KiB | 16 KiB | First document window failed with a [window warning](images/p4window.png). I stopped the guest. |
+| 620 KiB | 18 KiB | Four clean boots, 1,220 / 749 / 1,123 / 736 loads |
+| 620 KiB | 20 KiB | [One complete cycle and two failed repeats](#four-boots-at-620-kib) |
+| 620 KiB | 22 KiB | Saved and closed, stopped at segment 196 on boot 2 |
+| 628 KiB | 24 KiB | Saved the edit, then stopped at segment 193 during exit on boot 3 |
+| 636 KiB | 24 KiB | Four clean boots, 642 / 493 / 675 / 474 loads |
+
+At both 620 KiB with the 18 KiB heap and 636 KiB with the 24 KiB heap I checked the 1,713-byte save and the 2,048-byte edit across reboots. More conventional memory did not consistently predict which requests would succeed. These trials do not establish a minimum RAM requirement.
+
+## Can Word return to the console?
+
+On the HP 200LX the console shell may be process 1. Replacing that shell to gain memory risks losing the prompt when the program exits. I repeated the [parent shell experiment](native.md#experiment-52-can-the-console-shell-stay-running) with retail Word in QEMU. I kept the shell running, launched a child with `/bin/ash /root/wlab/go` on a disposable test disk and measured the largest free block with `meminfo -mf` before launch. The memory command itself occupies space.
+
+| Parent shell | Conventional RAM | Kernel heap | Shell bytes | Largest free block | First save and reopen |
+| --- | --- | --- | ---: | ---: | --- |
+| Standard ash | 636 KiB | 24 KiB | 66,560 | 424,960 | Stopped at segment 6 |
+| Full sash | 636 KiB | 24 KiB | 50,016 | 441,504 | Failed to load a W16 bank, stopped at segment 80 |
+| Reduced sash | 636 KiB | 24 KiB | 16,720 | 476,560 | Both exits 0, 937 and 561 loads |
+| Reduced sash | 620 KiB | 20 KiB | 16,720 | 464,272 | Both exits 0, 1,477 and 737 loads |
+
+![ELKS memory report in QEMU before starting Word with the reduced shell and 620 KiB of conventional RAM](images/p4shell620.png)
+
+*The kernel reported an unchecked MINIX filesystem on the test image. I used copies and checked the files separately. This is an emulated console. The [PPC network session](native.md#experiment-21-amstrad-ppc512) had a largest free block of 321,664 bytes under different conditions.*
+
+For these runs I requested `init=/bin/sh` and verified the shell occupying that slot. On the two reduced-shell disks I checked the 8,544-byte shell against my local build and kept ash separately for the launcher. I saw [the same process listing](images/shell.png) after the first save on each. The 1,713-byte document was unchanged after boot 2. I have left the shells and boot options on both physical machines alone.
+
+### Reopening an edit with the shell still running
+
+I continued each reduced-shell trial through boots 3 and 4. I added the five-character prefix, saved and closed, then rebooted a copy and opened the edited file. Each 2,048-byte document stayed byte-identical across these last two boots. Both fourth-boot screens matched the [636 KiB reference](images/p4edit.png) pixel for pixel. All eight sessions exited with code 0.
+
+| Conventional RAM | Boot 3, edit and save | Boot 4, check the edit |
+| --- | ---: | ---: |
+| 620 KiB | 1,198 loads | 766 loads |
+| 636 KiB | 776 loads | 531 loads |
+
+### A second launch without rebooting
+
+I went back to copies of the boot 2 disks. In each guest I started retail Word, opened FOUR.DOC, closed Word and ran `sync`, `ps` and `meminfo -mf`. I repeated the launch and the checks at the same prompt. The second program start is a fresh process within the same ELKS boot.
+
+| Conventional RAM | First launch | Second launch | Largest free block before and after |
+| --- | ---: | ---: | ---: |
+| 620 KiB | 754 loads | 741 loads | 464,272 bytes |
+| 636 KiB | 549 loads | 556 loads | 476,560 bytes |
+
+All four opens displayed the expected document and returned 0. Each disk retained the original 1,713 bytes. The measured conventional block returned to its starting size on both machines. This short test would miss a slow leak.
+
+![The 620 KiB guest after its second launch, with process 1 running and a free conventional block of 464272 bytes](images/p4warm.png)
+
+*The XMS line changed from 7,168 KiB before the first launch to 227 KiB after it, even with XMS disabled. I am using the conventional memory rows for this comparison.*
+
+A possible explanation is in the ELKS 0.9.2 source. [The setup header](https://github.com/ghaerr/elks/blob/e7a56a4334e0ef9a2261d1c2de54db31ba40fdf0/elks/include/linuxmt/config.h#L15-L29) says the kernel releases the setup area after initialization. [The memory accounting routine](https://github.com/ghaerr/elks/blob/e7a56a4334e0ef9a2261d1c2de54db31ba40fdf0/elks/arch/i86/mm/malloc.c#L351-L358) still uses a value from that area for the XMS total. I have not traced the exact write that changed this display.

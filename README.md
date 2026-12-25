@@ -8,6 +8,8 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Before editing](images/p3four.png) · [Four boots at 636 KiB with the earlier 268,834-byte runtime](phase4.md#updating-an-existing-document) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
+I also [kept a small shell running through the four boots](phase4.md#can-word-return-to-the-console) at 620 and 636 KiB and [launched Word twice in one boot](phase4.md#a-second-launch-without-rebooting). The [independent loader test](phase4.md#build-the-five-segment-test-without-word) and [read-only header check](phase4.md#inspect-a-local-executable-without-running-it) can be tried without Word.
+
 The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
 
 ## Earlier source-build and hardware tests
