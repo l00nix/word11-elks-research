@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–31 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–32 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -426,3 +426,31 @@ Each bank consists of code followed by four-byte relocation records. The origina
 These are separate requests. Adding the savings would overstate the benefit when only one bank is live. A host test exercised 75 cases including short reads, invalid relocation sites, corrupt checksums and cleanup. An independent comparison of the linked image with the packaged banks confirmed all 904 relocation records.
 
 Repeating the two QEMU tests with revision 73 still produced the same [Open dialog error](images/openerr.png) and another stop at segment 80 after a failed file creation. The first session logged three failed allocations and the second logged 17. Smaller requests helped in these runs, but the saved text still had to survive a complete restart.
+
+## Experiment 32. Separating file operations from text controls
+
+Can Word reopen a saved document without high memory if the W16 file handlers take up less space? I kept the reduced ELKS settings, ten application pages and a 12 KiB display server heap throughout. The BIOS reported 636 KiB for translated input and 639 KiB for scancodes.
+
+Revision 74 reduced W16’s table of assembly entry points from 451 slots to 312 in the small profile. Its 311 API entries still fit, and the build checks the limit. The five resident segments shrank by 1,120 bytes including alignment. For a second comparison I built Nano-X with `-Os -fdata-sections` in place of `-O2`. This reduced the translated server from 74,608 to 71,120 bytes on disk and the scancode server from 75,648 to 72,000. The medium-model client object contents stayed identical.
+
+![Word displays PAGE.DOC and a four-character count after saving under the smaller translated server. The ruler is only partially painted.](images/fourchar.png)
+
+The full document bank also carried W16’s built-in multiline EDIT control. Revision 75 temporarily disabled that control. It cut the bank from 19,120 to 11,360 bytes. Word still edited the test document. This does not tell us which other dialogs need multiline EDIT.
+
+| Revision | Nano-X | Input | Failed bank loads, save / reopen | Text after fresh boot |
+| --- | --- | --- | ---: | --- |
+| 74 | Original | Translated | 0 / 58 | Open failed |
+| 74 | Smaller | Translated | 2 / 2 | Open failed |
+| 74 | Smaller | Scancodes | 0 / 1 | Open failed |
+| 75 | Smaller | Translated | 10 / 0 | `test` at column 1 |
+| 75 | Smaller | Scancodes | 0 / 0 | `test` at column 1 |
+
+Every row produced a 1,711-byte file and two exits with code 0. I compared the executable files with their build outputs and the saved documents between each pair of disks. The copies matched. The first row also produced this warning on exit after the unsuccessful open.
+
+![Word reports that it could not write WINWORD.INI, the preferences file](images/inierror.png)
+
+In the 639 KiB revision 75 run, the [saved document at column 5](images/saved.png) returned at column 1. Both successful reopen frames were identical to this earlier capture.
+
+![Word showing PAGE.DOC and test after the fresh boot](images/reopen.png)
+
+The two test builds differ in resident layout as well as bank size. To keep the control available, the next experiment puts it in a separate bank that W16 can load on demand.
