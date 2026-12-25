@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–30 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–31 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -355,7 +355,7 @@ With revision 67 I typed `test` in the original private build. I dismissed a low
 
 I ran `sync`, stopped QEMU, copied the disk and booted the copy without replacing any files. Alt+F followed by O opened the file list.
 
-![PAGE.DOC listed under Files in the 636 KiB guest](images/openfile.png)
+![PAGE.DOC listed under Files in the 636 KiB guest](images/doclist.png)
 
 I entered `page.doc` and pressed Enter. The [final screen](images/reopen.png) showed the title PAGE.DOC, `test` and column 1. The final frame and [guest file listing](images/file62.png) matched earlier screenshots byte for byte, so the links reuse those images. I also compared the two disks directly. Both held the same original application, W16, Nano-X and identical document bytes. Both sessions exited with code 0.
 
@@ -368,6 +368,13 @@ The [build instructions](w16/README.md) use revision 71. After the persistence t
 ## Experiment 30. Retesting the published patch
 
 I tested the [published revision 71](w16/README.md) with the original private application and a 12 KiB Nano-X heap. Each profile began on a separate writable QEMU disk with networking disabled. I used ten demand-loaded application pages. W16 also loads parts of its own Windows API implementation in banks. The failure counts below refer to those W16 banks.
+
+| BIOS memory | Input | Kernel profile | Save | Fresh boot |
+| --- | --- | --- | --- | --- |
+| 636 KiB | Translated | Reduced | 1,711 bytes on retry | Listed the file twice, failed to reopen it both times |
+| 639 KiB | Scancodes | Reduced | Could not create the file | No document to reopen |
+| 636 KiB | Translated | Larger tables, XMS off | Stopped at segment 80 | No document to reopen |
+| 639 KiB | Scancodes | Kernel in high memory | 1,711 bytes on first attempt | Displayed the saved text |
 
 ### Conventional memory
 
@@ -398,3 +405,24 @@ I also appended `page.doc` after `winword.exe` on the launch command line on a f
 With the [experiment 28 settings](w16/README.md#private-document-test) and scancodes, F12 opened Save As on the first attempt. I saved, exited, ran `sync` and booted a copy of the disk. Ctrl+F12, `page.doc` and Enter brought back [the four letters at column 1](images/reopen.png). The frame matches the earlier capture byte for byte. Both sessions returned code 0 with zero failed W16 bank loads. The application, W16 and Nano-X matched their local builds on both disks, and the two 1,711-byte documents were identical.
 
 This control uses high memory unavailable on the target machines. The next diagnostic needs to distinguish a failed memory allocation from a file or relocation error when a W16 bank cannot load. The current log combines all three.
+
+## Experiment 31. Which step failed?
+
+I added a stage number to W16’s bank loader in diagnostic revision 72. I kept the 12 KiB Nano-X heap and the reduced kernel settings from experiment 30. Every bank failure in these two runs occurred at the step that requests a contiguous allocation, after the loader had tried to release idle code.
+
+| Test | Failed requests for bank 6 | Failed requests for bank 8 | Outcome |
+| --- | ---: | ---: | --- |
+| 636 KiB, translated input, fresh copy of the experiment 30 save | 3 | 1 | [File listed, open failed](images/openerr.png), exit 0 |
+| 639 KiB, scancodes, new document | 21 | 7 | Stopped at segment 80 during save, exit 14 |
+
+Each bank consists of code followed by four-byte relocation records. The original loader reserved one block for both. Revision 73 reads the records in batches of 32 using the existing 128-byte buffer. It checks each destination and applies the relocation to a private allocation. The bank becomes callable only after the entire payload passes validation.
+
+| Bank | Previous allocation, rounded to 16 bytes | Code only | Saved |
+| --- | ---: | ---: | ---: |
+| General APIs | 15,520 | 14,416 | 1,104 bytes |
+| Graphics assets | 13,152 | 12,400 | 752 bytes |
+| Document APIs | 20,896 | 19,120 | 1,776 bytes |
+
+These are separate requests. Adding the savings would overstate the benefit when only one bank is live. A host test exercised 75 cases including short reads, invalid relocation sites, corrupt checksums and cleanup. An independent comparison of the linked image with the packaged banks confirmed all 904 relocation records.
+
+Repeating the two QEMU tests with revision 73 still produced the same [Open dialog error](images/openerr.png) and another stop at segment 80 after a failed file creation. The first session logged three failed allocations and the second logged 17. Smaller requests helped in these runs, but the saved text still had to survive a complete restart.

@@ -45,7 +45,8 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 
 | QEMU profile | ELKS boot options, one per line | Nano-X heap for save → reopen |
 | --- | --- | --- |
-| Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 |
+| Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 and 30 |
+| Experiment 30 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed |
 | Experiments 29 and 30 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
 
 1. In `/root`, with the private application present, run `export MODE=CGA` and `exec w16 -e -t -P 10 -X winword.exe 2>log`. The shell is replaced to free memory. The smaller profile omits most call tracing. Use `-e` only in the emulator with a debug port.
