@@ -4,7 +4,7 @@
 
 This experimental patch changes **W16 only**. Apply it in a fresh checkout for a disposable ELKS guest. It narrows the API table and native overlays even if the small-profile flag is subsequently disabled. Start from another clean checkout for a general-purpose build. Keep installed EPT files and hardware boot settings separate.
 
-[Experiment 49](../native.md#experiment-49-when-a-status-window-takes-the-keyboard) uses revision 101. [Revision 97](https://github.com/l00nix/word11-elks-research/tree/6b76a9d/w16) covers experiment 48. [Revision 95](https://github.com/l00nix/word11-elks-research/tree/af22cf8/w16) covers experiments 41–46. [Revision 92](https://github.com/l00nix/word11-elks-research/tree/da756c7/w16) covers experiment 39. [Revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) covers experiments 37 and 38. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
+[Experiment 50](../native.md#experiment-50-edit-and-reopen-without-a-mouse) uses revision 103. [Revision 101](https://github.com/l00nix/word11-elks-research/tree/dd4b248/w16) covers experiment 49. [Revision 97](https://github.com/l00nix/word11-elks-research/tree/6b76a9d/w16) covers experiment 48. [Revision 95](https://github.com/l00nix/word11-elks-research/tree/af22cf8/w16) covers experiments 41–46. [Revision 92](https://github.com/l00nix/word11-elks-research/tree/da756c7/w16) covers experiment 39. [Revision 89](https://github.com/l00nix/word11-elks-research/tree/8f03cd6/w16) covers experiments 37 and 38. [Revision 80](https://github.com/l00nix/word11-elks-research/tree/e173271/w16) reproduces experiment 36. The small profile reports most NE validation errors by source line. [Revision 79](https://github.com/l00nix/word11-elks-research/tree/00ab7f5/w16) remains available for experiment 35. The five demand-loaded W16 banks hold general APIs, graphics assets, document APIs, the multiline control and modal dialogs. [Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) reproduces experiments 33 and 34. The [experiment 30 reference](https://github.com/l00nix/word11-elks-research/tree/b1a9db2/w16) preserves revision 71. The old [experiment 27–28 patch](https://github.com/l00nix/word11-elks-research/tree/64d848d/w16), [experiment 23–24 patch](https://github.com/l00nix/word11-elks-research/tree/9ecc983/w16) and [experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16) remain available.
 
 ## Host build
 
@@ -55,7 +55,7 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 | --- | --- | --- |
 | Experiments 27, 28 and 30 (high memory) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 hma=kernel xms=on` | 8 → 12 KiB in 27, 12 → 12 KiB in 28 and 30 |
 | Experiments 30, 36 and 38 (larger tables, 636 KiB) | `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off` | 12 KiB, save failed in experiment 30 |
-| Experiments 29–36, 38, 40, 42 and 43 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
+| Experiments 29–36, 38, 40, 42, 43 and 48–50 (reduced kernel settings) | `buf=4 cache=4 task=8 file=32 inode=32 heap=24576 dmesg=0 xms=off` | 12 → 12 KiB |
 
 1. In `/root`, with the private application present, run `export MODE=CGA` and `exec w16 -e -t -P 10 -X winword.exe 2>log`. The shell is replaced to free memory. The smaller profile omits most call tracing. Use `-e` only in the emulator with a debug port.
 2. Enter synthetic name and initials using Tab and Enter. Wait for Document1, type `test` and press F12. If a low-memory warning appears, dismiss it and retry once. Enter `page`, press Enter and accept the summary. Check the title and text. Confirm that the text appears before pressing F12 as well. A blank document can have exactly the same size as a successful short save.
@@ -63,6 +63,21 @@ Use only a locally licensed build and synthetic input. Start from a clean copy o
 4. Boot the copy. Launch Word from `/root` again. Press Alt+F then O with translated input, or Ctrl+F12 with scancodes. Enter `page.doc` and press Enter. Wait for the title and text to finish painting. Exit and verify the log again.
 
 To repeat [experiment 38](../native.md#experiment-38-save-on-both-keyboards), boot another copy of the saved disk. Open PAGE.DOC again. At column 1 type `elks w16 research`, press Enter, then type `qemu document` followed by one space. The existing word `test` completes the second line. Press Alt+F then S with translated input or Shift+F12 with scancodes. Repeat the exit, sync, copy and reopen checks.
+
+### Mouse-free QEMU launch
+
+For [experiment 50](../native.md#experiment-50-edit-and-reopen-without-a-mouse) use the translated-input server, `ELKS_KBD=tty`. In a clean, private QEMU disk put the runtime, server, locally licensed application and a script named `go` together in `/root/wlab`. Keep this directory separate from any installed W16 files.
+
+```sh
+cd /root/wlab || exit 1
+export NXPERSIST=0
+export NXSERVER=/root/wlab/nx
+export MOUSE_PORT=none
+export MOUSE_TYPE=ms
+exec ./w16 -e -t -P 10 -X winword.exe 2>log
+```
+
+From a guest login shell under init, run `exec sh /root/wlab/go`. Follow the translated-keyboard steps above, checking the file in `/root/wlab`. Only QEMU uses the debug port option `-e`. Never replace a shell that is itself PID 1 with the launcher.
 
 ## Independent checks
 

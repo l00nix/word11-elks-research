@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–49 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–50 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -683,7 +683,7 @@ While opening the two-line document, Word requested eight narrow patterned recta
 
 [Microsoft’s raster operation table](https://learn.microsoft.com/en-us/windows/win32/gdi/ternary-raster-operations) identifies that operation as `PDxn`. On a one-bit display a zero pattern pixel should toggle the destination. A one should leave it alone. Applying the same pattern twice should restore the original image.
 
-[Revision 95](w16/README.md) uses the CGA driver's XOR drawing path. W16 looks up the device pixels for the two brush colours and builds a transparent mask using the brush origin. It also handles a solid brush. The change covers the monochrome display path. It does not implement this operation on memory bitmaps or colour displays.
+[Revision 95](https://github.com/l00nix/word11-elks-research/tree/af22cf8/w16) uses the CGA driver's XOR drawing path. W16 looks up the device pixels for the two brush colours and builds a transparent mask using the brush origin. It also handles a solid brush. The change covers the monochrome display path. It does not implement this operation on memory bitmaps or colour displays.
 
 ### How to see the difference
 
@@ -709,9 +709,9 @@ The corrected screen before Save and the reopened screen matched pixel for pixel
 
 ## Experiment 43. Four document tests on revision 95
 
-I applied the [public W16 patch](w16/README.md) to a clean checkout of the pinned upstream revision and rebuilt with the same compiler and dependencies. The resulting W16 executable matched the tested 257,490-byte file byte for byte. Its SHA-256 was `809df9f01f72c31c9631ff5f2d342ce0e9b75537f9ccefa4a09c0614c1c28702`.
+I applied the [public W16 patch](https://github.com/l00nix/word11-elks-research/tree/af22cf8/w16) to a clean checkout of the pinned upstream revision and rebuilt with the same compiler and dependencies. The resulting W16 executable matched the tested 257,490-byte file byte for byte. Its SHA-256 was `809df9f01f72c31c9631ff5f2d342ce0e9b75537f9ccefa4a09c0614c1c28702`.
 
-I used the [private document test](w16/README.md#private-document-test) with the stable launcher, both fonts, reduced kernel tables and high memory disabled. Each row below represents a separate test with a fresh QEMU boot between Save and Open. The two-line edits began on copies of the short documents saved under revision 89, with W16 replaced by revision 95.
+I used the [private document test](https://github.com/l00nix/word11-elks-research/blob/af22cf8/w16/README.md#private-document-test) with the stable launcher, both fonts, reduced kernel tables and high memory disabled. Each row below represents a separate test with a fresh QEMU boot between Save and Open. The two-line edits began on copies of the short documents saved under revision 89, with W16 replaced by revision 95.
 
 | Conventional memory and keyboard | Task | Reopened text | Bytes | Failed bank loads across both sessions |
 | --- | --- | --- | ---: | ---: |
@@ -807,7 +807,7 @@ Use a separate checkout for the [QEMU server build](w16/README.md#host-build). I
 
 ## Experiment 48. Focus before the window appears
 
-[Experiment 46](#experiment-46-where-does-typing-go) showed that the pointer could decide where letters went. An independent [8086 test](probe/focus.asm) now reproduces the cause without a document or a keyboard. It creates a hidden child, asks for focus, shows the child, queries the focused window and counts focus notifications.
+[Experiment 46](#experiment-46-where-does-typing-go) showed that the pointer could decide where letters went. An independent [8086 test](https://github.com/l00nix/word11-elks-research/blob/6b76a9d/probe/focus.asm) now reproduces the cause without a document or a keyboard. It creates a hidden child, asks for focus, shows the child, queries the focused window and counts focus notifications.
 
 | Guest test | Revision 95 | Revision 97 |
 | --- | --- | --- |
@@ -815,7 +815,7 @@ Use a separate checkout for the [QEMU server build](w16/README.md#host-build). I
 | W16 file size | 257,490 bytes | 257,618 bytes |
 | Resident W16 segments | 216,256 bytes | 216,352 bytes |
 
-W16 remembered the request while the child was hidden. Nano-X still reported the root window. The [patch](w16/README.md#independent-checks) retries native focus when W16 first shows that child, provided its client has area, its window chain is visible, input is allowed and the root still owns focus. Sending a second Win16 focus message would notify the application twice. The retry only calls Nano-X.
+W16 remembered the request while the child was hidden. Nano-X still reported the root window. The [patch](https://github.com/l00nix/word11-elks-research/blob/6b76a9d/w16/README.md#independent-checks) retries native focus when W16 first shows that child, provided its client has area, its window chain is visible, input is allowed and the root still owns focus. Sending a second Win16 focus message would notify the application twice. The retry only calls Nano-X.
 
 I verified the five bank layouts and ran 16 host suites. Two keyboard harnesses needed to use the current event helper and key constants. With the mouse disabled in a 636 KiB guest, the four letters of `test` now reached the editor. I saved PAGE.DOC, restarted from a copy of the disk and read the four letters back. The two 1,711-byte documents matched byte for byte.
 
@@ -846,3 +846,28 @@ I extended the [independent probe](probe/focus.asm) to raise and then hide a sib
 *QEMU, revision 101, 636 KiB, translated keyboard and the high-contrast server. This is the first session, immediately after Save As.*
 
 Both palette variants now saved and exited with code 0. The second boot still failed. The saved profile skipped the name dialog, leaving the pointer over a different child when the editor appeared. The first Alt-F filled the queue and W16 dropped 25 system character messages in each run. Both displayed the saved text. Neither completed a normal second exit.
+
+## Experiment 50. Edit and reopen without a mouse
+
+**The saved profile changed which window received the first key.** On a first launch the name prompt appeared and then closed. On the next launch Word went straight to an empty document. The two document windows looked identical, yet the second time Nano-X reported a sibling of the editor under the pointer. The root-only retry from experiment 48 therefore did nothing.
+
+Revision 103 completes a pending focus request when the child first appears and the native focus belongs to the root or another window within that same top-level window. A foreign client, a different top-level window and a blocked or hidden child are excluded. W16 sends no duplicate focus notification. I ran 16 host test suites, verified all five native bank layouts and repeated the independent [focus test](#experiment-49-when-a-status-window-takes-the-keyboard) with exit 0. W16 measured 257,698 bytes on disk and 216,400 bytes in resident segments.
+
+### Two complete document tests
+
+I started from clean disks with 636 KiB conventional memory, reduced kernel tables, translated keyboard input, a private application directory and the mouse disabled. In each first session I entered `test`, saved PAGE.DOC, closed Word and ran sync. I booted a copy, opened the document with Alt-F then O and closed Word again with Alt-F then X.
+
+| QEMU display server | First exit | Exit after reboot | File before and after reboot | Dropped messages | Failed bank loads |
+| --- | --- | --- | --- | --- | --- |
+| Original CGA palette | 0 | 0 | Identical, 1,711 bytes | 0 | 0 |
+| [Black on white](#experiment-47-why-the-screen-looked-washed-out) | 0 | 0 | Identical, 1,711 bytes | 0 | 0 |
+
+### Can the reopened document still take input?
+
+For a separate edit test I used a copy of the high-contrast disk saved under revision 101. I replaced just W16 with revision 103. The reopened screen matched the clean revision 103 run pixel for pixel. With the insertion point at column 1, I typed `ab3` and a space, used Alt-F then S, exited and synced the disk. Both sessions below used revision 103.
+
+| Before editing | After another boot |
+| --- | --- |
+| ![PAGE.DOC reopens with test and the caret in column 1.](images/beforeab.png) | ![After a second save and another boot the first line reads ab3 test.](images/afterab.png) |
+
+The edited file grew to 2,048 bytes. Its contents matched byte for byte across the last reboot and exit. Both sessions returned 0 with no dropped messages or failed bank loads. I also compared the application, W16 and Nano-X files on both disks with the local inputs. The [PPC keyboard test](#experiment-45-keyboard-input-on-the-physical-ppc512) inspired the three characters. These two Word screenshots came from QEMU.

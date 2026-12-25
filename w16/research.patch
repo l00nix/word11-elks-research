@@ -4090,7 +4090,7 @@ index 46dcc76..717ebde 100755
  	mov	%sp, %bp
  	push	%si
 diff --git a/src/user.c b/src/user.c
-index 92f251a..1f080f5 100755
+index 92f251a..1db838b 100755
 --- a/src/user.c
 +++ b/src/user.c
 @@ -12,23 +12,14 @@
@@ -4360,7 +4360,7 @@ index 92f251a..1f080f5 100755
      if(!w||(flags&~0x03df)||(!(flags&4)&&after!=0&&after!=1))return 0;
      if(flags&2){x=w->x;y=w->y;}if(flags&1){width=w->w;height=w->h;}
      if(!move_window(hwnd,x,y,width,height,!(flags&8)))return 0;
-@@ -1938,6 +2016,12 @@ static int show_window(struct wnd *w,u16 cmd)
+@@ -1938,6 +2016,18 @@ static int show_window(struct wnd *w,u16 cmd)
   if(w->cw&&w->ch&&!(w->style&WS_MINIMIZE))GrMapWindow(w->client);
   if(w->w&&w->h)GrMapWindow(frame);
   w->visible=1;w->style|=WS_VISIBLE;
@@ -4368,12 +4368,18 @@ index 92f251a..1f080f5 100755
 +  * Win16 focus request made before ShowWindow without notifying twice. */
 + if (!prev && w->parent && hwnd==focus_hwnd && w->cw && w->ch &&
 +     !(w->style&WS_MINIMIZE) &&
-+     visible_chain(w) && !blocked(w) && GrGetFocus()==GR_ROOT_WINDOW_ID)
-+    GrSetFocus(w->ctl?w->frame:w->client);
++     visible_chain(w) && !blocked(w)) {
++    GR_WINDOW_ID id=GrGetFocus();
++    int client;
++    /* Automatic focus can follow the pointer as siblings are mapped.
++     * Leave a foreign client or a different top-level window alone. */
++    if(id==GR_ROOT_WINDOW_ID || top_window(win_by_nx(id,&client))==top_window(w))
++       GrSetFocus(w->ctl?w->frame:w->client);
++ }
   if(!w->shown){w->shown=1;win_send(w,WM_SIZE,(w->style&WS_MINIMIZE)?1:(w->style&WS_MAXIMIZE)?2:0,((u32)(u16)w->ch<<16)|(u16)w->cw);}
   if(win_get(hwnd)!=w||w->frame!=frame)return prev;
   if(w->style&WS_MINIMIZE){w->invalid=0;GrClearArea(frame,0,0,w->w,w->h,1);}
-@@ -2041,6 +2125,8 @@ static void free_controls(u16 parent)
+@@ -2041,6 +2131,8 @@ static void free_controls(u16 parent)
  }
  
  static void destroy_window(struct wnd *w)
@@ -4382,7 +4388,7 @@ index 92f251a..1f080f5 100755
  {
      u16 hwnd = w->hwnd;
      int i;
-@@ -2049,7 +2135,7 @@ static void destroy_window(struct wnd *w)
+@@ -2049,7 +2141,7 @@ static void destroy_window(struct wnd *w)
      w->active = 1;
      mdi_release(w);
      vlog("w16: DestroyWindow %04x\n", hwnd);
@@ -4391,7 +4397,7 @@ index 92f251a..1f080f5 100755
      for (i = 0; i < MAXWIN; i++)
          if (wins[i].used && !wins[i].ctl && (wins[i].parent == hwnd || wins[i].owner == hwnd)) {
              /* Modal windows finish through run_dialog, which owns their teardown. */
-@@ -2096,11 +2182,11 @@ u32 u_DestroyWindow(u16 ss, u16 ap)
+@@ -2096,11 +2188,11 @@ u32 u_DestroyWindow(u16 ss, u16 ap)
   * Query top-level windows before committing; the default procedure consents.
   * Keep identities on the stack so callbacks may destroy/reuse window slots.
   * Single-task session only: other participants cause a truthful refusal. */
@@ -4406,7 +4412,7 @@ index 92f251a..1f080f5 100755
   for(i=0;i<MAXWIN;i++)if(wins[i].used&&!wins[i].ctl&&!(wins[i].style&WS_CHILD)) {
    ids[n]=wins[i].hwnd;frames[n++]=wins[i].frame;
   }
-@@ -2119,6 +2205,18 @@ u32 u_ExitWindows(u16 ss,u16 ap)
+@@ -2119,6 +2211,18 @@ u32 u_ExitWindows(u16 ss,u16 ap)
   w16_exit16(code);return 0;
  }
  
@@ -4425,7 +4431,7 @@ index 92f251a..1f080f5 100755
  /* Minimal MDI lifecycle. Layout, activation and menu merging remain separate. */
  static u32 mdi_message(struct wnd *w,u16 msg,u16 wp,u32 lp)
  {
-@@ -2309,6 +2407,7 @@ u32 u_DefWindowProc(u16 ss, u16 ap)
+@@ -2309,6 +2413,7 @@ u32 u_DefWindowProc(u16 ss, u16 ap)
          return 1;
      case 0x000d: case 0x000e: /* WM_GETTEXT / WM_GETTEXTLENGTH */
          return control_message(w,msg,wp,AL(0));
@@ -4433,7 +4439,7 @@ index 92f251a..1f080f5 100755
      case WM_QUERYOPEN:
      case WM_QUERYENDSESSION:
          return 1;
-@@ -2373,10 +2472,12 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2373,10 +2478,12 @@ static int next_msg(struct qmsg *m, int block)
              translate_event(&ev);
          }
          if (qcount) {
@@ -4446,7 +4452,7 @@ index 92f251a..1f080f5 100755
              synthetic_msg(m,WM_QUIT,last_msg_time,last_msg_pos);
              m->wp=quit_code;
              quit_pending = 0;
-@@ -2393,7 +2494,8 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2393,7 +2500,8 @@ static int next_msg(struct qmsg *m, int block)
                      paint_control(&wins[i]);
              }
          for (i = 0; i < MAXWIN; i++)
@@ -4456,7 +4462,7 @@ index 92f251a..1f080f5 100755
                  synthetic_msg(m,WM_PAINT,now_ms()-w16_t0,pointer_message_position());
                  m->hwnd=wins[i].hwnd;
                  return 1;
-@@ -2409,6 +2511,7 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2409,6 +2517,7 @@ static int next_msg(struct qmsg *m, int block)
                      continue;
                  left = (long)(timers[t].due - now);
                  if (left <= 0) {
@@ -4464,7 +4470,7 @@ index 92f251a..1f080f5 100755
                      timers[t].due = now + timers[t].period;
                      rr = t + 1;
                      synthetic_msg(m,WM_TIMER,now-w16_t0,pointer_message_position());
-@@ -2442,6 +2545,31 @@ static int next_msg(struct qmsg *m, int block)
+@@ -2442,6 +2551,31 @@ static int next_msg(struct qmsg *m, int block)
      }
  }
  
@@ -4496,7 +4502,7 @@ index 92f251a..1f080f5 100755
  int user_drag_capture(u16 h)
  {
   struct wnd *w=win_get(h);if(!w||blocked(w))return 0;
-@@ -2854,6 +2982,7 @@ u32 u_TranslateMessage(u16 ss, u16 ap)
+@@ -2854,6 +2988,7 @@ u32 u_TranslateMessage(u16 ss, u16 ap)
  u32 u_DispatchMessage(u16 ss, u16 ap)
  {
      u16 off = AW(0), seg = AW(2);
@@ -4504,7 +4510,7 @@ index 92f251a..1f080f5 100755
      return dispatch(rd16(seg, off), rd16(seg, off + 2), rd16(seg, off + 4), rd32(seg, off + 6));
  }
  
-@@ -2861,7 +2990,7 @@ u32 u_DispatchMessage(u16 ss, u16 ap)
+@@ -2861,7 +2996,7 @@ u32 u_DispatchMessage(u16 ss, u16 ap)
  u32 u_UpdateWindow(u16 ss, u16 ap)
  {
      struct wnd *w = win_get(AW(0));
@@ -4513,7 +4519,7 @@ index 92f251a..1f080f5 100755
          win_send(w, WM_PAINT, 0, 0);
      return 0;
  }
-@@ -3116,8 +3245,12 @@ static u8 *load_icon(const char *name,u16 id,u16 *len,u16 *image_id)
+@@ -3116,8 +3251,12 @@ static u8 *load_icon(const char *name,u16 id,u16 *len,u16 *image_id)
      u16 glen, n, k, best = 0;
      int bestscore = -1;
      u8 *g = res_load(RT_GROUP_ICON, name, id, &glen), *img;
@@ -4527,7 +4533,7 @@ index 92f251a..1f080f5 100755
      n = glen >= 6 ? (u16)(g[4] | (g[5] << 8)) : 0;
      if(glen<6 || g[0] || g[1] || g[2]!=1 || g[3] || !n || n>(glen-6)/14){free(g);return 0;}
      for (k = 0; k < n && 6 + 14u * k + 14 <= glen; k++) {
-@@ -3673,7 +3806,7 @@ u32 u_MessageBox(u16 ss, u16 ap)
+@@ -3673,7 +3812,7 @@ u32 u_MessageBox(u16 ss, u16 ap)
      else
          strcpy(caption, "Error");
      fstrncpy_in(text, AW(8), AW(6), sizeof(text));
@@ -4536,7 +4542,7 @@ index 92f251a..1f080f5 100755
      return message_box(text, caption, AW(0));
  }
  
-@@ -4419,3 +4552,20 @@ u32 u_DlgDirSelect(u16 ss,u16 ap)
+@@ -4419,3 +4558,20 @@ u32 u_DlgDirSelect(u16 ss,u16 ap)
      if((!seg&&!off)||(u32)off+n+1>65536UL||((u32)seg<<4)+off+n+1>0x100000UL)return 0;
      fcopy_out(seg,off,text,n+1);return dir;
  }
@@ -4752,7 +4758,7 @@ index 97deda7..8e0b0a6 100644
   return 0;
  }
 diff --git a/tests/childtest.py b/tests/childtest.py
-index a60a331..335f3d9 100644
+index a60a331..c17d88f 100644
 --- a/tests/childtest.py
 +++ b/tests/childtest.py
 @@ -10,6 +10,8 @@ def func(name):
@@ -4782,16 +4788,16 @@ index a60a331..335f3d9 100644
  code+=func('win_alloc')+func('user_control_default')
  code+=(root/'src/winproc.c').read_text().replace('#include "wapi.h"','')
  code+=(root/'src/ownerbutton.c').read_text().replace('#include "wapi.h"','')
-@@ -244,6 +246,34 @@ static void drag_fixture(void)
+@@ -244,6 +246,41 @@ static void drag_fixture(void)
   for(i=1;i<5;i++){input_messages[i].msg=i==4?0x202:0x200;input_messages[i].x=i<=2?120:220;input_messages[i].y=40;}
   wr16(0x1000,10,HWND_BASE);wr16(0x1000,8,HWND_BASE+4);wr16(0x1000,6,1);wr16(0x1000,4,0x5678);wr16(0x1000,2,0x1234);wr16(0x1000,0,0x500);
  }
 +/* Model a Win16 child given focus before its first ShowWindow.
-+ * Nano-X still reports the root until the child's ancestors are mapped. */
++ * Nano-X may still report the root or another window under the pointer. */
 +static void late_focus(void)
 +{
 + unsigned i;
-+ for(i=0;i<8;i++){
++ for(i=0;i<12;i++){
 +  struct wnd *c;
 +  drag_fixture();
 +  c=&wins[1];
@@ -4806,10 +4812,17 @@ index a60a331..335f3d9 100644
 +  case 5: modal_block=1; break;
 +  case 6: c->cw=0; break;
 +  case 7: c->style|=WS_DISABLED; break;
++  case 8: nx_focus=wins[2].client; break;
++  case 9: wins[2].parent=0;nx_focus=wins[2].client; break;
++  case 10: nx_focus=wins[0].frame; break;
++  case 11: nx_focus=wins[2].frame;wins[0].style|=WS_DISABLED; break;
 +  }
 +  assert(!show_window(c,1));
 +  assert(c->visible);
-+  assert(nx_focus==(i==0?c->client:i==3?99:GR_ROOT_WINDOW_ID));
++  if(i==0||i==8||i==10)assert(nx_focus==c->client);
++  else if(i==9)assert(nx_focus==wins[2].client);
++  else if(i==11)assert(nx_focus==wins[2].frame);
++  else assert(nx_focus==(i==3?99:GR_ROOT_WINDOW_ID));
 +  assert(focus_hwnd==(i==4?wins[2].hwnd:c->hwnd));
 + }
 + focus_hwnd=0;nx_focus=GR_ROOT_WINDOW_ID;modal_block=0;
@@ -4817,7 +4830,7 @@ index a60a331..335f3d9 100644
  static void drag_protocol(void)
  {
   drag_fixture();drag_mode=4;assert(u_DragObject(0x1000,0)==0x12340002UL);
-@@ -337,8 +367,8 @@ int main(void){u16 id;int x,y;unsigned frame;
+@@ -337,8 +374,8 @@ int main(void){u16 id;int x,y;unsigned frame;
   assert(!u_CreateWindow(0x1000,0)&&nextid==frame&&!wins[3].used&&!wins[3].extra);fail_extra=0;
   setup(WS_CHILD,id,0,0,10,10);fail_frame=1;assert(!u_CreateWindow(0x1000,0));assert(!wins[3].used);fail_frame=0;assert(!wins[3].extra);
   fail_client=1;frame=nextid;assert(!u_CreateWindow(0x1000,0));assert(!wins[3].used&&destroyed[ndestroy-1]==frame);fail_client=0;assert(!wins[3].extra);
@@ -4828,7 +4841,7 @@ index a60a331..335f3d9 100644
   classes[0].menu[0]=0;
   setup(0,0,16,12,-32768,0);id=u_CreateWindow(0x1000,0);assert(win_get(id)->w==288&&win_get(id)->h==168);destroy_window(win_get(id));
   scr_w=640;scr_h=480;setup(0,0,16,12,-32768,0);id=u_CreateWindow(0x1000,0);assert(win_get(id)->w==624&&win_get(id)->h==448&&win_get(id)->x==16);destroy_window(win_get(id));
-@@ -589,6 +619,11 @@ int main(void){u16 id;int x,y;unsigned frame;
+@@ -589,6 +626,11 @@ int main(void){u16 id;int x,y;unsigned frame;
   end_veto=0;end_queries=end_notifications=0;
   if(!setjmp(session_jump)){u_ExitWindows(0x1000,0);abort();}
   assert(end_code==0x1234&&end_queries==2&&end_notifications==2&&end_result==1);
@@ -4840,7 +4853,7 @@ index a60a331..335f3d9 100644
   memset(wins,0,sizeof(wins));
   {
    u16 arg=0x1000, off=0x500, handle, data, i;
-@@ -643,6 +678,7 @@ int main(void){u16 id;int x,y;unsigned frame;
+@@ -643,6 +685,7 @@ int main(void){u16 id;int x,y;unsigned frame;
  
   }
   memset(wins,0,sizeof(wins));
