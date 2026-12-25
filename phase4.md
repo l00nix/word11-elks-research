@@ -92,6 +92,30 @@ I wrote an independent 8086 test program with five segments. Its fixed and movab
 
 W16 discovered both sizes, checked the handles, released the movable group and called the test program to read the entry segment. One demand load, intact guards and exit code 0 establish that this small example works. The example exercises the same restricted layout rules. Other self-loading Windows programs remain untested.
 
+### Build the five-segment test without Word
+
+Download [mini.py](probe/mini.py) and [mini.asm](probe/mini.asm) into the same folder. Run the following in an empty work directory with Python 3 and NASM available. The generator creates a new file in the current directory and refuses to overwrite it.
+
+```sh
+python3 /path/to/probe/mini.py
+python3 /path/to/probe/neinfo.py mini.exe
+```
+
+The second command uses the optional [header reader](probe/neinfo.py). I get 1,296 bytes, five segments, one module reference and the `custom loader` objection. Its exit status of 1 is expected for revision 107. The two host commands build and inspect the file. Running the loader checks requires experimental support beyond that revision.
+
+I used the same generator with `--reject` followed by one name per run. Each output uses the name of its test with an `.exe` extension. Keep the tests in a disposable guest.
+
+| Name | Single change |
+| --- | --- |
+| `mislen` | Request less space than the stored fixed code length |
+| `skip` | Omit the call to adjust entry points after reading the demanded code |
+| `kind` | Change the relocation type on an imported function |
+| `pointer` | Set the fetch callback just beyond the loader |
+| `overlap` | Give the two preload groups the same file start |
+| `trailer` | Declare enough relocations to run into the next segment |
+
+I compared all seven generated files byte for byte with the inputs from the [private loader checks](#checks-before-running-the-entry-point). No Word file is needed to build them.
+
 ## Updating an existing document
 
 I returned to the successful 636 KiB run with the 4,960-byte startup bank. I kept the original disk and continued on a copy. I used the same retail executable, W16 build, keyboard input and display server throughout. Each row begins with a new boot.
@@ -132,7 +156,7 @@ I verified each saved file after the second boot, including both failures. Each 
 
 ## Checks before running the entry point
 
-With a later 269,490-byte build I ran seven inputs from an independent test generator. The five-segment control completed its load and exited with code 0. Six single-change variants stopped before executing the application entry point. They covered inconsistent stored and allocated code lengths, a missing procedure callback, the wrong relocation type, a callback past the end of the loader, overlapping segments and a relocation table that ran into the next segment.
+With a later 269,490-byte build I ran seven inputs from an independent test generator. The five-segment control completed its load and exited with code 0. Six single-change variants stopped before executing the application entry point. They covered inconsistent stored and allocated code lengths, a missing call to adjust entry points, the wrong relocation type, a callback past the end of the loader, overlapping segments and a relocation table that ran into the next segment.
 
 Some checks happen during loader callbacks. The test checks the expected protocol. The loader can still execute arbitrary real-mode instructions. I use local, hash-checked programs in an offline guest.
 
