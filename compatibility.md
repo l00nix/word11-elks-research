@@ -159,3 +159,15 @@ The model supplies memory, guest file operations, a writable module header and a
 I added CPU memory access checks to the simulator. My first heap model had provided the requested data bytes without all the surrounding Windows heap records. The callback returned and the deferred bytes matched, yet I saw a write to low memory and another beyond the handle table. I discarded the first QEMU trial as evidence of success.
 
 I reserved space for the heap records on both sides of the two grouped reads, supplied the first movable handle and linked the end of the movable group to a reserved record. I repeated all three layouts, checking the stack segment and pointer on return, the file read destinations and CPU data accesses against the modeled regions. No out-of-range access was observed in these runs. I also compared the five code segments brought in by the grouped reads. Their 42,416 stored bytes matched after 227 fixups, in addition to the 812,856 deferred bytes above. This check excludes the loader itself and the automatic data segment.
+
+## Running the custom loader in ELKS
+
+![ELKS reports seven resident segments, 384 returns and a clean exit from the loader test.](images/p3guard.png)
+
+*QEMU 486 with 636 KiB conventional memory. Private experimental W16 based on revision 107. The executable in this test was the 899,472-byte local build. The test stopped before editor startup.*
+
+The actual startup procedure returned to W16 with 197 allocations and 791 address lookups. I verified the heap links and guard words. I then asked the application's loader for each deferred segment twice, clearing its handle-table entry between calls and keeping the first allocation reserved to force a different address. I checked the stack on each return. The procedure-entry handler made 32 adjustments across the two passes.
+
+I compared the guest memory with the reference build after applying ordinary relocations to the same target addresses. The five grouped and 192 deferred code segments accounted for **855,272 stored bytes and 2,190 relocation sites**. All matched. The two placements of each deferred segment gave identical contents. The 199 handles matched before and after the sweep. The staged executable also matched its input after shutdown.
+
+There are still stand-in addresses for calls the test never makes. The comparison excludes padding from the reference, the loader itself and automatic data. It says nothing yet about calling those addresses, paging while the editor runs or application shutdown. The test harness is private and specific to this build. Revision 107 still rejects self-loading executables.
