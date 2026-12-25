@@ -1,0 +1,7 @@
+# Publish only reviewed research notes and selected captures.
+*
+!/.gitignore
+!/README.md
+!/images/
+!/images/cga-browser.png
+!/images/loader-check.png
