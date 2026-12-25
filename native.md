@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–26 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -151,7 +151,7 @@ The smaller builds trade coverage for RAM. They omit selected graphics, dialog, 
 
 ## Experiment 18. First-run preferences and the window frame
 
-[Download the W16-only patch and read the build instructions](w16/README.md). The patch applies to dbb64cf and was checked against a clean tree. The eight independent runs in that guide matched their expected results on the 19 KiB heap build. The four original host suites, scrollbar and window lookup tests also passed during development.
+[Download the W16-only patch and read the build instructions](https://github.com/l00nix/word11-elks-research/tree/015be72/w16). The patch applies to dbb64cf and was checked against a clean tree. The eight independent runs in that guide matched their expected results on the 19 KiB heap build. The four original host suites, scrollbar and window lookup tests also passed during development.
 
 The application requested the keyboard conversion procedure VkKeyScan and looked up CreateWindowEx by name. I restored VkKeyScan in the reduced profile and added a limited CreateWindowEx handler. It uses the [Win16 USER signature](https://github.com/wine-mirror/wine/blob/master/dlls/user.exe16/user.exe16.spec#L414), and supports only the dialog-frame and no-parent-notify flags. The first-run path also needed system checkbox and button-corner images. W16 now draws simple monochrome versions. The checkbox sheet uses the [four-column, three-row layout described by Microsoft](https://learn.microsoft.com/en-us/windows/win32/menurc/using-menus).
 
@@ -169,7 +169,7 @@ The patch is a research snapshot for the documented profile. It does not include
 
 ## Experiment 19. Two paths through window creation
 
-These are follow-up trials **after** the published [Experiment 18 patch](w16/README.md). The test environment and invocation stayed the same. I changed the eviction order to rotate through eligible segments, invalidated the individual evicted entry in the handle table and kept more frequently used calls resident. Some memory layouts still stalled. In one run, sending keys to the original build left the screen unchanged while message dispatch repeated.
+These are follow-up trials **after** the published [Experiment 18 patch](https://github.com/l00nix/word11-elks-research/tree/015be72/w16). The test environment and invocation stayed the same. I changed the eviction order to rotate through eligible segments, invalidated the individual evicted entry in the handle table and kept more frequently used calls resident. Some memory layouts still stalled. In one run, sending keys to the original build left the screen unchanged while message dispatch repeated.
 
 **Original private build.** W16 checked the visibility of a window's ancestors for IsWindowVisible, but its message queue could select a child for painting even while its parent was hidden. I applied the ancestor check when selecting pending paints, leaving the invalid area available for a later redraw. With this change and a resident GetKeyState handler, the trace reached CreateCaret and stopped at GDI ordinal 64. Several changes went into this trial, so the trace does not isolate a single cause of the earlier stall.
 
@@ -222,7 +222,7 @@ page: release 3 at cff1
 page: load 2 at cff1 depth 1
 ```
 
-The five runs verify the independent probes on a physical machine. No Word files were copied to it. The next PPC measurement needs a running graphics server and a local-console test. HP keyboard, display and memory tests remain open. The public patch still corresponds to Experiment 18. The later graphics changes and the non-graphical test build remain experimental.
+The five runs verify the independent probes on a physical machine. No Word files were copied to it. The next PPC measurement needs a running graphics server and a local-console test. HP keyboard, display and memory tests remain open. The [published build guide](w16/README.md) now covers the subsequent graphics work.
 
 After testing, I removed the six staged files and the temporary directory. The PPC again reported 412 KiB free and a largest block of 321,664 bytes. Boot settings, network services and installed packages stayed unchanged.
 
@@ -268,3 +268,36 @@ The [keyboard probe](probe/keys.asm) creates one window and checks that WM_NCCRE
 ![QEMU with translated terminal input showing ab3 in the independent W16 test](images/keys.png)
 
 Both scancode and translated terminal input produced `ab3` and exit 0 under QEMU. The latter is useful for kernels without scancode support. This small program uses one resident code segment. It tests window creation and keyboard input independently of Word and does not exercise page eviction.
+
+## Experiment 25. Typing without high memory
+
+I reduced kernel allocations in **disposable QEMU guests only**. The ELKS boot settings were `buf=4 cache=4 task=12 file=48 inode=64 heap=32000 dmesg=0 xms=off`, one option per line. W16 kept its 19 KiB heap. The newer build kept font creation resident. I used `-P 6 -X` with the original private executable in both tests.
+
+| BIOS conventional memory | Nano-X keyboard | Free during meminfo | Largest block | Failed native bank loads |
+| --- | --- | ---: | ---: | ---: |
+| 639 KiB | Scancode | [404 KiB](images/tuned.png) | 387,312 bytes | 27 |
+| 636 KiB | Translated terminal | [401 KiB](images/ttymem.png) | 384,240 bytes | 103 |
+
+Both reached Document1, displayed `test` and advanced to column 5. The [639 KiB screen](images/lowtype.png) and the following 636 KiB screen show differences in the toolbar.
+
+![Original build under QEMU at 636 KiB with translated input. Document1 shows test at column 5.](images/ttytype.png)
+
+For the second test I changed the BIOS conventional-memory count before the boot sector ran. This approximates one constraint of the HP 200LX. The CPU is still a 486, and the display, keyboard controller, kernel and memory layout differ from the palmtop. Repeated failures to obtain W16 code banks can hide other errors. Neither run establishes a safe hardware configuration.
+
+## Experiment 26. Saving to a private disk
+
+The next runtime distinguishes F12 from F13 and recovers Ctrl-letter virtual keys from control characters on the scancode path. F12 entered Save As. I implemented the C-drive query through [SYSTEM.1](https://github.com/wine-mirror/wine/blob/master/dlls/system.drv16/system.drv16.spec), plus DOS transfer-area selection and [file searches](https://fd.lod.bz/rbil/interrup/dos_kernel/214e.html). Only one 8.3 search can be active, and each FindNext scans the directory again. This is suitable for a small, static test directory.
+
+I used the original private build, scancode input, `-P 10 -X` and the kernel settings from experiment 25 with `hma=kernel xms=on` replacing `xms=off`. Each VM used its own writable disk copy with networking disabled. After typing `test`, I pressed F12, entered `page`, pressed Enter and accepted the document summary.
+
+![Save File Name dialog before typing the filename](images/saveas.png)
+
+The title changed to PAGE.DOC. The trace showed two DOS writes and a close. Alt+F4 reached USER.2, the older [zero-argument exit API](https://github.com/wine-mirror/wine/blob/master/dlls/user.exe16/user.exe16.spec), and the diagnostic runtime stopped with code 13.
+
+![PAGE.DOC with test at column 5 after saving](images/saved.png)
+
+After logging back into ELKS I ran `sync` and listed the uppercase filename. The guest clock was unset.
+
+![ELKS listing of PAGE.DOC at 1711 bytes](images/docsize.png)
+
+Other runs with fewer code slots returned to login after the save dialog. The last traced call was PeekMessage. It does not establish the cause. A file on disk still needs to be reopened in a fresh session.

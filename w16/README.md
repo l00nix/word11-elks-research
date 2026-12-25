@@ -39,6 +39,8 @@ The tested combination uses `src/w16` as the runtime and `$CGA_OUT/nano-x` as it
 
 The offline VM used CGA, a 486 CPU, 8 MiB RAM, 639 KiB conventional memory, four buffers, `dmesg=0` and a single console login. The independent checks used `xms=off`. Visible typing in Word required the [high-memory profile](../native.md#experiment-22-what-changes-when-the-kernel-moves) with `hma=kernel xms=on` in these tests. This does not measure an 8086's speed.
 
+For experiment 23, start from the private application's directory on a disposable disk and set `export MODE=CGA`. The launch command was `exec w16 -e -t -P 10 -X winword.exe 2>log`. This replaces the shell to save memory. I typed synthetic first-run details in both fields, used Tab between fields, pressed Enter, waited for Document1 and typed `test`. Later experiments use a newer runtime.
+
 ## Independent checks
 
 From an empty directory on the host, run `python3 /path/to/probe/native.py` then `python3 /path/to/probe/extra.py` with NASM available. Copy the test executables to a writable directory in the disposable guest. Set `export MODE=CGA`. Redirect stderr with `2>log` on each invocation and use `cat log` after the graphics server exits.

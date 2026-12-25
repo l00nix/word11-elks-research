@@ -2,12 +2,12 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · The [original private build opened Document1](native.md#experiment-23-typing-in-document1) under QEMU. Four keystrokes produced `test` and advanced the status bar to column 5. Saving and reopening remain unverified.
+**25 December 2026** · In QEMU the original private build now [accepts text without high memory](native.md#experiment-25-typing-without-high-memory). A separate [Save As test](native.md#experiment-26-saving-to-a-private-disk) wrote a 1,711-byte document. The first exit attempt stopped at USER.2. Clean exit and reopening are under test.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | [Application frame](native.md#experiment-18-first-run-preferences-and-the-window-frame) | Fit nested code loads and graphics together |
-| QEMU, kernel in high memory | Document1 and visible typing | Save, exit and reopen |
+| QEMU, conventional memory | Visible typing with scancode and translated input | Reliable code bank loads, save and reopen |
+| QEMU, kernel in high memory | Document1, typing and a saved file | Clean exit and reopen |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
