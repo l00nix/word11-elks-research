@@ -135,3 +135,48 @@ I verified each saved file after the second boot, including both failures. Each 
 With a later 269,490-byte build I ran seven inputs from an independent test generator. The five-segment control completed its load and exited with code 0. Six single-change variants stopped before executing the application entry point. They covered inconsistent stored and allocated code lengths, a missing procedure callback, the wrong relocation type, a callback past the end of the loader, overlapping segments and a relocation table that ran into the next segment.
 
 Some checks happen during loader callbacks. The test checks the expected protocol. The loader can still execute arbitrary real-mode instructions. I use local, hash-checked programs in an offline guest.
+
+## Retail save and reopen at 620 KiB
+
+I completed both boots at **620 KiB of conventional memory with XMS off**. I used a 22 KiB kernel heap and a 14-page limit in the same private 269,490-byte runtime used for the seven loader checks. The page limit is a ceiling. W16 often had room for fewer pages.
+
+![ELKS reporting 620K of RAM, 22528 bytes of kernel heap and extended memory disabled](images/p4boot620.png)
+
+*QEMU 486, single console, no network adapter. ELKS reported an unchecked MINIX filesystem on the disposable test disk. I used a copy for the second boot and checked the files separately.*
+
+I selected the following settings on a disposable disk. Each setting was on its own line in the ELKS boot options. These are test conditions. I have not applied them to a PPC512 or HP 200LX.
+
+```text
+buf=4
+cache=4
+task=8
+file=32
+inode=32
+heap=22528
+dmesg=0
+xms=off
+```
+
+1. I checked the local retail executable and runtime hashes, booted ELKS and started the private real-mode W16 build with paging diagnostics and the self-loader enabled.
+2. I entered the four test lines, selected Save As with Alt-F then A, entered FOUR.DOC and waited for the summary before pressing Enter.
+3. I closed Word with Alt-F then X, checked exit code 0, ran sync and stopped the guest. I compared the document with the expected text, including spaces and CRLF pairs.
+4. I booted a copy, chose Open with Alt-F then O, entered FOUR.DOC and waited for the full document. I closed Word, synced again and compared the files.
+
+![Retail Word showing the FOUR.DOC summary dialog over four typed lines during the 620 KiB run](images/p4save620.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. The [reopened display](images/p3four.png) matched the earlier capture pixel for pixel.*
+
+The 1,717-byte file survived unchanged. Both sessions exited with code 0. W16 reported intact guards, with no failed bank loads or dropped messages. I verified the same application, runtime, server and launcher hashes on both disks.
+
+| Conventional memory | Kernel heap | Page limit | Save session | Reopen session |
+| --- | --- | --- | --- | --- |
+| 620 KiB | 18 KiB | 14 | 1,131 loads | Stopped on segment 193 |
+| 620 KiB | 20 KiB | 10 | 1,905 loads | Showed all four lines, stopped on exit at segment 193 |
+| 620 KiB | 22 KiB | 14 | 1,203 loads | 742 loads, exit 0 |
+| 620 KiB | 24 KiB | 10 | Stopped on segment 80 | No save |
+| 628 KiB | 24 KiB | 14 | 1,944 loads | 885 loads, exit 0 |
+| 636 KiB | 24 KiB | 14 | 893 loads | 518 loads, exit 0 |
+
+A clean rebuild produced the same W16 file byte for byte. Its SHA-256 is `2af7b3da805250efd1fab5f299b800555d9016cb6483d1bdd1b5df7b9711362a`. The four input files occupied 1,240,176 bytes before filesystem overhead, settings and documents. That includes the user's 899,408-byte retail executable. I have not distributed those files.
+
+**Repeatability limit.** On a third boot of a copy of the successful 620 KiB disk, I tried to open FOUR.DOC for editing. W16 stopped on segment 196 before I could type the change. Only four of fourteen pages were resident when it requested 7,652 bytes. The two-boot result is a demonstrated success under tight memory conditions. I do not yet have a reliable hardware configuration.

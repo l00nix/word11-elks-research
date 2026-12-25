@@ -4,7 +4,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **25 December 2026** · [Retail Word 1.1a saved, reopened, edited and reopened a four-line document across four QEMU boots](phase4.md#updating-an-existing-document). I used the unchanged 899,408-byte executable with a private experimental W16 build, 636 KiB of conventional memory and XMS off. All four sessions exited cleanly.
 
-[Phase 4](phase4.md) tests a common W16 build for self-loading and ordinary Win16 programs. [Phase 3 memory tests](compatibility.md#retail-save-and-reopen-with-xms-off) also reopened a saved document at 628 and 632 KiB. At 620 KiB, [saving succeeded and reopening failed](compatibility.md#a-smaller-w16-build-at-620-and-636-kib).
+[The original retail file also saved and reopened at 620 KiB](phase4.md#retail-save-and-reopen-at-620-kib) with a 22 KiB kernel heap and 14-page limit. The same W16 build passed at 628 and 636 KiB. A third boot at 620 KiB stopped during Open. Other settings failed while closing an already visible document.
 
 The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
 
