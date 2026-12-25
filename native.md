@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–55 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP remains untested.
+Experiments 11–20, 22–44 and 46–57 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -996,3 +996,40 @@ I repeated the 608 and 612 KiB tests with the high-contrast QEMU server for thes
 | ![Word says Document does not exist while page.doc is listed behind the alert.](images/alert608.png) | ![Word opens PAGE.DOC with test at the start of the first line.](images/open612.png) |
 
 I also repeated the full [mouse-free test](#experiment-50-edit-and-reopen-without-a-mouse) on a fresh 636 KiB disk with revision 107, using the high-contrast server. Both sessions returned 0 and the 1,711-byte document matched after reboot. There were no failed bank loads.
+
+## Experiment 56. Can we save disk reads?
+
+The compact W16 build releases idle code before allocating global blocks of 1,024 bytes or more. I tried removing just this early release from revision 107. The normal retries on allocation failure and the application's explicit compaction requests remained in place.
+
+In two instrumented runs with the same saved disk at 636 KiB, Open and Exit reloaded preloaded code 42 times with the current policy and 37 times without early release. Both reached the same peak of 22,192 bytes released. I also repeated the memory checks with separate builds without counters.
+
+| BIOS memory | Revision 107 | Without early release |
+| --- | --- | --- |
+| 612 KiB | Pass | Could not allocate 16,409 bytes, stop 14 |
+| 620 KiB | Pass | Returned 0 with two failed bank loads |
+| 628 KiB | Pass | Returned 0 with eight failed bank loads |
+| 632 KiB | Pass | Returned 0 with eight failed bank loads |
+| 636 KiB | Pass | Pass |
+
+The five fewer reloads in the instrumented run do not establish a speedup. Reload sizes vary, and this count excludes other reads. I kept the existing policy because it completed the test without failed bank loads at all five settings.
+
+### Rebuild check
+
+I applied the [published revision 107 patch](https://github.com/l00nix/word11-elks-research/blob/2952f27/w16/research.patch) to an empty work tree populated from W16 commit `dbb64cf4895885e20ee8c25616e02fdee000164c`. I compared the source, scripts and tests with the tested checkout. Using the same toolchain and Nano-X headers, the rebuilt runtime matched byte for byte. Both W16 executables had SHA-256 `47ea739adebfdf692913297ea1cc3bc3fa0ed81abb41b5cf83a0c2d04c6cc736`. The rebuilt tree passed the 16 host suites and the native bank checks.
+
+## Experiment 57. Four lines at 620 KiB
+
+I started from two copies of the same disk. Each held the one-word document saved at 636 KiB in [experiment 55](#experiment-55-releasing-idle-startup-code). I set one virtual machine to 620 KiB and the other to 636 KiB. Both used W16 revision 107, a translated keyboard, the high-contrast server and no mouse.
+
+I opened PAGE.DOC and left the caret before the original word `test`. I typed three lines, pressing Enter after each one, then typed `keyboard` and a space. For each disk I saved with Alt-F then S, exited, ran sync and booted a copy with the same memory setting.
+
+![The four lines in Word after a second boot at 620 KiB.](images/notes620.png)
+
+The last line combines newly typed text with the original word. Both reopened screens matched pixel for pixel. I also compared the 290 × 99 pixel text area before exit with the same area after reboot in each run.
+
+| QEMU memory | Before edit | After Save | After reboot | Edit and reopen exits |
+| --- | ---: | ---: | --- | --- |
+| 620 KiB | 1,711 bytes | 2,048 bytes | Identical to its saved copy | 0 and 0 |
+| 636 KiB | 1,711 bytes | 2,048 bytes | Identical to its saved copy | 0 and 0 |
+
+All four sessions completed without dropped messages or failed bank loads. I compared the runtime, server and application on each disk with the local inputs. The initial document was created at 636 KiB. The result at 620 KiB covers opening, editing, saving and reopening that existing document.

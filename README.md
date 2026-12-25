@@ -2,20 +2,20 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word saved and reopened an edit without a mouse in QEMU](native.md#experiment-50-edit-and-reopen-without-a-mouse). Both sessions exited cleanly with zero dropped messages or failed W16 bank loads. The [physical PPC512 now accepts keyboard input in a W16 window](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
+**25 December 2026** · [Word edited, saved and reopened four lines in QEMU at 620 and 636 KiB](native.md#experiment-57-four-lines-at-620-kib). All four sessions exited cleanly with no dropped messages or failed W16 bank loads. The [physical PPC512 now accepts keyboard input in a W16 window](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [keyboard-only edit at 636 KiB](native.md#experiment-50-edit-and-reopen-without-a-mouse) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and reload cost |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
-| HP 200LX | [Resident shell tested in QEMU](native.md#experiment-52-can-the-console-shell-stay-running) | Physical keyboard, LCD, memory and Word |
+| HP 200LX | Network adapter confirmed. [Resident shell tested in QEMU](native.md#experiment-52-can-the-console-shell-stay-running) | Physical keyboard, LCD, memory and Word |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 remaining imports](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Word for Windows 1.1a displaying the four-line document in QEMU after a fresh boot](images/contrast.png)
+![Word for Windows 1.1a showing four lines after reboot in QEMU with 620 KiB of conventional memory](images/notes620.png)
 
-*[Four-line edit after reboot](native.md#experiment-42-correcting-text-after-a-reboot) on a QEMU 486 with 636 KiB conventional memory, monochrome CGA, translated keyboard input and W16 research revision 89. The [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) shows how the same page looked before the display change.*
+*QEMU 486, 620 KiB conventional memory, W16 research revision 107, translated keyboard, no mouse. The starting file came from a 636 KiB guest. The [earlier four-line edit](native.md#experiment-42-correcting-text-after-a-reboot) and [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out) show the display change.*
 
 **Memory tests** · [Releasing idle startup code](native.md#experiment-55-releasing-idle-startup-code) let QEMU reopen a saved file at ten tested memory settings from 612 to 636 KiB. The 608 KiB run failed even though the document remained intact.
 
