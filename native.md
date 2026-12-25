@@ -246,3 +246,25 @@ Run `meminfo -mf` before starting W16. These are snapshots with the shell and me
 ![ELKS reports the first unsupported GDI.349 call after creating a child window](images/mapper.png)
 
 The next trial implemented GDI.349, SetMapperFlags. The display context now stores the requested aspect-ratio preference, rejects unknown bits and returns the previous value. W16 still offers one raster aspect. See the [Win16 calling convention](https://github.com/wine-mirror/wine/blob/master/dlls/gdi.exe16/gdi.exe16.spec) and [Microsoft's description of the flags](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setmapperflags). Both builds went on to draw text and rectangles before returning to the ELKS login screen unexpectedly. The last traced PatBlt call returned success. The cause of the subsequent exit remains under investigation.
+
+## Experiment 23. Typing in Document1
+
+The exit after PatBlt came from a divide exception. W16 painted a ruler child while its parent was hidden. Checking the visibility of the full parent chain before immediate painting in MoveWindow and UpdateWindow got past that fault.
+
+The next failure came while a scrollbar was being created. A request for a system bitmap returned a null handle. The experimental runtime now generates monochrome arrow and button bitmaps on demand and has room for 28 bitmap handles, up from 16. I also added input polling through GetInputState.
+
+**Original private build.** I used the high-memory profile from experiment 22, a 19 KiB W16 heap, a region-enabled scancode Nano-X server and the experimental options `-P 10 -X`. After entering synthetic first-run details with Tab and Enter, I waited for Document1 and sent four individual keys. The [result](images/typing.png) shows `test` and column 5. I checked the executable in the test directory byte for byte against the original local build.
+
+**Modified private build.** A separate run bypassed the first-run prompt using private test preferences. The same graphics and memory profile produced the following result.
+
+![Modified private build under QEMU showing elks in Document1 at column 5](images/modified.png)
+
+Both runs show text entry. Parts of the toolbar and first-run fields still draw incorrectly. The trace also records failures to load W16's own code banks. With conventional memory alone, the modified build stopped trying to load segment 193 (7,306 bytes). A visible document on a 486 with high memory leaves the main hardware question open.
+
+## Experiment 24. Isolating the keyboard
+
+The [keyboard probe](probe/keys.asm) creates one window and checks that WM_NCCREATE precedes WM_CREATE. From an empty host directory, run `python3 /path/to/probe/keys.py` with NASM installed. Copy the resulting keys.exe to the disposable guest and run `w16 -t -P 2 -X keys.exe 2>log` with the experiment 23 runtime. Type `ab3`, check the display and press `q`. Inspect the exit status in the log.
+
+![QEMU with translated terminal input showing ab3 in the independent W16 test](images/keys.png)
+
+Both scancode and translated terminal input produced `ab3` and exit 0 under QEMU. The latter is useful for kernels without scancode support. This small program uses one resident code segment. It tests window creation and keyboard input independently of Word and does not exercise page eviction.

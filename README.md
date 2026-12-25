@@ -2,20 +2,20 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · The original private build reached its first-run dialog and [received key events under QEMU](native.md#experiment-22-what-changes-when-the-kernel-moves). **No verified document edit, save or reopen yet.**
+**25 December 2026** · The [original private build opened Document1](native.md#experiment-23-typing-in-document1) under QEMU. Four keystrokes produced `test` and advanced the status bar to column 5. Saving and reopening remain unverified.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
 | QEMU, conventional memory | [Application frame](native.md#experiment-18-first-run-preferences-and-the-window-frame) | Fit nested code loads and graphics together |
-| QEMU, kernel in high memory | First-run dialog, Tab and key dispatch | Visible typing and stable document window |
+| QEMU, kernel in high memory | Document1 and visible typing | Save, exit and reopen |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
 [Experiment 18 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![QEMU monochrome CGA capture showing the Word menu bar, busy cursor and part of the status line](images/frame.png)
+![Microsoft Word for Windows 1.1a showing test in Document1 at column 5](images/typing.png)
 
-*First application frame with the original private build and the experimental W16 runtime. The busy cursor remained. This run did not reach a usable document.*
+*QEMU 486, 8 MiB, ELKS kernel in high memory, monochrome CGA and experimental W16. The physical machines have different memory limits.*
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 
