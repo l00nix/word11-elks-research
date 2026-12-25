@@ -2,13 +2,15 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [I saved, reopened, edited and reopened a four-line document across four QEMU boots at 620 KiB](phase4.md#four-boots-at-620-kib). I used the original 899,408-byte retail executable unchanged, a private 269,278-byte W16 build, a 20 KiB kernel heap and XMS off. All four sessions exited cleanly. Two fresh repeats stopped on the first Open.
+**25 December 2026** · [Three fresh trials at 620 KiB each passed four QEMU boots](phase4.md#three-fresh-trials-with-the-reduced-shell). I used the original 899,408-byte Word for Windows 1.1a executable unchanged. In each trial I saved four lines, reopened the document, added five characters and reopened the edit. All 12 sessions exited cleanly. [Two more trials with just 1 MiB of guest RAM](phase4.md#all-reduced-shell-four-boot-trials) passed at 620 and 636 KiB.
 
-![Word for Windows 1.1a showing the edited four-line document on boot 4 at 620 KiB](images/p4edit620.png)
+![Word for Windows 1.1a displaying the edited FOUR.DOC after the fourth boot](images/p4edit.png)
 
-*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. [Before editing](images/p3four.png) · [Four boots at 636 KiB with the earlier 268,834-byte runtime](phase4.md#updating-an-existing-document) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. All three fourth-boot screenshots were byte-identical to this [earlier 636 KiB capture](phase4.md#updating-an-existing-document). [Earlier Phase 3 example before editing, 636 KiB](images/p3four.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
-I also [kept a small shell running through the four boots](phase4.md#can-word-return-to-the-console) at 620 and 636 KiB and [launched Word twice in one boot](phase4.md#a-second-launch-without-rebooting). The [independent loader test](phase4.md#build-the-five-segment-test-without-word) and [read-only header check](phase4.md#inspect-a-local-executable-without-running-it) can be tried without Word.
+I used a private 269,278-byte W16 build and [kept a reduced shell running](phase4.md#can-word-return-to-the-console). The [normal test launcher](phase4.md#four-boots-at-620-kib) completed one of three trials at the same memory limit. I also found [a failure on the ordinary loading path](phase4.md#checking-both-loading-paths-again). A separate [second launch without rebooting](phase4.md#removing-extended-ram-from-the-test) failed on exit in the 1 MiB guest.
+
+You can [build and inspect my five-segment test](phase4.md#build-the-five-segment-test-without-word) without Word. Running the self-loading test and reproducing the retail trials require an unpublished W16 build.
 
 The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
 

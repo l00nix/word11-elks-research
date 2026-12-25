@@ -2,7 +2,7 @@
 
 I want to run an unchanged, locally supplied Word for Windows 1.1a executable and keep W16 usable with ordinary Win16 programs. [Phase 3](compatibility.md) proved that a private runtime tailored to a single file could save and reopen a short document. That runtime knew the file name, length, segment numbers and allocation sizes in advance.
 
-These are private development builds. The [published revision 107](w16/README.md) still rejects self-loading programs. I have not changed the stable ELKS installations or made a Word package.
+For the latest result, see [three fresh trials with the reduced shell](#three-fresh-trials-with-the-reduced-shell). These are private development builds. The [published revision 107](w16/README.md) still rejects self-loading programs. I have not changed the stable ELKS installations or made a Word package.
 
 ## Control run
 
@@ -94,7 +94,7 @@ W16 discovered both sizes, checked the handles, released the movable group and c
 
 ### Build the five-segment test without Word
 
-Download [mini.py](probe/mini.py) and [mini.asm](probe/mini.asm) into the same folder. Run the following in an empty work directory with Python 3 and NASM available. The generator creates a new file in the current directory and refuses to overwrite it.
+Download [mini.py](probe/mini.py), [mini.asm](probe/mini.asm) and the optional [neinfo.py](probe/neinfo.py) into the same folder. Run the following in an empty work directory with Python 3 and NASM available. The generator creates a new file in the current directory and refuses to overwrite it.
 
 ```sh
 python3 /path/to/probe/mini.py
@@ -258,7 +258,7 @@ I took one saved disk from a failed reopen trial and checked that all six starti
 | As soon as the blank window matched the reference | 2 of 3 | 2 of 3 | Segment 80 during Open |
 | After another 20 seconds | 3 of 3 | 2 of 3 | Segment 193 while closing |
 
-The 1,717-byte document remained identical on every disk. I then tried the extra delay on three fresh disks. All three saved. Two stopped at segment 196 during Open. One opened the file and closed cleanly. I have no evidence that a fixed delay makes this reliable.
+The 1,717-byte document remained identical on every disk. I then tried the extra delay on three fresh disks. All three saved. Two stopped at segment 196 during Open. One opened the file and closed cleanly. I continued that trial on a third boot. The edit reached disk but Word stopped at segment 193 on exit. I have no evidence that a fixed delay makes this reliable.
 
 ### How much memory is enough?
 
@@ -349,3 +349,42 @@ The ordinary executable made W16 reload the code that reads and relocates pages.
 I tried moving the ordinary relocation routines to another bank. The linker detected a direct reference between two banks that can be unloaded, so I discarded that arrangement. Instead, I moved the custom startup code alongside the settings routines. That left a 7,328-byte bank to reload for ordinary programs. The other bank grew from 3,696 to 9,072 bytes.
 
 The resulting 269,334-byte W16 build opened the original failed disk's document on a copy, displayed the entire expected screen and exited 0. The file stayed byte-identical. A second build matched byte for byte. I verified the five-segment exercise, the six rejection tests, the keyboard checks and the default rejection of retail Word. This single successful recovery does not establish that the change works for both loaders under memory pressure.
+
+On a fresh disk I ran the same 269,334-byte build with the ordinary museum executable at 636 KiB. I saved a new 1,715-byte document, closed Word, rebooted a copy and reopened it. Both sessions exited 0 and the document remained byte-identical.
+
+The new bank arrangement still failed a retail regression test. With the 269,334-byte build at 636 KiB, Word saved and closed but stopped at segment 80 during the next launch. At 620 KiB with the reduced shell, the first save also succeeded. The next run reported a failed 7,712-byte W16 bank allocation and stopped at segment 193. Both documents still contained the original 1,713 bytes. I am keeping this build out of the hardware trial.
+
+## Three fresh trials with the reduced shell
+
+My best retail result uses the **private 269,278-byte W16 build**. Each row below starts with a new disk, including the [first reduced-shell trial](#reopening-an-edit-with-the-shell-still-running). All three used 8 MiB of QEMU guest RAM, a 620 KiB conventional limit, XMS off, a 20 KiB kernel heap and a 14-page limit. I kept a 16,720-byte shell as process 1 and ran the launcher as a child.
+
+| Trial | Save | Reopen | Edit and save | Reopen edit | Clean exits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1,477 loads | 737 | 1,198 | 766 | 4/4 |
+| 2 | 1,385 loads | 744 | 1,182 | 753 | 4/4 |
+| 3 | 1,327 loads | 751 | 1,241 | 759 | 4/4 |
+
+I checked all 12 disks against the same retail executable, W16, Nano-X and launcher. On each trial FOUR.DOC stayed at 1,713 bytes across boots 1 and 2. The edited file stayed at 2,048 bytes across boots 3 and 4. I compared bytes and the displayed text, checked the guards, and found no failed bank loads or dropped messages. Each final screen was identical to this earlier capture.
+
+![The four-line document with the five-character prefix after reopening, matching all three trials](images/p4edit.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. The same 69 characters appeared after each fourth boot.*
+
+The launch method matters when comparing the results. The normal test launcher with the same build and 620 KiB limit completed one of three cycles with a 20 KiB kernel heap and two of three with an 18 KiB kernel heap. I kept the [six single-open timing checks](#does-waiting-help) and [two launches in one boot](#a-second-launch-without-rebooting) separate from these counts. The trials do not establish which change in memory placement or timing caused the difference.
+
+### All reduced-shell four-boot trials
+
+I also completed boots 3 and 4 of the [1 MiB tests](#removing-extended-ram-from-the-test). The 620 KiB guest made 1,236 and 787 loads. The 636 KiB guest made 727 and 561. Each reopened its own edited 2,048-byte file unchanged.
+
+| QEMU guest RAM | Conventional limit | Kernel heap | W16 bytes | Complete cycles / attempted | Clean exits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8 MiB | 620 KiB | 20 KiB | 269,278 | 3/3 | 12/12 |
+| 8 MiB | 636 KiB | 24 KiB | 269,278 | 1/1 | 4/4 |
+| 1 MiB | 620 KiB | 20 KiB | 269,278 | 1/1 | 4/4 |
+| 1 MiB | 636 KiB | 24 KiB | 269,278 | 1/1 | 4/4 |
+
+The first row is the three trials above. Every row used the same private W16 file, unchanged retail input, reduced parent shell and 14-page ceiling. These six successes apply to the four-boot test in QEMU. They do not include the separate 1 MiB second-launch failure or the 269,334-byte experimental build.
+
+### What still needs a physical test?
+
+I need to verify Alt-F on the PPC512, check the HP 200LX keyboard and display, and measure memory from each local console. The QEMU tests used a 486. They cannot establish the speed, keyboard handling or available memory on either target. I will keep the experimental runtime isolated from the standard W16 installation. The [private EPT test](README.md#hardware-and-installation-plan) comes after the hardware checks and uses a copy of Word supplied locally by its owner.
