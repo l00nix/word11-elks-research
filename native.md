@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–34 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–35 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -457,7 +457,7 @@ The two test builds differ in resident layout as well as bank size. To keep the 
 
 ## Experiment 33. A separate multiline EDIT bank
 
-[Revision 77](w16/README.md) restores the control removed in experiment 32. W16 loads it in a separate 7,776-byte bank. Opening a document can now request the 11,360-byte file bank without bringing in the multiline control. The four W16 banks are independent of the demand-loaded application segments.
+[Revision 77](https://github.com/l00nix/word11-elks-research/tree/cddfd1b/w16) restores the control removed in experiment 32. W16 loads it in a separate 7,776-byte bank. Opening a document can now request the 11,360-byte file bank without bringing in the multiline control. The four W16 banks are independent of the demand-loaded application segments.
 
 ### Can the control survive a callback?
 
@@ -499,3 +499,36 @@ After exiting, I ran `sync`, stopped QEMU and booted a copy of the disk. I opene
 The file grew from 1,711 to 2,048 bytes. The copies after Save and after the final exit were identical. I checked the three executable files on both disks against their original local builds. Both sessions exited with code 0. W16 logged no failed bank loads during the edit and 23 during the reopen.
 
 The edit exposed an unimplemented [DOS drive-locality query, INT 21h AX=4409h](https://fd.lod.bz/rbil/interrup/dos_kernel/214409.html). Word continued after W16 returned an error. The round trip therefore demonstrates one usable Save path even though this DOS call still failed in revision 77.
+
+## Experiment 35. A smaller bank for dialog boxes
+
+Revision 78 split the 14,416-byte general bank into 7,696 bytes of general APIs and 6,736 bytes for message boxes and help. This slightly increased the total. The advantage is that W16 can allocate either piece separately. [Revision 79](w16/README.md) also implements the [DOS drive query](https://fd.lod.bz/rbil/interrup/dos_kernel/214409.html) from experiment 34. W16 reports the default drive and its virtual C drive as local, with direct block access unavailable. It returns error 15 for an absent drive.
+
+### Independent checks
+
+The [extended API test](probe/apis.asm) stopped at check 32 on revision 77 and passed on 79. It checks the drive number in BL, the result flags, the error for an absent drive and the older handle query. The [multiline test](probe/edit.asm) now opens a message box after destroying the controls. Pressing Enter returned OK and the test exited with code 0 on both keyboards.
+
+![The independent W16 test displays Two lines verified. Press Enter.](images/modal.png)
+
+I compared the five packaged W16 banks with the linked image. All matched. The host ran 99 bank-loader cases and nine other suites. All eight QEMU loader and API tests gave their expected results, including the deliberately refused cases.
+
+### Short document
+
+With both fonts, the smaller servers and reduced ELKS tables, I repeated the four-letter save, exit, reboot, open and exit sequence. Each row is one pair of sessions.
+
+| Revision | BIOS memory and input | Failed bank loads, save / reopen | File size | Exit codes |
+| --- | --- | ---: | ---: | --- |
+| 78 | 636 KiB translated | 0 / 0 | 1,711 bytes | 0 / 0 |
+| 78 | 639 KiB scancodes | 0 / 0 | 1,711 bytes | 0 / 0 |
+| 79 | 636 KiB translated | 0 / 0 | 1,711 bytes | 0 / 0 |
+| 79 | 639 KiB scancodes | 0 / 0 | 1,711 bytes | 0 / 0 |
+
+The first F12 still raised a low-memory warning. After dismissal and a retry, the saves completed. The saved file stayed identical across each reboot and all three executable files matched their build outputs. Both revision 79 reopen screens matched the [earlier capture](images/reopen.png) pixel for pixel.
+
+### Longer edit
+
+I copied the same 636 KiB disk used to start experiment 34 and changed just W16 to revision 79. Word reopened the short document. After I typed the two lines and tried to save, the screen stayed here through repeated attempts to dismiss the warning.
+
+![Word displays the two lines behind a low-memory warning on the 636 KiB QEMU guest](images/lowedit.png)
+
+I stopped the guest without a clean exit. The file on disk was byte for byte the original 1,711-byte file. W16 had logged zero failed bank loads. That counter alone cannot predict whether Word will save. This run did not establish that Word reached the new DOS handler.

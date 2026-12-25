@@ -143,6 +143,17 @@ jnz .good
 mov ax,0x4c14
 int 0x21
 .good:
+; Enter a separate modal bank after the two controls have gone away.
+push word [hwnd]
+farptr 400
+farptr title
+pushval 0
+user 1
+cmp ax,1
+je .ok
+mov ax,0x4c15
+int 0x21
+.ok:
 mov ax,0x4c00
 int 0x21
 

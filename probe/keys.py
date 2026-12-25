@@ -36,7 +36,8 @@ image[156:165] = b'\x04USER\x03GDI'
 if edit:
     pack_into('<H', image, 64+16, 4096)  # local heap for the edit buffer
     data = [(112,b'EditTest'), (128,b'W16 multiline check'),
-            (160,b'Read back A and B. Quit with q'), (275,b'EDIT')]
+            (160,b'Read back A and B. Quit with q'), (275,b'EDIT'),
+            (400,b'Two lines verified. Press Enter.')]
 else:
     data = [(112,b'KeyCheck'), (128,b'W16 input check'),
             (160,b'Type a b 3 without spaces then q'), (224,b'Input: ')]

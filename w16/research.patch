@@ -1,5 +1,5 @@
 diff --git a/scripts/elf2w16ne.py b/scripts/elf2w16ne.py
-index 1beb53e..b846aa9 100644
+index 1beb53e..ab414eb 100644
 --- a/scripts/elf2w16ne.py
 +++ b/scripts/elf2w16ne.py
 @@ -12,12 +12,12 @@ def name(h):return names[h[0]:names.index(0,h[0])].decode()
@@ -7,17 +7,17 @@ index 1beb53e..b846aa9 100644
   need(h[4]+h[5]<=len(b),'section exceeds ELF file')
   return bytes(h[5]) if h[1]==8 else b[h[4]:h[4]+h[5]]
 -sec={name(h):h for h in sections};required={'.text','.fartext','.bitmap','.data','.bss','.rel.dyn'};allowed=required|{'.sharedconst','.nativeovl','.nativeasset','.nativedoc'}
-+sec={name(h):h for h in sections};required={'.text','.fartext','.bitmap','.data','.bss','.rel.dyn'};allowed=required|{'.sharedconst','.nativeovl','.nativeasset','.nativedoc','.nativeedit'}
++sec={name(h):h for h in sections};required={'.text','.fartext','.bitmap','.data','.bss','.rel.dyn'};allowed=required|{'.sharedconst','.nativeovl','.nativeasset','.nativedoc','.nativeedit','.nativemodal'}
  for h in sections:
   need(not(h[2]&2 and h[5]) or name(h) in allowed,'unhandled allocated section '+name(h))
  for nm in required:need(sum(name(h)==nm for h in sections)==1,'missing or duplicate '+nm)
  need(sum(name(h)=='.sharedconst' for h in sections)<=1,'duplicate shared constant section')
 -need(all(sum(name(h)==nm for h in sections)<=1 for nm in ('.nativeovl','.nativeasset','.nativedoc')),'duplicate native cold section')
-+need(all(sum(name(h)==nm for h in sections)<=1 for nm in ('.nativeovl','.nativeasset','.nativedoc','.nativeedit')),'duplicate native cold section')
++need(all(sum(name(h)==nm for h in sections)<=1 for nm in ('.nativeovl','.nativeasset','.nativedoc','.nativeedit','.nativemodal')),'duplicate native cold section')
  for h in sections:need(h[1] not in (4,9) or not h[5] or name(h)=='.rel.dyn','unhandled relocation section '+name(h))
  code=[sec[x] for x in ['.text','.fartext','.bitmap']];d=sec['.data'];z=sec['.bss']
  need(d[3]+d[5]==z[3],'non-contiguous near data/BSS')
-@@ -40,6 +40,11 @@ if doc_section:need(doc,'empty native document bank')
+@@ -40,6 +40,16 @@ if doc_section:need(doc,'empty native document bank')
  if doc:
   need(asset and not(doc_section[2]&1) and doc_section[3]==0x80000,'invalid third native bank')
   groups.append(doc_section)
@@ -26,31 +26,45 @@ index 1beb53e..b846aa9 100644
 +if edit:
 + need(doc and not(edit_section[2]&1) and edit_section[3]==0x90000,'invalid fourth native bank')
 + groups.append(edit_section)
++modal_section=sec.get('.nativemodal');modal=bool(modal_section and modal_section[5])
++if modal_section:need(modal,'empty native modal bank')
++if modal:
++ need(edit and not(modal_section[2]&1) and modal_section[3]==0xa0000,'invalid fifth native bank')
++ groups.append(modal_section)
  blobs=[bytearray(contents(h)) for h in groups];bases=[h[3] for h in groups]
  minimum=[len(x) for x in blobs];minimum[3]+=z[5];heap=int(sys.argv[3],0) if len(sys.argv)>3 else 0x2800;stack=0x1800
  need(0<heap<=0xfff0 and heap%16==0,'invalid near heap size')
-@@ -49,7 +54,7 @@ for i in range(len(groups)):
+@@ -49,7 +59,7 @@ for i in range(len(groups)):
  need(minimum[3]+heap+stack+1024<=0xfff0,'near data/heap/stack/argv budget exceeded')
  need(code[0][3]<=entry<code[0][3]+code[0][5],'entry outside first code group')
  data_segment_references=0
 -fix=[[] for _ in blobs];seen=set();ovfix=[];assetfix=[];docfix=[];r=sec['.rel.dyn'];need(r[1]==9 and r[9]==8 and r[5]%8==0,'bad relocation section')
-+fix=[[] for _ in blobs];seen=set();ovfix=[];assetfix=[];docfix=[];editfix=[];r=sec['.rel.dyn'];need(r[1]==9 and r[9]==8 and r[5]%8==0,'bad relocation section')
++fix=[[] for _ in blobs];seen=set();ovfix=[];assetfix=[];docfix=[];editfix=[];modalfix=[];r=sec['.rel.dyn'];need(r[1]==9 and r[9]==8 and r[5]%8==0,'bad relocation section')
  for at in range(r[4],r[4]+r[5],8):
   address,info=s.unpack_from('<II',b,at);need(info==48,'unsupported dynamic relocation '+str(info))
   places=[i for i,base in enumerate(bases) if base<=address and address+2<=base+len(blobs[i])]
-@@ -61,9 +66,9 @@ for at in range(r[4],r[4]+r[5],8):
+@@ -61,9 +71,9 @@ for at in range(r[4],r[4]+r[5],8):
    if target==bases[3]:data_segment_references+=1
    fix[i].append(s.pack('<BBHBBH',2,0,place,bases.index(target)+1,0,0))
   else:
 -  need((overlay and i==resident_count) or (asset and i==resident_count+1) or (doc and i==resident_count+2),'unexpected nonresident relocation')
-+  need((overlay and i==resident_count) or (asset and i==resident_count+1) or (doc and i==resident_count+2) or (edit and i==resident_count+3),'unexpected nonresident relocation')
++  need((overlay and i==resident_count) or (asset and i==resident_count+1) or (doc and i==resident_count+2) or (edit and i==resident_count+3) or (modal and i==resident_count+4),'unexpected nonresident relocation')
    need(bases.index(target)<resident_count or bases.index(target)==i,'cold bank relocation directly references another unloaded bank')
 -  (ovfix if i==resident_count else assetfix if i==resident_count+1 else docfix).append(s.pack('<HBB',place,bases.index(target)+1,0))
-+  (ovfix,assetfix,docfix,editfix)[i-resident_count].append(s.pack('<HBB',place,bases.index(target)+1,0))
++  (ovfix,assetfix,docfix,editfix,modalfix)[i-resident_count].append(s.pack('<HBB',place,bases.index(target)+1,0))
   s.pack_into('<H',blobs[i],place,0xffff)
  # Sharing native text is enabled only when no absolute DS selector occurs.
  # Keep every normal relocation above; incompatible images still run privately.
-@@ -149,6 +154,13 @@ if overlay:
+@@ -104,6 +114,8 @@ if overlay:
+  def group_payload(index,records,headername,prefix,metaname):
+   import re
+   header=(Path(__file__).resolve().parents[1]/'src'/headername).read_text()
++  if not modal and headername=='nativeovl-entries.h':
++   header+=(Path(__file__).resolve().parents[1]/'src/nativeovl-modal-entries.h').read_text()
+   pairs=re.findall(r'^OVL_(?:ENTRY|TYPED)\(([A-Za-z0-9_]+), ('+prefix+r'[A-Za-z0-9_]+)(?:, [0-9]+)?\)$',header,re.M)
+   need(0<len(pairs)<=128 and len(pairs)==len(set(pairs)),'cold API entry definitions invalid')
+   entries=[]
+@@ -149,6 +161,20 @@ if overlay:
    payload=group_payload(count+2,docfix,'nativeovl-doc-entries.h','w16_doc_',b'w16_native_doc')
    image+=payload
    print('Native document bank:',len(blobs[count+2]),'bytes,',len(docfix),'relocations, stored outside resident NE segments')
@@ -61,14 +75,32 @@ index 1beb53e..b846aa9 100644
 +  payload=group_payload(count+3,editfix,'nativeovl-edit-entries.h','w16_edit_',b'w16_native_edit')
 +  image+=payload
 +  print('Native editor bank:',len(blobs[count+3]),'bytes,',len(editfix),'relocations, stored outside resident NE segments')
++ if modal:
++  need(grouped and b'w16_native_modal' in symbols and len(modalfix)<=768 and len(blobs[count+4])+len(modalfix)*4<=0xfff0,'invalid native modal bank metadata or extent')
++  places5=sorted(s.unpack_from('<H',record)[0] for record in modalfix)
++  need(all(y>=x+2 for x,y in zip(places5,places5[1:])),'overlapping modal relocation words')
++  payload=group_payload(count+4,modalfix,'nativeovl-modal-entries.h','w16_overlay_',b'w16_native_modal')
++  image+=payload
++  print('Native modal bank:',len(blobs[count+4]),'bytes,',len(modalfix),'relocations, stored outside resident NE segments')
  s.pack_into('<HH',image,2,len(image)%512,(len(image)+511)//512)
  out=Path(sys.argv[2]);out.write_bytes(image);out.chmod(0o755)
  print('NE code:',minimum[:3],'data/BSS:',len(blobs[3]),z[5],'fixups:',[len(x) for x in fix[:count]],'heap/stack:',heap,stack,'shared constants:',minimum[4:count])
 diff --git a/scripts/nativeovl-sections.py b/scripts/nativeovl-sections.py
-index b863131..0b6855d 100644
+index b863131..3f6a6f8 100644
 --- a/scripts/nativeovl-sections.py
 +++ b/scripts/nativeovl-sections.py
-@@ -53,11 +53,11 @@ def rename(path,mode=2):
+@@ -38,7 +38,10 @@ def rename(path,mode=2):
+     sections=[s.unpack_from('<10I',b,off+i*esz) for i in range(n)]
+     h=sections[st];pool=b[h[4]:h[4]+h[5]]
+     defs=(Path(__file__).resolve().parents[1]/'src/nativeovl-entries.h').read_text()
++    modal_defs=(Path(__file__).resolve().parents[1]/'src/nativeovl-modal-entries.h').read_text()
++    modal_names=set(re.findall(r'^OVL_ENTRY\([A-Za-z_0-9]+, (w16_overlay_[A-Za-z_0-9]+), [0-9]+\)$',modal_defs,re.M))
+     names=set(re.findall(r'^OVL_ENTRY\([A-Za-z_0-9]+, (w16_overlay_[A-Za-z_0-9]+), [0-9]+\)$',defs,re.M))
++    if mode!=4:names.update(modal_names)
+     if not names:raise ValueError('cold entry definitions missing')
+     assets=set()
+     if mode>=3:
+@@ -53,24 +56,31 @@ def rename(path,mode=2):
      doc_helpers={'kernel':('profile_int','profile_string','private_ini','write_settings'),
                   'ansistr':('case30','case_string30','alpha30','codepage_string'),
                   'files':('new_handle','access_mode','transfer')}
@@ -78,30 +110,38 @@ index b863131..0b6855d 100644
      for h in sections:
          name=pool[h[0]:pool.index(0,h[0])].decode()
 -        if name.startswith(('.nativecold.','.nativeasset.','.nativedoc.')):
-+        if name.startswith(('.nativecold.','.nativeasset.','.nativedoc.','.nativeedit.')):
++        if name.startswith(('.nativecold.','.nativeasset.','.nativedoc.','.nativeedit.','.nativemodal.')):
              raise ValueError('already transformed input: '+str(path))
          if path.stem in WHOLE and (name.startswith('.fartext.') or name.startswith('.farrodata.') or name in ('.fartext','.farrodata')):
              match=True
-@@ -67,10 +67,11 @@ def rename(path,mode=2):
+         else:
+             match=any(name.startswith('.fartext.s.'+fn+'.') for fn in names|set(HELPERS.get(path.stem,())))
++        modal=False
++        if mode==4:
++            modal=any(name.startswith('.fartext.s.'+fn+'.') for fn in modal_names)
++            if path.stem in ('user','dlgtmpl','shell') and match:
++                modal=True
++                match=False
+         asset=mode>=3 and any(name.startswith('.fartext.s.'+fn+'.') for fn in assets|set(ASSET_HELPERS.get(path.stem,())))
          doc=mode==4 and (
              (path.stem in doc_whole and (name.startswith(('.fartext.','.farrodata.')) or name in ('.fartext','.farrodata'))) or
              any(name.startswith('.fartext.s.'+fn+'.') for fn in docs|set(doc_helpers.get(path.stem,()))))
 -        if sum((bool(match),bool(asset),bool(doc)))>1:raise ValueError('multiply selected cold section: '+name)
 -        if not(match or asset or doc):continue
 +        editor=mode==4 and path.stem=='editmulti' and name.startswith(('.fartext','.farrodata'))
-+        if sum((bool(match),bool(asset),bool(doc),bool(editor)))>1:raise ValueError('multiply selected cold section: '+name)
-+        if not(match or asset or doc or editor):continue
++        if sum((bool(match),bool(asset),bool(doc),bool(editor),bool(modal)))>1:raise ValueError('multiply selected cold section: '+name)
++        if not(match or asset or doc or editor or modal):continue
          if h[1]!=1 or h[2]&1 or not h[2]&2:raise ValueError('unexpected cold section flags: '+name)
 -        namespace='.nativedoc' if doc else '.nativeasset' if asset else '.nativecold'
-+        namespace='.nativeedit' if editor else '.nativedoc' if doc else '.nativeasset' if asset else '.nativecold'
++        namespace='.nativemodal' if modal else '.nativeedit' if editor else '.nativedoc' if doc else '.nativeasset' if asset else '.nativecold'
          if name.endswith(('!','$','&')):piece.setdefault((namespace,name[:-1]),set()).add(name[-1])
          selected.append((name,namespace))
      if any(edges!={'!','$','&'} for edges in piece.values()):raise ValueError('incomplete IA16 section markers in '+str(path))
 diff --git a/scripts/w16-ne-layout.py b/scripts/w16-ne-layout.py
-index 3517821..5ddef93 100644
+index 3517821..4fa1b95 100644
 --- a/scripts/w16-ne-layout.py
 +++ b/scripts/w16-ne-layout.py
-@@ -96,6 +96,12 @@ if mode==4:
+@@ -96,6 +96,18 @@ if mode==4:
     KEEP(*(".nativedoc.*&"))
     . = ALIGN(0x10);
   }
@@ -111,16 +151,23 @@ index 3517821..5ddef93 100644
 +   KEEP(*(".nativeedit.*&"))
 +   . = ALIGN(0x10);
 + }
++ .nativemodal 0xa0000 : {
++   KEEP(*(".nativemodal.*!"))
++   KEEP(*(".nativemodal.*$" ".nativemodal.*[^&]"))
++   KEEP(*(".nativemodal.*&"))
++   . = ALIGN(0x10);
++ }
  """
  anchor='\n\t.rel.dyn :'
  if tail.count(anchor)!=1:raise SystemExit('unexpected relocation section')
-@@ -108,3 +114,4 @@ if overlay: print('ASSERT (SIZEOF (.nativeovl) <= 0xfff0, "W16 native overlay ex
+@@ -108,3 +120,5 @@ if overlay: print('ASSERT (SIZEOF (.nativeovl) <= 0xfff0, "W16 native overlay ex
  if mode>=3: print('ASSERT (SIZEOF (.nativeasset) <= 0xfff0, "W16 native asset overlay exceeds ELKS limit");')
  
  if mode==4: print('ASSERT (SIZEOF (.nativedoc) <= 0xfff0, "W16 native document overlay exceeds ELKS limit");')
 +if mode==4: print('ASSERT (SIZEOF (.nativeedit) <= 0xfff0, "W16 native editor overlay exceeds ELKS limit");')
++if mode==4: print('ASSERT (SIZEOF (.nativemodal) <= 0xfff0, "W16 native modal overlay exceeds ELKS limit");')
 diff --git a/src/Makefile b/src/Makefile
-index 17d733b..b22919c 100755
+index 17d733b..ca3fb99 100755
 --- a/src/Makefile
 +++ b/src/Makefile
 @@ -23,6 +23,8 @@ OBJS    = shell.o legacy.o main.o ne.o api.o mem.o kernel.o localheap.o files.o
@@ -132,12 +179,14 @@ index 17d733b..b22919c 100755
  W16_NATIVE_OVL ?= 0
  CFLAGS += -DW16_NATIVE_OVL=$(W16_NATIVE_OVL)
  ifneq ($(filter 1 2,$(W16_NATIVE_OVL)),)
-@@ -33,11 +35,11 @@ OBJS += nativeovl_multi.o
+@@ -32,12 +34,12 @@ ifneq ($(filter 3 4,$(W16_NATIVE_OVL)),)
+ OBJS += nativeovl_multi.o
  endif
  $(OBJS) $(addprefix .ro/,$(OBJS)): .rm-nativeovl
- nativeovl.o .ro/nativeovl.o: nativeovl-entries.h
+-nativeovl.o .ro/nativeovl.o: nativeovl-entries.h
 -nativeovl_multi.o .ro/nativeovl_multi.o: nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
-+nativeovl_multi.o .ro/nativeovl_multi.o: nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
++nativeovl.o .ro/nativeovl.o: nativeovl-entries.h nativeovl-modal-entries.h
++nativeovl_multi.o .ro/nativeovl_multi.o: nativeovl-entries.h nativeovl-modal-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
  .PHONY: force-nativeovl
  .rm-nativeovl: force-nativeovl
 -	@if test "$$(cat $@ 2>/dev/null)" != "$(W16_NATIVE_OVL)"; then \
@@ -157,6 +206,15 @@ index 17d733b..b22919c 100755
  $(OBJS) $(addprefix .ro/,$(OBJS)): .rm-entry
  .PHONY: force-rm-entry
  .rm-entry: force-rm-entry
+@@ -168,7 +173,7 @@ rasterfont-data.h: $(MWDIR)/src/fonts/compiled/winFreeSansSerif11x13.c ../script
+ 	mv $@.tmp $@
+ 
+ # Native NE layout, derived from the IA16 medium-model linker layout.
+-w16-ne.ld: w16-medium.ld ../scripts/w16-ne-layout.py nativeovl-entries.h nativeovl-asset-entries.h .rm-nativeovl
++w16-ne.ld: w16-medium.ld ../scripts/w16-ne-layout.py nativeovl-entries.h nativeovl-modal-entries.h nativeovl-asset-entries.h .rm-nativeovl
+ 	python3 ../scripts/w16-ne-layout.py $< $(W16_NATIVE_OVL) > $@.tmp
+ 	mv $@.tmp $@
+ 
 @@ -190,12 +195,17 @@ int21route-probe: int21.o int21-route.o thunk.o mem.o w16-ne.ld
  # Default runtime: private task data, lazy UI storage and a shared read-only bank.
  # Keep these objects separate from the small native routing probe above.
@@ -172,7 +230,7 @@ index 17d733b..b22919c 100755
  $(RO_OBJS): CFLAGS += -ffunction-sections
  ifneq ($(filter 2 3 4,$(W16_NATIVE_OVL)),)
 -$(RO_OBJS): ../scripts/nativeovl-sections.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
-+$(RO_OBJS): ../scripts/nativeovl-sections.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
++$(RO_OBJS): ../scripts/nativeovl-sections.py nativeovl-entries.h nativeovl-modal-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
  endif
  .ro/%.o: %.c w16.h wapi.h api-slots.h int21.h launch.h taskimage.h polygon.h rasterfont-data.h
  	mkdir -p .ro
@@ -189,7 +247,7 @@ index 17d733b..b22919c 100755
  	ia16-elf-ld.gold -m i386elks --gc-sections --defsym=_heap=$(W16_NE_HEAP) --defsym=_stack=0x1800 \
  	-T w16-ne.ld -Map ../build/w16-ro.map -o $@ "$$ne_crt" $(RO_OBJS) $(NANOX_LIB) "$$ne_gcc" "$$ne_libc" "$$ne_gcc"
 -w16-ro.ne: w16-ro.elf ../scripts/elf2w16ne.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h
-+w16-ro.ne: w16-ro.elf ../scripts/elf2w16ne.py nativeovl-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
++w16-ro.ne: w16-ro.elf ../scripts/elf2w16ne.py nativeovl-entries.h nativeovl-modal-entries.h nativeovl-asset-entries.h nativeovl-doc-entries.h nativeovl-edit-entries.h
  	python3 ../scripts/elf2w16ne.py $< $@ $(W16_NE_HEAP)
  
  .PHONY: check-shared-rodata
@@ -1804,7 +1862,7 @@ index 600a629..4913b5e 100644
 + global_free(h);
  }
 diff --git a/src/kernel.c b/src/kernel.c
-index 96f5dce..dc3c4cb 100755
+index 96f5dce..5766cb6 100755
 --- a/src/kernel.c
 +++ b/src/kernel.c
 @@ -22,6 +22,7 @@
@@ -1979,12 +2037,27 @@ index 96f5dce..dc3c4cb 100755
      case 0x25:                  /* set vector: recorded, never installed in the real IVT */
          for (i = 0; i < nvtab && vtab[i].vec != al; i++)
              ;
-@@ -892,6 +975,6 @@ void W16_CDECL w16_int21_dispatch(void)
+@@ -839,6 +922,14 @@ void W16_CDECL w16_int21_dispatch(void)
+     }
+     case 0x44: {               /* DOS device info, read-only subfunction */
+         u16 info,error;
++        if(al==9){
++            /* DOS 3.1+ block-device locality. BL=0 is the default drive.
++             * Only virtual C: exists. Local and no direct block I/O. */
++            u16 drive=rd16(ss,f+R_BX)&255u;
++            if(!drive||drive==3)wr16(ss,f+R_DX,0x0200);
++            else{wr16(ss,f+R_AX,15);fl|=1;}
++            break;
++        }
+         if(al)goto unsupported;
+         error=files_device_info(rd16(ss,f+R_BX),&info);
+         if(error){wr16(ss,f+R_AX,error);fl|=1;}
+@@ -892,6 +983,6 @@ void W16_CDECL w16_int21_dispatch(void)
      /* AH=0Eh preserves carry but is not a failed DOS operation. */
      if((fl&1)&&ah!=0x0e)
          files_record_dos_error(rd16(ss,f+R_AX),
 -            ah==0x3b||ah==0x41||ah==0x43||ah==0x47||ah==0x56?2:1);
-+            ah==0x3b||ah==0x41||ah==0x43||ah==0x47||ah==0x4e||ah==0x4f||ah==0x56?2:1);
++            ah==0x3b||ah==0x41||ah==0x43||ax==0x4409||ah==0x47||ah==0x4e||ah==0x4f||ah==0x56?2:1);
      wr16(ss, f + R_FL, fl);
  }
 diff --git a/src/main.c b/src/main.c
@@ -2465,7 +2538,7 @@ index 0000000..ae1d812
 +OVL_TYPED(editmulti_click, w16_edit_editmulti_click)
 +OVL_TYPED(editmulti_message, w16_edit_editmulti_message)
 diff --git a/src/nativeovl-entries.h b/src/nativeovl-entries.h
-index 9c7aca6..7930179 100644
+index 9c7aca6..e838989 100644
 --- a/src/nativeovl-entries.h
 +++ b/src/nativeovl-entries.h
 @@ -1,5 +1,4 @@
@@ -2504,7 +2577,7 @@ index 9c7aca6..7930179 100644
  OVL_ENTRY(u_ChangeMenu, w16_overlay_u_ChangeMenu, 0)
  OVL_ENTRY(u_GetClipboardOwner, w16_overlay_u_GetClipboardOwner, 0)
  OVL_ENTRY(u_OpenClipboard, w16_overlay_u_OpenClipboard, 0)
-@@ -46,14 +34,6 @@ OVL_ENTRY(u_IsClipboardFormatAvailable, w16_overlay_u_IsClipboardFormatAvailable
+@@ -46,14 +34,7 @@ OVL_ENTRY(u_IsClipboardFormatAvailable, w16_overlay_u_IsClipboardFormatAvailable
  OVL_ENTRY(u_GetPriorityClipboardFormat, w16_overlay_u_GetPriorityClipboardFormat, 65535)
  OVL_ENTRY(u_RegisterClipboardFormat, w16_overlay_u_RegisterClipboardFormat, 0)
  OVL_ENTRY(u_GetClipboardFormatName, w16_overlay_u_GetClipboardFormatName, 0)
@@ -2514,13 +2587,25 @@ index 9c7aca6..7930179 100644
 -OVL_ENTRY(u_DialogBoxIndirect, w16_overlay_u_DialogBoxIndirect, 65535)
 -OVL_ENTRY(u_DialogBox, w16_overlay_u_DialogBox, 65535)
 -OVL_ENTRY(u_CreateDialog, w16_overlay_u_CreateDialog, 0)
- OVL_ENTRY(u_MessageBox, w16_overlay_u_MessageBox, 0)
+-OVL_ENTRY(u_MessageBox, w16_overlay_u_MessageBox, 0)
 -OVL_ENTRY(u_IsDialogMessage, w16_overlay_u_IsDialogMessage, 0)
 -OVL_ENTRY(u_DlgDirList, w16_overlay_u_DlgDirList, 0)
 -OVL_ENTRY(u_DlgDirSelect, w16_overlay_u_DlgDirSelect, 0)
- OVL_ENTRY(u_WinHelp, w16_overlay_u_WinHelp, 0)
+-OVL_ENTRY(u_WinHelp, w16_overlay_u_WinHelp, 0)
++#if W16_NATIVE_OVL != 4
++#include "nativeovl-modal-entries.h"
++#endif
+diff --git a/src/nativeovl-modal-entries.h b/src/nativeovl-modal-entries.h
+new file mode 100644
+index 0000000..1c78d2e
+--- /dev/null
++++ b/src/nativeovl-modal-entries.h
+@@ -0,0 +1,3 @@
++/* Load modal dialogs separately from geometry and mapping. */
++OVL_ENTRY(u_MessageBox, w16_overlay_u_MessageBox, 0)
++OVL_ENTRY(u_WinHelp, w16_overlay_u_WinHelp, 0)
 diff --git a/src/nativeovl_multi.c b/src/nativeovl_multi.c
-index 3c335f0..81063c5 100644
+index 3c335f0..503a29a 100644
 --- a/src/nativeovl_multi.c
 +++ b/src/nativeovl_multi.c
 @@ -1,6 +1,6 @@
@@ -2532,17 +2617,33 @@ index 3c335f0..81063c5 100644
  #include <unistd.h>
  #include <fcntl.h>
  #include <errno.h>
-@@ -11,7 +11,8 @@
+@@ -11,7 +11,9 @@
  #define OVL_MAX_FIX 768
  #if W16_NATIVE_OVL == 4
  #include "wapi.h"
 -#define OVL_BANKS 3
-+#define OVL_BANKS 4
++#define OVL_BANKS 5
 +#define EDIT_BANK 3
++#define MODAL_BANK 4
  #else
  #define OVL_BANKS 2
  #endif
-@@ -30,28 +31,53 @@ enum asset_entry {
+@@ -21,6 +23,14 @@ enum general_entry {
+ #undef OVL_ENTRY
+     GENERAL_COUNT
+ };
++#if W16_NATIVE_OVL == 4
++enum modal_entry {
++#define OVL_ENTRY(api,symbol,fail) MODAL_##api,
++#include "nativeovl-modal-entries.h"
++#undef OVL_ENTRY
++    MODAL_COUNT
++};
++#endif
+ enum asset_entry {
+ #define OVL_ENTRY(api,symbol,fail) ASSET_##api,
+ #include "nativeovl-asset-entries.h"
+@@ -30,28 +40,56 @@ enum asset_entry {
  #if W16_NATIVE_OVL == 4
  enum doc_entry {
  #define OVL_ENTRY(api,symbol,fail) DOC_##api,
@@ -2575,6 +2676,9 @@ index 3c335f0..81063c5 100644
 +struct edit_meta {struct native_header h;u16 entry[EDIT_COUNT];u32 crc;};
 +typedef char edit_meta_size[(sizeof(struct edit_meta)==12+2*EDIT_COUNT)?1:-1];
 +volatile struct edit_meta w16_native_edit={{0xfeedfaceUL,0xffff,0xffff},{[0 ... EDIT_COUNT-1]=0xffff},0xdeadbeefUL};
++struct modal_meta {struct native_header h;u16 entry[MODAL_COUNT];u32 crc;};
++typedef char modal_meta_size[(sizeof(struct modal_meta)==12+2*MODAL_COUNT)?1:-1];
++volatile struct modal_meta w16_native_modal={{0xfeedfaceUL,0xffff,0xffff},{[0 ... MODAL_COUNT-1]=0xffff},0xdeadbeefUL};
  #endif
  static char overlay_path[128];
  static u16 overlay_segments[OVL_BANKS];
@@ -2599,7 +2703,7 @@ index 3c335f0..81063c5 100644
  extern int W16_CDECL w16_thunk_init(void);
  extern int main(int,char **);
  extern u32 g_BitBlt(u16,u16);
-@@ -99,7 +125,8 @@ static u16 bank_selector(u8 target,u16 seg,unsigned active)
+@@ -99,7 +137,8 @@ static u16 bank_selector(u8 target,u16 seg,unsigned active)
  
  static int load_bank(unsigned active)
  {
@@ -2609,7 +2713,7 @@ index 3c335f0..81063c5 100644
      u16 seg=0,n,i,j,off,end,pos,place,previous=0;
      unsigned long total,crc=0xffffffffUL,fileoff,expected_crc;
      int fd=-1,got,k;
-@@ -110,7 +137,7 @@ static int load_bank(unsigned active)
+@@ -110,7 +149,7 @@ static int load_bank(unsigned active)
      if(overlay_segments[active])return 0;
      if(active==0){meta=&w16_native_group.h;entries=w16_native_group.entry;
          expected_crc=w16_native_group.crc;count=GENERAL_COUNT;}
@@ -2618,16 +2722,18 @@ index 3c335f0..81063c5 100644
      else if(active==1){meta=&w16_native_assets.h;
  #else
      else{meta=&w16_native_assets.h;
-@@ -120,6 +147,8 @@ static int load_bank(unsigned active)
+@@ -120,6 +159,10 @@ static int load_bank(unsigned active)
  #if W16_NATIVE_OVL == 4
      else if(active==2){meta=&w16_native_doc.h;entries=w16_native_doc.entry;
          expected_crc=w16_native_doc.crc;count=DOC_COUNT;}
-+    else{meta=&w16_native_edit.h;entries=w16_native_edit.entry;
++    else if(active==EDIT_BANK){meta=&w16_native_edit.h;entries=w16_native_edit.entry;
 +        expected_crc=w16_native_edit.crc;count=EDIT_COUNT;}
++    else{meta=&w16_native_modal.h;entries=w16_native_modal.entry;
++        expected_crc=w16_native_modal.crc;count=MODAL_COUNT;}
  #endif
      bytes=meta->bytes;nfix=meta->nfix;fileoff=meta->fileoff;
      if(w16_pm||!overlay_path[0]||!bytes||nfix>OVL_MAX_FIX||!count||count>128)goto failed;
-@@ -134,12 +163,22 @@ static int load_bank(unsigned active)
+@@ -134,12 +177,22 @@ static int load_bank(unsigned active)
      }
      total=(u32)bytes+(u32)nfix*4;
      if(total>0xfff0UL||fileoff<256||fileoff>0x7fffffffUL-total)goto failed;
@@ -2652,7 +2758,7 @@ index 3c335f0..81063c5 100644
          pos=0;
          while(pos<n){
              got=read(fd,buf+pos,n-pos);
-@@ -151,29 +190,35 @@ static int load_bank(unsigned active)
+@@ -151,29 +204,35 @@ static int load_bank(unsigned active)
              crc^=buf[i];
              for(k=0;k<8;k++)crc=(crc>>1)^((crc&1)?0xedb88320UL:0);
          }
@@ -2702,7 +2808,29 @@ index 3c335f0..81063c5 100644
      return -1;
  }
  
-@@ -233,7 +278,17 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
+@@ -200,7 +259,9 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
+     if(bank==0){
+         if(id>=GENERAL_COUNT)return fail;
+         /* The existing HELP_QUIT path needs no dialog. */
++#if W16_NATIVE_OVL != 4
+         if(id==GENERAL_u_WinHelp&&rd16(ss,ap+4)==2)return 1;
++#endif
+         entries=w16_native_group.entry;
+     }else if(bank==1){
+         if(id>=ASSET_COUNT)return fail;
+@@ -209,6 +270,11 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
+         entries=w16_native_assets.entry;
+     }
+ #if W16_NATIVE_OVL == 4
++    else if(bank==MODAL_BANK){
++        if(id>=MODAL_COUNT)return fail;
++        if(id==MODAL_u_WinHelp&&rd16(ss,ap+4)==2)return 1;
++        entries=w16_native_modal.entry;
++    }
+     else if(bank==2){if(id>=DOC_COUNT)return fail;entries=w16_native_doc.entry;}
+ #endif
+     else return fail;
+@@ -233,59 +299,100 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
          return fail;
      }
      handler=(api_fn)(((u32)overlay_segments[bank]<<16)|entries[id]);
@@ -2720,7 +2848,17 @@ index 3c335f0..81063c5 100644
  }
  #define OVL_ENTRY(api,symbol,fail) \
      u32 api(u16 ss,u16 ap){return overlay_call(0,GENERAL_##api,ss,ap,fail);}
-@@ -245,47 +300,72 @@ static u32 overlay_call(unsigned bank,unsigned id,u16 ss,u16 ap,u16 fail)
+ #include "nativeovl-entries.h"
+ #undef OVL_ENTRY
++#if W16_NATIVE_OVL == 4
++#define OVL_ENTRY(api,symbol,fail) \
++    u32 api(u16 ss,u16 ap){return overlay_call(MODAL_BANK,MODAL_##api,ss,ap,fail);}
++#include "nativeovl-modal-entries.h"
++#undef OVL_ENTRY
++#endif
+ #define OVL_ENTRY(api,symbol,fail) \
+     u32 api(u16 ss,u16 ap){return overlay_call(1,ASSET_##api,ss,ap,fail);}
+ #include "nativeovl-asset-entries.h"
  #undef OVL_ENTRY
  
  #if W16_NATIVE_OVL == 4
@@ -4087,10 +4225,10 @@ index 28cc7ea..1b4b3b9 100644
      fix=alloc(0,33);assert(fix && global_pointer(fix,&ptr)&&ptr==((u32)fix<<16));
 diff --git a/tests/nativebanktest.py b/tests/nativebanktest.py
 new file mode 100644
-index 0000000..651c2d3
+index 0000000..f7e7cac
 --- /dev/null
 +++ b/tests/nativebanktest.py
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,195 @@
 +#!/usr/bin/env python3
 +"""Exercise W16's native bank loader with synthetic bytes and a mock ELKS allocator.
 +
@@ -4126,24 +4264,27 @@ index 0000000..651c2d3
 +typedef uint32_t u32;
 +#define W16_NATIVE_OVL 4
 +#define W16_PAGER 1
-+#define OVL_BANKS 4
++#define OVL_BANKS 5
++#define EDIT_BANK 3
 +#define OVL_MAX_FIX 768
 +#define GENERAL_COUNT 2
 +#define ASSET_COUNT 2
 +#define DOC_COUNT 2
 +#define EDIT_COUNT 2
++#define MODAL_COUNT 2
 +#define O_RDONLY 0
 +#define FSEG(s) seg_##s
 +enum { seg_w16_thunk_init=0x1111,seg_main=0x2222,seg_g_BitBlt=0x3333,
 +       seg_api_table=0x5555,SELF=0x7777,FD=23 };
 +static u16 w16_get_ds(void){return 0x4444;}
 +struct native_header {u32 fileoff;u16 bytes,nfix;};
-+static struct meta {struct native_header h;u16 entry[2];u32 crc;} banks[4];
++static struct meta {struct native_header h;u16 entry[2];u32 crc;} banks[5];
 +#define w16_native_group banks[0]
 +#define w16_native_assets banks[1]
 +#define w16_native_doc banks[2]
 +#define w16_native_edit banks[3]
-+static u16 overlay_segments[4];
++#define w16_native_modal banks[4]
++static u16 overlay_segments[5];
 +static const char overlay_path[]="fixture";
 +static int w16_pm,opt_trace,page_limit=10;
 +static unsigned active,size,cursor,length,opens,attempts,freed,reads,patched;
@@ -4224,7 +4365,7 @@ index 0000000..651c2d3
 +        if(mode("late")||mode("io")||mode("placeholder"))assert(patched==32);
 +        if(mode("crc"))assert(patched==count&&cursor==length);
 +    }
-+    for(unsigned i=0;i<4;i++)if(i!=active)assert(!overlay_segments[i]);
++    for(unsigned i=0;i<5;i++)if(i!=active)assert(!overlay_segments[i]);
 +    return 0;
 +}
 +"""
@@ -4257,7 +4398,7 @@ index 0000000..651c2d3
 +            assert result.stdout == code
 +        tests += 1
 +
-+    for bank in range(4):
++    for bank in range(5):
 +        for size in (127, 128, 129, 255, 256, 257):
 +            check(size, [], bank)
 +            check(size, [(0, 1, 0), (size-2, 6+bank, 0)], bank)
@@ -4284,18 +4425,28 @@ index 0000000..651c2d3
 +        check(257, first+[last], fault='late')
 +    print(f'{tests} streamed bank loader cases passed')
 diff --git a/tests/nativeovltest.py b/tests/nativeovltest.py
-index 56cf9b1..f6910b1 100644
+index 56cf9b1..8a3cacf 100644
 --- a/tests/nativeovltest.py
 +++ b/tests/nativeovltest.py
-@@ -23,6 +23,7 @@ def inspect(elf, ne):
+@@ -23,6 +23,8 @@ def inspect(elf, ne):
      order=('.text','.fartext','.bitmap','.data','.sharedconst','.nativeovl')
      if '.nativeasset' in sects:order+=('.nativeasset',)
      if '.nativedoc' in sects:order+=('.nativedoc',)
 +    if '.nativeedit' in sects:order+=('.nativeedit',)
++    if '.nativemodal' in sects:order+=('.nativemodal',)
      banks=[sects[k] for k in order];bases=[h[3] for h in banks]
      assert bases==[i*0x10000 for i in range(1,len(order)+1)]
      codes=[bytearray(data(h)) for h in banks[5:]];fixes=[[] for _ in codes];seen=set()
-@@ -85,9 +86,12 @@ def inspect(elf, ne):
+@@ -60,6 +62,8 @@ def inspect(elf, ne):
+         import re
+         code=codes[index];records=fixes[index]
+         header=(Path(__file__).resolve().parents[1]/'src'/headerfile).read_text()
++        if len(banks)<10 and headerfile=='nativeovl-entries.h':
++            header+=(Path(__file__).resolve().parents[1]/'src/nativeovl-modal-entries.h').read_text()
+         pairs=re.findall(r'^OVL_(?:ENTRY|TYPED)\(([A-Za-z0-9_]+), ('+prefix+r'[A-Za-z0-9_]+)(?:, [0-9]+)?\)$',header,re.M)
+         assert pairs and len(pairs)==len(set(pairs))
+         meta,size=syms[metasym];assert size==12+2*len(pairs)
+@@ -85,9 +89,15 @@ def inspect(elf, ne):
          if len(banks)>=7:
              result.append(group(1,'nativeovl-asset-entries.h','w16_asset_','w16_native_assets'))
              nextoff+=result[-1][1]+4*result[-1][2]
@@ -4303,8 +4454,11 @@ index 56cf9b1..f6910b1 100644
 +        if len(banks)>=8:
              result.append(group(2,'nativeovl-doc-entries.h','w16_doc_','w16_native_doc'))
              nextoff+=result[-1][1]+4*result[-1][2]
-+        if len(banks)==9:
++        if len(banks)>=9:
 +            result.append(group(3,'nativeovl-edit-entries.h','w16_edit_','w16_native_edit'))
++            nextoff+=result[-1][1]+4*result[-1][2]
++        if len(banks)==10:
++            result.append(group(4,'nativeovl-modal-entries.h','w16_overlay_','w16_native_modal'))
 +            nextoff+=result[-1][1]+4*result[-1][2]
      else:
          assert len(banks)==6

@@ -118,5 +118,46 @@ test ax,ax
 check nz,29
 cmp sp,[32]
 check e,30
+; IOCTL drive locality uses BL, not the full handle in BX.
+mov bx,0xab00
+mov ax,0x4409
+mov dx,0xffff
+stc
+int 0x21
+check nc,32
+cmp dx,0x0200
+check e,33
+mov bx,3
+mov dx,0xffff
+mov ax,0x4409
+stc
+int 0x21
+check nc,34
+cmp dx,0x0200
+check e,35
+mov bx,1
+mov dx,0x5678
+mov ax,0x4409
+clc
+int 0x21
+check c,36
+cmp ax,15
+check e,37
+cmp dx,0x5678
+check e,38
+xor bx,bx
+mov ax,0x5900
+int 0x21
+cmp ax,15
+check e,39
+cmp ch,2
+check e,40
+; Existing handle query on stdout must still work.
+mov bx,1
+mov ax,0x4400
+int 0x21
+check nc,41
+cmp dx,0x0082
+check e,42
 mov ax,0x4c00
 int 0x21
