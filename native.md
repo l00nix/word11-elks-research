@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–42 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–43 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -706,3 +706,22 @@ The host brush test decoded 86,450,962 pattern pixels across the original copy t
 | ![The first line starts with w17field.](images/typo.png) | ![The first line now reads w16 field notes from qemu. All three other lines are intact.](images/correct.png) |
 
 The corrected screen before Save and the reopened screen matched pixel for pixel. The document changed from the previous version and stayed at 2,048 bytes. Its contents matched byte for byte across the last reboot and exit. Both runs returned code 0 with no failed bank loads. The screenshots here are from QEMU.
+
+## Experiment 43. Four document tests on revision 95
+
+I applied the [public W16 patch](w16/README.md) to a clean checkout of the pinned upstream revision and rebuilt with the same compiler and dependencies. The resulting W16 executable matched the tested 257,490-byte file byte for byte. Its SHA-256 was `809df9f01f72c31c9631ff5f2d342ce0e9b75537f9ccefa4a09c0614c1c28702`.
+
+I used the [private document test](w16/README.md#private-document-test) with the stable launcher, both fonts, reduced kernel tables and high memory disabled. Each row below represents a separate test with a fresh QEMU boot between Save and Open. The two-line edits began on copies of the short documents saved under revision 89, with W16 replaced by revision 95.
+
+| Conventional memory and keyboard | Task | Reopened text | Bytes | Failed bank loads across both sessions |
+| --- | --- | --- | ---: | ---: |
+| 636 KiB translated | New document, F12 | [test](images/reopen.png) | 1,711 | 0 |
+| 639 KiB scancodes | New document, F12 | [test](images/reopen.png) | 1,711 | 0 |
+| 636 KiB translated | Insert two lines, Alt+F then S | [Both lines](images/again.png) | 2,048 | 0 |
+| 639 KiB scancodes | Insert two lines, Shift+F12 | [Both lines](images/again.png) | 2,048 | 0 |
+
+I compared the full reopened screens to the linked captures. Each matched exactly, so the links reuse the existing images. Each saved file contained the expected test strings and remained byte-identical through reopen and exit. I checked the W16, display server and application files on all eight disks. All eight sessions returned 0. These are single trials with the reduced kernel settings.
+
+### Keyboard check before hardware trials
+
+I also launched the [independent keyboard test](#experiment-24-isolating-the-keyboard) from a separate directory in QEMU with its own W16, translated-input server and short shell script. With both the earlier PPC test files and revision 95, typing `ab3` produced the [same screen](images/keys.png) and `q` closed the window with code 0. When I left the earlier test idle, the 90-second close request produced exit code 13. These results describe the emulator. The PPC and HP still need local observations.
