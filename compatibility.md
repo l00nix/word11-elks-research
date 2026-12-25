@@ -131,3 +131,25 @@ python3 w16/selftest/stage.py /scratch/w16-revision107 /scratch/slapp.exe
 The [staging script](w16/selftest/stage.py) checks the four source files it edits and the synthetic file against fixed SHA-256 digests. It installs the [test code](w16/selftest/slfixture.h) and generates a comparison table. It refused a short input and an already staged tree with Python assertions disabled. Repeat the same clean IA-16 build. My second build matched the tested file byte for byte.
 
 In a disposable ELKS guest put the dedicated runtime and the generated slapp.exe in the current directory. Use the program name exactly as shown. The emulator command is `./w16 -e -t -P 2 -X slapp.exe 2>log`. Inspect `cat log`. This special build has no general application interface. It uses three private callbacks and fixed blocks. It tests a single movable entry and a controlled discard. It does not implement Windows' general movable handle table.
+
+## The custom loader in a host simulator
+
+I ran the startup and segment-loading procedures from the 899,472-byte research build in a private 16-bit Unicorn model. I did not enter the editor. This test ran on the host, outside W16 and QEMU.
+
+The first request was for 923 units of 16 bytes. A read of 14,768 bytes supplied the next two segments. The first call I observed to an unresolved W16 import was **KERNEL.110, PatchCodeHandle**. The Windows [loader documentation](https://bitsavers.trailing-edge.com/pdf/microsoft/windows_3.1/Microsoft_Windows_3.1_SDK_1992/PC28915-0492_Programmers_Reference_Volume_1_199204.pdf#page=452) describes how this step adjusts procedure entry code after loading. I modeled that operation separately.
+
+The startup callback returned to the simulator with a balanced stack. Seven rows were marked loaded, including the loader and automatic data segment. All 199 rows had distinct nonzero handles. The program starts in segment 186, one of the 192 rows still on disk.
+
+| Per memory layout | Observed |
+| --- | ---: |
+| Allocation calls during startup | 197 |
+| Requests for a handle with no storage | 194 |
+| Deferred segments loaded twice | 192 |
+| Completed load callbacks | 384 |
+| Bytes compared with the reference build per pass, excluding padding | 812,856 |
+| Relocation sites in those reference segments | 1,963 |
+| Byte differences after relocation | 0 |
+
+I repeated the test with three placements of the module, loader, heap and handle table. Each time I requested one deferred segment at a time, released its storage in the model and requested it again at another address. I compared the resulting memory with the corresponding reference segment after applying its ordinary NE fixups using the same target addresses. I checked each handle after both loads and compared all 199 handles again at the end.
+
+The model supplies memory, guest file operations, a writable module header and a real-mode handle table. It supplies stand-in addresses for functions that are referenced but never run. Matching bytes tests the loading and relocation decisions. It does not test those functions or prove that all 192 segments can execute. I excluded shutdown from the pass criteria. A separate exit trial attempted to close handle zero, which had no modeled open file.
