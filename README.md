@@ -2,20 +2,20 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**25 December 2026** · [Word saved and reopened a document with the multiline control available](native.md#experiment-33-a-separate-multiline-edit-bank). The 636 KiB QEMU test used translated input and both fonts. The 639 KiB scancode test needed a reduced font configuration to reopen the file. Physical Word tests are pending.
+**25 December 2026** · [Word reopened an existing file, saved a two-line edit and displayed both lines after another boot](native.md#experiment-34-editing-the-saved-document). The 636 KiB QEMU guest used conventional memory and translated input. Both sessions exited cleanly. Reopening still triggered 23 failed W16 bank loads.
 
 | Test environment | Verified | Still open |
 | --- | --- | --- |
-| QEMU, conventional memory | Revision 77 reopened the saved text at 636 and 639 KiB with different display settings | Eliminate failed allocations and test longer edits |
+| QEMU, conventional memory | [Four-letter test at 636 and 639 KiB](native.md#experiment-33-a-separate-multiline-edit-bank), two-line update at 636 KiB | Resolve bank failures and repeat with both fonts and scancodes |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five non-graphical W16 probe results matched expectations | Nano-X, local keyboard and Word |
 | HP 200LX | Hardware test pending | Keyboard, LCD, memory and Word |
 
 [Revision 77 W16 patch and independent tests](w16/README.md) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
-![Microsoft Word for Windows 1.1a showing test in the reopened PAGE.DOC at column 1](images/reopen.png)
+![Word for Windows 1.1a displaying the two-line document in QEMU after a fresh boot](images/revised.png)
 
-*Revision 77 produced this screen after a fresh 636 KiB QEMU boot. The title is PAGE.DOC, the document contains `test` and the insertion point has returned to column 1.*
+*Word reports 33 characters in PAGE.DOC. The final word on the second line came from the previously saved document. This is a QEMU 486 with a monochrome CGA display.*
 
 **Earlier results** · [Stock W16 0.1.2 rejected the private build before execution](#experiment-4-can-w16-load-word) · [Host experiments](loading.md) · [Startup model and import matrix](imports.md)
 

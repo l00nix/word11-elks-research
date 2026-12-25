@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20 and 22–33 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
+Experiments 11–20 and 22–34 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. The [PPC512 hardware results](#experiment-21-amstrad-ppc512) cover independent non-graphical probes. The HP remains untested.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -481,3 +481,21 @@ I repeated the four-letter test under the reduced kernel settings with the small
 Each session returned 0. For each pair I checked the application, W16 and Nano-X against their original build outputs and compared the saved file before and after reboot. All four files contained the expected text followed by a carriage return and line feed. The two extra bytes in the last row remain unexplained. Cross-run binary identity is not a condition of this test.
 
 The 636 KiB run with both fonts needed extra time to repaint. The final screen matched the earlier capture exactly. These are single trials. The scancode failure and the remaining pressure on the general API bank make it premature to claim reliable operation on physical hardware.
+
+## Experiment 34. Editing the saved document
+
+The previous experiments used Save As to create a file. Can Word open that file, change its contents and use Save on the same name?
+
+I started with a fresh copy of the successful 636 KiB translated-input disk from experiment 33. I kept revision 77, both fonts, the 12 KiB Nano-X heap and the original private Word build. I opened PAGE.DOC and left the cursor before the first letter of `test`.
+
+I typed `elks w16 research`, pressed Enter and inserted `qemu document ` with a trailing space. The original four letters became the last word of the second line. Alt+F followed by S saved the document.
+
+![The two edited lines in PAGE.DOC with the insertion point at column 15](images/twolines.png)
+
+After exiting, I ran `sync`, stopped QEMU and booted a copy of the disk. I opened PAGE.DOC again. Word displayed both lines and reported 33 characters.
+
+![Reopened PAGE.DOC with elks w16 research on the first line and qemu document test on the second](images/revised.png)
+
+The file grew from 1,711 to 2,048 bytes. The copies after Save and after the final exit were identical. I checked the three executable files on both disks against their original local builds. Both sessions exited with code 0. W16 logged no failed bank loads during the edit and 23 during the reopen.
+
+The edit exposed an unimplemented [DOS drive-locality query, INT 21h AX=4409h](https://fd.lod.bz/rbil/interrup/dos_kernel/214409.html). Word continued after W16 returned an error. The round trip therefore demonstrates one usable Save path even though this DOS call still failed in revision 77.
