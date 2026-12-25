@@ -38,3 +38,31 @@ The emulator launch command was `./w16 -e -t -P 10 -X winword.exe 2>log`. I chec
 Record the release and media provenance separately for Word for Windows 1.1a and 1.0a. Check the original executable’s header before launching it and compare the guest copy with the supplied file. Keep registration information and media private. Record any companion files required. For a document test, type a visible marker, save, exit, sync and reopen after a fresh boot. Check the text, the saved bytes, both exits and the W16 diagnostics.
 
 A future EPT installer could take input from the user's own media. No Word package is available here. Please do not post installation disks, product keys, executables or source files to GitHub.
+
+## Reopening the control document
+
+![Word displays SOURCE.DOC and the text source build after a fresh QEMU boot.](images/p3open.png)
+
+I saved the reference document as SOURCE.DOC, exited Word and ran `sync`. With QEMU stopped I copied the guest disk, then started a new guest from the copy. I used Alt-F, O and the full filename. The 83 × 31 pixel area containing the typed text matched the first session. The 1,711-byte document also matched byte for byte. Both sessions exited with code 0. There were no failed bank loads or dropped messages. The selected executable, W16, server and launcher matched their input files on both disks after exit.
+
+## Check a local executable without sharing it
+
+Run the small [header reader](probe/neinfo.py) on a host with Python 3. Use an installed executable from your own media. It opens the file read-only and requests the 64-byte DOS header and the 64-byte NE header. It prints no file path, code, serial number or registration string.
+
+```sh
+python3 probe/neinfo.py /path/to/WINWORD.EXE
+```
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | No objection among the header fields checked. Segment data, relocations and imports still need testing. |
+| 1 | One or more settings conflict with the revision 107 application loader. |
+| 2 | Read error or unrecognized input. A disk image or a compressed installer file is not an installed executable. |
+
+The script cannot authenticate a product or version. The two builds above give exits 0 and 1 respectively. I ran 38 local checks, including real executable headers, synthetic boundary cases and invalid inputs. The script never starts Word. There is no network step.
+
+### What changes with a custom loader?
+
+[Chapter 24 of the Windows 3.1 SDK](https://bitsavers.trailing-edge.com/pdf/microsoft/windows_3.1/Microsoft_Windows_3.1_SDK_1992/PC28915-0492_Programmers_Reference_Volume_1_199204.pdf#page=451) describes an agreement between Windows and an application's own segment loader. Windows invokes the application's startup, segment loading and exit procedures and supplies services such as allocation. A loader that assumes ordinary segment records would miss that agreement.
+
+Both of these private builds declare Windows 2.03 in the NE header. Both have first-segment relocations for pointers at offsets 4, 8 and 24, corresponding to the three application callbacks in that later manual. These are structural observations. They do not prove that the earlier protocol is identical or that any particular retail release used it.
