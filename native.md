@@ -2,7 +2,7 @@
 
 [Research log](README.md) · [Earlier host experiments](loading.md) · [Import matrix](imports.md)
 
-Experiments 11–20, 22–44 and 46–59 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
+Experiments 11–20, 22–44 and 46–60 ran inside ELKS under QEMU. The loader and assembly routines run as 8086-targeted machine code. The virtual CPU is a 486. Physical PPC512 tests cover [the loader](#experiment-21-amstrad-ppc512) and [graphical keyboard input](#experiment-45-keyboard-input-on-the-physical-ppc512). The HP network adapter answered a reachability check. W16 has yet to run there in this study.
 
 ## Experiment 11. Three Windows compatibility changes
 
@@ -1077,3 +1077,25 @@ exec ./w16 -P 10 -X winword.exe 2>>log
 ```
 
 I compared the four inputs with their copies on both disks of each test. Before calling a run successful, check that both exit records are present, that the log has no unavailable banks or dropped messages and that the reopened document contains the expected text. These runs used no package manager. They do not certify a hardware installation.
+
+## Experiment 60. Buffers and kernel tables
+
+Can Word still save on the larger ELKS configuration from [experiment 38](#experiment-38-save-on-both-keyboards)? At 636 KiB with four buffers, **yes for the short document**. Revision 107 saved `test` as PAGE.DOC, exited, then opened the file after a fresh boot and exited again. Both exits returned 0. Neither log showed a failed bank load or a dropped message. The 1,711 bytes on disk were unchanged after Open.
+
+I used fresh QEMU disks, translated input, the high-contrast server, no mouse and the emulator launcher with `-e -t -P 10 -X`. The kernel always had `dmesg=0 xms=off`. The four program and launcher files were identical across the trials.
+
+| Other kernel options | Result | Extent of test |
+| --- | --- | --- |
+| `buf=4 cache=4 task=12 file=48 inode=64 heap=32000` | [PAGE.DOC reopened](images/open612.png) | Two clean exits |
+| `buf=16 cache=4 task=12 file=48 inode=64 heap=32000` | [Typed test in Document1](images/firstfocus.png) | Stopped before Save |
+| `buf=16 cache=4 task=8 file=32 inode=32 heap=24576` | Same typing screen | Stopped before Save |
+| `buf=4` | Same typing screen | Stopped before Save |
+| `buf=16` | Could not load application segment 80 (8,638 bytes) | Exit 14 on the first run |
+
+The linked images match the new captures byte for byte. With the other options left at their defaults, changing only the buffer count from 16 to 4 let Word reach the editor. Both explicit configurations also reached the editor with 16 buffers. This comparison does not isolate which of the other settings mattered or establish that those three typing tests could save. No physical machine's boot settings were changed.
+
+### Another failure with the same boot options
+
+![Word shows “Cannot open window: too many open” before the first document appears.](images/window16.png)
+
+A second disk with the same `buf=16 dmesg=0 xms=off` options produced this alert instead of exit 14 during startup. The W16 diagnostic recorded a failed allocation for the 14,032-byte graphics bank. The alert alone does not establish that the system ran out of window handles. A further control with `dmesg=0` specified twice repeated the segment 80 failure. None of the three runs gave a clean typing result.
