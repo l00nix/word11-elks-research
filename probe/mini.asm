@@ -1,7 +1,18 @@
 ; Independent segmented W16 exercise. No application code or data.
 cpu 8086
 bits 16
-%ifdef WIDE
+%ifdef COMPACT
+ %define WORK_END 510
+ %define ENTRY_END 1022
+%else
+ %define WORK_END 8190
+ %define ENTRY_END 16382
+%endif
+%ifdef COMPACT
+ %define FIXED 512
+ %define MOVABLE 512
+ %define GROUP_SIZE 4096
+%elifdef WIDE
  %define FIXED 16384
  %ifdef CYCLE
   %define MOVABLE 8192
@@ -26,14 +37,14 @@ bits 16
   expect 2,0x7303
   expect 1,0x7306
  %endif
- cmp word [cs:8190],0x6b00+WORKER
+ cmp word [cs:WORK_END],0x6b00+WORKER
  jne .wrong
  mov ax,0x7300+WORKER
  retf
 .wrong:
  xor ax,ax
  retf
- times 8190-($-$$) db 0
+ times WORK_END-($-$$) db 0
  dw 0x6b00+WORKER
 %elifdef ENTRY
 %ifdef WIDE
@@ -51,14 +62,14 @@ bits 16
   int 0x21
  .checked:
  %endif
- ; The last word must have arrived with the 16 KiB read.
+ ; The last word must have arrived with the entire segment.
  mov ax,0x4c23
- cmp word [cs:16382],0x3c5a
+ cmp word [cs:ENTRY_END],0x3c5a
  jne .exit
  xor al,al
 .exit:
  int 0x21
- times 16382-($-$$) db 0
+ times ENTRY_END-($-$$) db 0
  dw 0x3c5a
 %else
  mov ax,0x4c00

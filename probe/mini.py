@@ -14,7 +14,8 @@ def assemble(*defines):
         return bytearray((Path(folder) / "test.bin").read_bytes())
 
 
-def build(test, wide=False, cycle=False):
+def build(test, wide=False, cycle=False, compact=False):
+    cycle = cycle or compact
     image = bytearray(512)
     ne = 96
     image[:2] = b"MZ"
@@ -53,6 +54,8 @@ def build(test, wide=False, cycle=False):
     defines = ["-DWIDE"] if wide else []
     if cycle:
         defines.append("-DCYCLE")
+    if compact:
+        defines.append("-DCOMPACT")
     code = assemble("-DSKIP") if test == "skip" else assemble(*defines)
     relocations = []
     for pos in (4, 8, 24):
@@ -69,7 +72,15 @@ def build(test, wide=False, cycle=False):
     image.extend(pack("<H", 48 if test == "trailer" else len(relocations)))
     for record in relocations:
         image.extend(pack("<BBHHH", *record))
-    if cycle:
+    if compact:
+        # Keep the nested calls and stable entries with much smaller segments.
+        segment(2, 2048, bytes(512), 0x40)
+        segment(3, 2560, assemble("-DWORKER=3", "-DCOMPACT"), 0x1050)
+        segment(4, 3072, assemble("-DENTRY", *defines), 0x1010)
+        segment(5, 4096, assemble("-DWORKER=5", "-DCOMPACT"), 0x1010)
+        segment(6, 4608, assemble("-DWORKER=6", "-DCOMPACT"), 0x1010)
+        segment(7, 5120, bytes(128), 0x51, 4096 - 512 - 2048)
+    elif cycle:
         segment(2, 24576, bytes(16384), 0x40)
         segment(3, 40960, assemble("-DWORKER=3"), 0x1050)
         segment(4, 69632, assemble("-DENTRY", *defines), 0x1010)
@@ -99,11 +110,13 @@ if __name__ == "__main__":
                       help="exercise larger allocations and a seek past 64 KiB")
     mode.add_argument("--cycle", action="store_true",
                       help="test nested calls and repeated loading with a two-page limit")
+    mode.add_argument("--compact", action="store_true",
+                      help="exercise the same nested calls in a 5,248-byte image")
     mode.add_argument("--reject", help="select a negative test for the private loader",
                         choices=("skip", "mislen", "pointer", "kind", "overlap", "trailer"))
     args = parser.parse_args()
-    data = build(args.reject, args.wide, args.cycle)
-    name = ("cycle" if args.cycle else "wide" if args.wide else args.reject or "mini") + ".exe"
+    data = build(args.reject, args.wide, args.cycle, args.compact)
+    name = ("compact" if args.compact else "cycle" if args.cycle else "wide" if args.wide else args.reject or "mini") + ".exe"
     with open(name, "xb") as out:
         out.write(data)
     print(name, len(data), "bytes")
