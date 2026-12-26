@@ -83,3 +83,50 @@ The improvement is specific to the operation. The first three letters still took
 I kept the ten-task configuration and varied only the number of external buffers, with eight mapping slots. One startup per setting took 2,578 reads at 8 buffers, 2,538 at 12, 2,496 at 16, 2,598 at 20, 2,620 at 24 and 2,642 at 32. Each additional buffer also takes memory that Word and W16 could use.
 
 With 16 buffers I then changed only the mapping slots from eight to six. That left **3,338 bytes** of kernel heap at Document1, up by 2,048, for just two more sector reads in that run. I’ll check whether that holds through typing, saving and reopening before considering any change to the PPC.
+
+## Checking the counts
+
+I used the [QEMU counter plugin](probe/count.c) on a single CPU. I paused the guest at each checkpoint and copied `tb.bin` on the host. The [reader](probe/readbuf.py) uses the block entry counts, the second number in each row. I tested it against 11 synthetic cases and 27 startup traces. Keep the raw snapshots local.
+
+For my build of the real-mode ELKS 0.9.2 kernel, I checked four blocks against the running code and the symbol map. For a different build, find the linear addresses in your own disassembly. Check that each is a translated block start and that all successful paths reach the same return block exactly once.
+
+| Address in my guest | Block |
+| --- | --- |
+| 0x3598 | Entry to `readbuf` |
+| 0x35b4 | Buffer stale, about to request a disk read |
+| 0x35cf | Buffer still stale after waiting, read failed |
+| 0x35d8 | Common return path |
+
+For the baseline startup, I passed the independent QEMU sector count as a cross-check. The two-sectors-per-miss comparison assumes 1 KiB blocks, single-sector reads and no unrelated disk reads. Omit the last option if that model does not apply.
+
+```sh
+python3 probe/readbuf.py begin.tb ready.tb 3598 35b4 35cf 35d8 --sectors 2832
+```
+
+```text
+requests 21140  hits 19724  misses 1416
+hit rate 93.30%
+```
+
+The reader rejects unbalanced entry and return counts. I saw this happen when a screenshot caught an in-flight read. For the typing intervals I use the disk counters directly. A consistent result still requires the right addresses and two snapshots from the same boot.
+
+## Can W16 do less work per read?
+
+I changed two local buffers in private W16 builds. One reads W16’s own code banks. The other transfers data for a guest file request. I also tested reading eight NE segment descriptors at a time using the 64-byte header buffer after decoding it.
+
+The table shows three-run medians to Document1 in QEMU with the usual ELKS settings, NX49 and 13 pages. I used [weighted guest instructions](phase7.md) to estimate CPU work. The disk column counts 512-byte reads.
+
+| W16 | Bank / file buffer in bytes | Segment descriptors per read | Estimated CPU work, millions | Disk reads |
+| --- | ---: | ---: | ---: | ---: |
+| G60 | 128 / 256 | 1 | 64.23 | 2,832 |
+| G63 | 512 / 256 | 1 | 61.55 | 2,810 |
+| G64 | 128 / 512 | 1 | 61.00 | 2,832 |
+| G65 | 512 / 512 | 1 | 58.24 | 2,810 |
+| G66 | 128 / 256 | 8 | 64.10 | 2,846 |
+| G67 | 512 / 512 | 8 | 58.05 | 2,824 |
+
+In the first G60 and G65 traces I counted returns from the bank read call and the file transfer read call. The former fell from 1,888 to 504, the latter from 2,852 to 1,467. Both builds still opened 35 banks. That explains how estimated work could fall 9% while disk reads fell less than 1%.
+
+G66 eliminated 174 seeks by reading the 199 segment descriptors in 25 batches. The overall change was small. I would leave that extra code out for now.
+
+The larger buffers use more of W16’s 6 KiB stack. G65 passed 428 synthetic bank checks, 106 file transfer checks and the seven loader and four compatibility controls. The file tests covered short reads and writes, interruptions, a 65,535-byte transfer and an exact segment boundary. Deeper callbacks remain a risk. I’m keeping G60 as the next hardware comparison.
