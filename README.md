@@ -29,7 +29,7 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [fresh save and reopen at 612 KiB](native.md#experiment-59-what-does-the-missing-file-alert-mean) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and [kernel settings](native.md#experiment-60-buffers-and-kernel-tables) |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
-| HP 200LX | Network adapter responded to ping. [Separate QEMU tests used a copy of the HP filesystem](phase5.md#trying-the-hp-filesystem-in-qemu). | W16 untested on HP. Keyboard, LCD, memory and Word pending |
+| HP 200LX | I reached the Telnet login prompt and received the ELKS FTP greeting. [Separate QEMU tests used a copy of the HP filesystem](phase5.md#trying-the-hp-filesystem-in-qemu). | W16 untested on HP. Keyboard, LCD, memory and Word pending |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
@@ -215,7 +215,7 @@ With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-
 
 | Target | First check | Success criterion |
 | --- | --- | --- |
-| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [physical menu-key test](phase5.md#physical-ppc512-menu-key-check) showed only `+` and returned 13. | Verify Alt-F and plain `s` separately before trying Word. |
+| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [physical menu-key test](phase5.md#physical-ppc512-menu-key-check) passed on repeat with `Ffs+` and exit 0. | Test the File menu, save and reopen a document in Word. |
 | HP 200LX | Check the keyboard path before attempting Word. The [published kernel configuration](https://github.com/l00nix/elks-on-hp200lx/blob/175418de208c356711eae7e6e58aadea6e2b930c/configs/hp200lx_newton.config) enables the NE and medium-model loaders but lacks direct console and scancode input used in [W16's CGA build](https://github.com/astrobleem/elks-w16/blob/v0.1.2/docs/build.md). | Repeat the document test using the built-in keyboard and LCD. |
 | Private EPT experiment | Only after direct hardware tests. Keep the Word build local and use independently written installation logic or a harmless fixture for any shared package test. | Verify install, launch and removal without disturbing existing W16 files or documents. |
 

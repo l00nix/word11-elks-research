@@ -22,7 +22,9 @@ I compared the recorded run with the [QEMU control](native.md#a-separate-check-f
 
 The input line stayed blank during two reported Alt-F attempts. By 12.7 seconds I could see a single `+`, the marker for Enter. The program then returned to the login prompt. W16 recorded exit **13** and freed both segments. That code means the probe did not collect exactly four markers. It does not identify where the missing events were lost.
 
-I expect `Ff` after one Alt-F, `Ffs` after releasing both keys and pressing lowercase `s`, and `Ffs+` after Enter. The probe displays characters instead of opening a menu. Lowercase `q` closes it. A repeat should use one chord per launch and pause after each step so I can distinguish an Alt problem from a missing ordinary key.
+**The repeat passed.** I saw `Ff` at about 6 seconds, `Ffs` at 12 seconds and `Ffs+` at 15 seconds. I checked the second log separately. W16 reported exit **0** and freed both segments. The probe only returns zero for exactly those four markers, in order.
+
+The first two markers verify Alt-F keydown and the translated system character, both with the Alt context bit set. The last two verify ordinary lowercase `s` and Enter. Lowercase `q` closes the probe. This confirms the physical keyboard path in the test program. I still need to try Word's File menu on the PPC. The reason for the earlier missed input remains open.
 
 ### A demand load on the physical PPC512
 
