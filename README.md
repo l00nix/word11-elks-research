@@ -8,6 +8,8 @@ I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Docu
 
 In a separate 4 MiB QEMU guest, [256 KiB of XMS buffers let me open File without a disk read](phase8.md#what-extended-memory-changes). Larger buffers increased CPU work. I also [batched W16 relocation records](phase8.md#a-separate-test-in-the-elks-executable-loader) in a private guest kernel.
 
+I [saved and reopened the test line without rebooting](phase8.md#can-i-get-back-to-the-shell) in the 735 KiB guest, returned to the shell twice and restarted the network services. The physical save and reopen test is pending.
+
 **[Phase 7 · Improving PPC512 performance](phase7.md)**
 
 On the physical PPC512 I reached [Document1 and the File menu](phase6.md#word-on-the-physical-ppc512) with G27. The delay made Word too slow to use.

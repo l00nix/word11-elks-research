@@ -82,7 +82,7 @@ The improvement is specific to the operation. The first three letters still took
 
 I kept the ten-task configuration and varied only the number of external buffers, with eight mapping slots. One startup per setting took 2,578 reads at 8 buffers, 2,538 at 12, 2,496 at 16, 2,598 at 20, 2,620 at 24 and 2,642 at 32. Each additional buffer also takes memory that Word and W16 could use.
 
-With 16 buffers I then changed only the mapping slots from eight to six. That left **3,338 bytes** of kernel heap at Document1, up by 2,048, for just two more sector reads in that run. I’ll check whether that holds through typing, saving and reopening before considering any change to the PPC.
+With 16 buffers I then changed only the mapping slots from eight to six. That left **3,338 bytes** of kernel heap at Document1, up by 2,048, for just two more sector reads in that run. In three subsequent pairs, six mapping slots left at least 3,254 bytes free at the measured checkpoints. Median reads were 5,588 for the save session and 4,642 for the reopen session. I also corrected the line and reopened it on a fourth boot. The screen matched [the earlier correction](images/p7edit.png) exactly.
 
 ## Checking the counts
 
@@ -174,3 +174,36 @@ G60 has 3,714 records in five segments. That part of the loader now requests the
 I measured about 7% less CPU work. The image grew by 144 bytes and moved subsequent allocations. I can’t isolate the effect of layout on the extra 48 sector reads. In three further pairs with the batched kernel the median whole save and reopen sessions took 7,052 and 6,278 reads respectively. The files reopened unchanged.
 
 I tested one launch at a time. This experiment leaves the loader’s existing shared state in place. I haven’t tested concurrent launches or installed this kernel on either machine.
+
+## Can I get back to the shell?
+
+I ran this test on a disposable copy of the PPC setup in QEMU, back at 735 KiB with no XMS. I left the kernel and boot options unchanged. At the **local guest console** I stopped the network with `net stop`, kept the shell in memory and launched G60 at 18 pages. I saved the test line, exited, synced the disk and opened Word again without rebooting. Both runs exited with code 0. The file matched all 1,709 bytes and the reopened document matched the reference screen.
+
+![The ELKS prompt echoes ready and accepts another command](images/p8shell.png)
+
+*QEMU after exiting to the original shell. I issued the same command after each exit in the two-launch test and got the same screen.*
+
+After `net start ne0` I checked the process list. The TCP stack, Telnet and FTP were running again in the isolated guest. I haven’t tested a connection from another computer. Stopping the network would disconnect remote sessions. I left both physical systems untouched.
+
+## How much room does networking take?
+
+In a separate comparison I omitted network startup on copies of the disk. I replaced the shell on launch in both rows, using G60 and 13 pages. The usual ELKS table and heap sizes stayed in place. Each row shows three-run medians.
+
+| Network services | Free bytes before launch | Largest free block at Document1 | Startup reads | File menu reads | Whole save session | Whole reopen session |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Started | 439,184 | 5,408 | 2,832 | 114 | 7,066 | 6,172 |
+| Omitted | 556,976 | 74,928 | 2,436 | 46 | 5,182 | 4,362 |
+
+This freed 117,792 bytes before launch. I used some of that space to keep more code in memory. In an initial pair with a 32-page limit, I counted 70 reads for the first three visible letters, down from 244 at 13 pages with the network off. I’m repeating the comparison. Keeping a shell in memory changes how much room is left for those pages.
+
+## What happens when two kinds of code compete for memory?
+
+W16 loads some of its own routines in groups called banks. When a bank allocation failed, I tried three different ways to make room.
+
+- G60 first releases an idle W16 bank, then tries a discardable application page if needed.
+- G68 keeps the general API bank until it has tried the other idle banks. In one networked launch it opened banks 58 times and read 3,170 sectors. G60 opened banks 35 times and read 2,832 sectors. I dropped this approach.
+- G69 tries an eligible application page first, only during bank allocation. In three networked save and reopen pairs it took a median 2,428 reads from the File menu to the document, down from 2,868. Total demand loads on the reopen boot went **up** from 327 to 344. The costs of loading different pieces of code vary.
+
+I also tested a possible problem with locking code outside the usual call path. A synthetic test requested memory while a page was still being filled. In four of 16 cases the replacement code tried to release that same page. This test counts attempts. I haven’t seen a live Word failure from this cause.
+
+In G75 and G76 I temporarily pinned the page during the fill. I saw zero such attempts in the same 16 cases for each build. G75 also includes the larger transfer buffers. I’m checking both variants under memory pressure before considering a hardware test.
