@@ -32,6 +32,12 @@ The one-page QEMU run is a negative control. A caller still needs its own page w
 
 The HP had 956 KiB free on its 3 MiB filesystem before testing. The four input files for a retail trial total 1,240,197 bytes before filesystem overhead, logs and documents. I kept the installed HP shell and boot configuration intact.
 
+![Physical HP text display with 276 KiB free, an 8192-byte buffer and a 238896-byte free block](images/p6hpram.png)
+
+*Physical HP 200LX, 640 × 200. I sent meminfo output to the local console over Telnet and captured it with scrcap. Networking, the local shell and the remote session were running. These measurements include the memory used to make the observation.*
+
+After saving and checking the loader probes and captures locally, I removed those temporary copies. I verified 595 KiB free with the keyboard kit still on the HP. I kept the 3 MiB offline test image on the development machine.
+
 On the PPC512 I verified the [Alt-F test](phase5.md#physical-ppc512-menu-key-check) before staging the retail trial in a scratch directory. The transfer timed out waiting for its final acknowledgement. I waited for the write to finish and read the complete file back. All 899,408 bytes matched my private original. I verified the private G27 runtime, Nano-X and launcher separately. Launch and document tests are pending.
 
 ## Releasing startup code earlier in QEMU
@@ -177,3 +183,29 @@ The optional [W16 scrolling patch](w16/scroll.patch) applies after [revision 107
 ### Reproducing the difference without Word
 
 I rebuilt the published W16 revision 107 with the [optional patch](w16/README.md#optional-scrolldc-experiment). My first test tried to read the pixels through GetPixel, which this small build omits. I switched to comparing QEMU captures of an [independent 8086 test](probe/scroll.asm). Both builds returned the expected exposed rectangle and exited zero. Only the patched build drew the 40 × 12 black strip in the expected location. The probe and the patch work independently of Word.
+
+
+## Scrolling down and back up
+
+I reopened NOTES.DOC and pressed Down 13 times, followed by Up 13 times. Before the patch the heading stayed visible at the bottom of the file, and broken pieces of the last lines survived the return to the top. With G37 the two disk copies produced identical screens at all three checkpoints.
+
+![Reopened NOTES.DOC back at the heading and lines 01 to 03 after scrolling down and back up](images/p6return.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with the PPC disk after scrolling back to the top. The 626 KiB PC guest with the offline HP filesystem matched this capture.*
+
+| QEMU guest with G37 | Create and save | Reopen | Navigate on another boot |
+| --- | ---: | ---: | ---: |
+| Offline HP disk, 626 KiB | 1,890 loads | 583 | 1,602 |
+| PPC disk, 735 KiB | 673 loads | 376 | 734 |
+
+All six sessions returned zero. I compared each 2,225-byte file with its own first save. All 14 lines were present in order. I also checked that each earlier one-line document was intact.
+
+### Why I discarded one run
+
+My first PPC-disk navigation test sent the next keys while Word was still catching up. The last frame showed a dialog. A zero exit in the log belonged to an earlier session. I excluded this run. For the new navigation tests I removed the inherited log from each disposable input, waited for the expected text at each checkpoint and verified the return to the text console before issuing any shell commands. The PPC-disk guest needed two additional five-second waits in each direction.
+
+### Preparing the offline HP test
+
+The G37 runtime measured 269,954 bytes. Two independent builds matched. My seven loader checks and four launch and keyboard controls passed. I also repeated the four-boot edit test at 626 KiB with 963, 579, 850 and 561 loads. The private 3 MiB image with the keyboard launchers left 877 KiB free. I saved and reopened the short document on a copy in QEMU.
+
+The optional timed screen capture runs only on request for a keyboard check. The HP utility refused the PC kernel as expected. Both keyboard probes still displayed the expected characters and exited zero. The real HP keyboard and graphical screen remain unverified. I left the capture process out of the Word launcher.
