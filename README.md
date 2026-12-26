@@ -2,7 +2,7 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**Phase 6** · [Demand loading passed on the physical HP 200LX](phase6.md). My compact seven-segment test matched QEMU at two and three pages. The [HP console capture](images/p6hptiny.png) shows the two runs. I verified the retail trial files on the physical PPC512. In QEMU I [saved and reopened a short document on each disk](phase6.md#rehearsing-the-hardware-tests-in-qemu).
+**Phase 6** · [Demand loading passed on the physical HP 200LX](phase6.md). My compact seven-segment test matched QEMU at two and three pages. The [HP console capture](images/p6hptiny.png) shows the two runs. I verified the retail trial files on the physical PPC512. In QEMU I saved a document, exited Word and [reopened it without rebooting](phase6.md#reopening-a-new-file-without-rebooting) on both disk copies.
 
 **Phase 5 · private W16 builds** · [First checks on the PPC512 and its saved disk](phase5.md). On the physical PPC512 I verified [nested calls and repeated demand loading](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) using an independent 8086 program. In QEMU I [edited and reopened a Word document](phase5.md#did-the-edit-survive-the-fourth-boot) on copies of the PPC system disk, including [a modified guest with network services running](phase5.md#can-networking-stay-up-at-735-kib).
 
@@ -31,7 +31,7 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [fresh save and reopen at 612 KiB](native.md#experiment-59-what-does-the-missing-file-alert-mean) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and [kernel settings](native.md#experiment-60-buffers-and-kernel-tables) |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
 | [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
-| HP 200LX | I reached the Telnet login prompt and received the ELKS FTP greeting. [Separate QEMU tests used a copy of the HP filesystem](phase5.md#trying-the-hp-filesystem-in-qemu). | [Headless loader passed](phase6.md). Keyboard, graphical display and Word pending |
+| HP 200LX | [Headless demand loading and nested calls](phase6.md#demand-loading-on-the-hp-200lx), [console capture](images/p6hptiny.png) | Keyboard, graphical display and Word |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 

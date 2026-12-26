@@ -1,6 +1,8 @@
-# Phase 6 · Physical loader and keyboard tests
+# Phase 6 · HP loader tests and Word in QEMU
 
 [Research log](README.md) · [Phase 5](phase5.md)
+
+I tested the loader on the **physical HP 200LX** and verified the trial files on the **physical PPC512**. All Word results on this page come from QEMU.
 
 ## Demand loading on the HP 200LX
 
@@ -75,6 +77,21 @@ I made a private 3 MiB copy of the HP filesystem. In this copy alone I kept the 
 
 Each file was 1,713 bytes and matched its own first save byte for byte after reopening. I checked the visible text, heap guards and all four exit codes. The two images above are 640 × 400 emulator captures. The physical HP console capture at the top is 640 × 200.
 
+## Reopening a new file without rebooting
+
+I started each guest with a fresh disk, saved a new document and exited Word. At the prompt I kept the first log, copied the saved file and ran sync. Then I launched Word again in the same boot, opened the document and exited a second time.
+
+| QEMU guest | First launch | Second launch | File after reopening |
+| --- | --- | --- | --- |
+| PPC disk, G27, 735 KiB, network services running | 454 loads, exit 0 | 443 loads, exit 0 | PPC.DOC, 1,713 bytes, identical |
+| Offline HP disk, G28, 626 KiB, reduced shell | 725 loads, exit 0 | 606 loads, exit 0 | HP.DOC, 1,713 bytes, identical |
+
+The reopened screens matched the two captures above pixel for pixel. I compared each file against its own saved copy. Both contained the typed text at byte offset 384. On the HP disk the largest free block measured 470,416 bytes before the test and after each exit, with meminfo running.
+
+![QEMU console after the second Word exit showing 470416 contiguous free bytes](images/p6warm.png)
+
+*QEMU, PC kernel, offline HP disk after the second exit. I used the individual main-memory regions. The reported 255 KiB of XMS is spurious in this 1 MiB guest, as in the [earlier memory checks](phase4.md#removing-extended-ram-from-the-test).*
+
 ## Repeating Save As at 612 KiB
 
 Only **one of three** G28 trials completed all four boots. I verified the same four input files and boot settings in all three. The screen after typing four lines matched pixel for pixel. In both repeats Word returned to the shell before I could confirm the document summary. Neither disk contained FOUR.DOC.
@@ -90,6 +107,18 @@ I estimated a best case of 476,848 contiguous bytes on an offline HP with the sm
 ![QEMU meminfo with a 470416-byte free block and a 16720-byte shell as process 1](images/p6mem626.png)
 
 *QEMU, PC kernel, 626 KiB BIOS setting, separate HP filesystem. The screen shows the guest's 490 KiB total and 877 KiB free on disk.*
+
+### Save, reopen, edit and reopen on the offline disk
+
+I started each trial with a fresh copy of the 3 MiB disk and verified all eight input files. I kept G28, the 16,720-byte shell, the 20 KiB kernel heap and the 14-page limit the same. I changed the PC BIOS memory setting. Each of the last four columns counts demand loads on a separate boot.
+
+| BIOS setting | ELKS total | Largest block during meminfo | Save | Reopen | Edit and save | Reopen edit |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 626 KiB | 490 KiB | 470,416 bytes | 970 | 589 | 895 | 586 |
+| 630 KiB | 494 KiB | 474,512 bytes | 846 | 521 | 692 | 552 |
+| 634 KiB | 498 KiB | 478,608 bytes | 751 | 482 | 635 | 487 |
+
+All 12 sessions returned zero. I checked the heap guards and compared both saves with their respective reopens. The original file was 1,713 bytes and the edited one was 2,048 bytes. The [edited screen](images/p4edit.png) matched on all three final boots. These are individual trials under a PC kernel. The closest match for the estimated free block was 626 KiB, while 634 KiB matched the HP's total.
 
 ### Can a reservation replace the smaller shell?
 
