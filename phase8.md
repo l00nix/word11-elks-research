@@ -16,7 +16,7 @@ G43 logged 176 demand loads, 2,160 lookups and 26 adjustments. The heap checks p
 
 ## How small can the kernel tables go?
 
-I tried [Greg’s settings](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20778192) and measured [buffer use and memory](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20782017). I left the Amstrad’s boot options alone. These are **QEMU** runs on a copy of the [735 KiB setup](phase5.md#can-networking-stay-up-at-735-kib), using the same real-mode ELKS kernel, G60, NX49, a 13-page limit and saved Word settings.
+I tried [Greg’s settings](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20778192) and followed his [advice to focus on real mode](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20782017). I left the Amstrad’s boot options alone. These are **QEMU** runs on a copy of the [735 KiB setup](phase5.md#can-networking-stay-up-at-735-kib), using the same real-mode ELKS kernel, G60, NX49, a 13-page limit and saved Word settings.
 
 I ran each row three times. Counts and free memory agreed at Document1. The second row changes only the buffers. The third uses the complete suggestion, `task=6 buf=8 cache=4 file=20 inode=24 heap=15000`.
 
@@ -26,9 +26,9 @@ I ran each row three times. Counts and free memory agreed at Document1. The seco
 | 8 buffers / 4 cache | 19,362 | 1,476 | 2,952 | 630,640 | 22,608 | 8,240 | 15,692 |
 | Full suggestion | 16,881 | 1,288 | 2,576 | 627,952 | 56,496 | 23,168 | 204 |
 
-I counted ELKS `readbuf` calls from launch to Document1. Each request that needed a fresh 1 KiB block counted as a miss. Each miss matched two sector reads in the guest disk trace. The counts include other guest activity. I summed the kernel’s allocated and free memory segments, including upper memory, and measured the kernel heap separately. The size of the managed pool varies with the boot options.
+I counted ELKS `readbuf` calls from launch to Document1. Each request that needed a fresh 1 KiB block counted as a miss. The disk trace recorded two sector reads per miss in aggregate. These counters measure block requests. The separate `cache` setting controls how many external buffers ELKS can map at once. The counts include other guest activity. I summed the kernel’s allocated and free memory segments, including upper memory, and measured the kernel heap separately. The size of the managed pool varies with the boot options.
 
-The full suggestion saved 256 sector reads, but Telnet and FTP failed to start with “No more processes”. Reducing just the buffers **added 120 reads**. I can’t attribute the first result to a better cache hit rate.
+The full suggestion saved 256 sector reads, but Telnet and FTP failed to start with “No more processes”. Reducing just the buffers **added 120 reads**. The hit rate actually fell from 93.30% to 92.91%. The guest made fewer requests overall, 18,169 versus 21,140, with fewer services running.
 
 In a separate test with all six settings I typed `ppc test`, saved, exited and reopened the same file after a fresh boot. Its bytes matched. After the first three letters I measured just **172 bytes** free on the kernel heap.
 
@@ -41,3 +41,45 @@ I also tried restoring 16 buffers and 8 cache slots while keeping the small tabl
 ![ELKS reports a failed 8192-byte allocation and stops during boot](images/p8heap.png)
 
 *QEMU, before login. This failure occurs before W16 starts.*
+
+## Keeping the network services
+
+I tried `task=10 buf=16 cache=8 file=32 inode=32 heap=24576` in a fresh disk copy. I retained the 64 KiB of upper memory and left XMS off. A separate boot of the same configuration showed the TCP stack, Telnet and FTP in the process list. The guest network was isolated. I didn’t test a simultaneous login or file transfer.
+
+In three launches, G60 took 2,496 sector reads to reach Document1, down from 2,832. I counted 17,428 buffer hits and 1,248 misses. Here is one of those runs in bytes.
+
+| Checkpoint | Used | Free | Largest free block | Kernel heap free |
+| --- | ---: | ---: | ---: | ---: |
+| Shell, before launch | 214,064 | 460,800 | 343,200 | 4,000 |
+| Document1 | 639,328 | 35,536 | 9,520 | 1,290 |
+| File menu | 648,912 | 25,952 | 9,680 | 1,250 |
+| After exit, before login | 153,440 | 521,424 | 343,200 | 3,980 |
+
+The launcher replaces the shell. That explains why the last row has more free memory than the first.
+
+## Where the reads went when I reopened the file
+
+For each configuration I ran three pairs of boots with G60. I typed `ppc test`, saved and exited. On a fresh boot I opened the file from the recent list and exited again. All 12 sessions passed the heap checks and exited with code 0. Each reopened screen matched the reference and the 1,709-byte file stayed byte-for-byte identical.
+
+![PPC.DOC open in QEMU after a fresh boot, showing the line ppc test](images/p8open.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with ten task slots and eight mapping slots, after reopening the file.*
+
+These are median 512-byte reads. The two whole sessions include startup and exit. The two shorter intervals are part of those sessions. I excluded the separate sync after exit.
+
+| Interval | Usual settings | Ten task slots, smaller tables and heap |
+| --- | ---: | ---: |
+| Whole save session | 7,066 | 5,878 |
+| Document1 to first three visible letters | 304 | 314 |
+| Whole reopen session | 6,172 | 4,644 |
+| Open File menu to reopened document | 2,868 | 1,820 |
+
+I mapped the disk trace back to the guest files. In the last row, **838 of the 1,048 reads saved came from W16**. Its executable went from 1,114 reads to 276. Word’s went from 1,744 to 1,534. The document itself accounted for six reads in every run, with four other reads.
+
+The improvement is specific to the operation. The first three letters still took slightly more reads. The lowest kernel heap reading across these checkpoints fell from 11,664 bytes to 1,186. These are snapshots, so the true minimum could be lower.
+
+## Would more buffers help?
+
+I kept the ten-task configuration and varied only the number of external buffers, with eight mapping slots. One startup per setting took 2,578 reads at 8 buffers, 2,538 at 12, 2,496 at 16, 2,598 at 20, 2,620 at 24 and 2,642 at 32. Each additional buffer also takes memory that Word and W16 could use.
+
+With 16 buffers I then changed only the mapping slots from eight to six. That left **3,338 bytes** of kernel heap at Document1, up by 2,048, for just two more sector reads in that run. I’ll check whether that holds through typing, saving and reopening before considering any change to the PPC.

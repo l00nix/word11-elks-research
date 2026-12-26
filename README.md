@@ -4,7 +4,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **[Phase 8 · Real-mode memory and disk reads](phase8.md)**
 
-I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In QEMU I tested [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) and measured the cost in network services and free kernel heap.
+I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In QEMU I tested [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) and measured the cost in network services and free kernel heap. With an intermediate configuration I [cut median disk reads to reopen a file by 37%](phase8.md#where-the-reads-went-when-i-reopened-the-file).
 
 **[Phase 7 · Improving PPC512 performance](phase7.md)**
 
