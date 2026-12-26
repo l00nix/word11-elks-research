@@ -145,3 +145,15 @@ The host test requires a C compiler with AddressSanitizer and UndefinedBehaviorS
 To try the 8086 test, use Python 3 and NASM in an empty directory. Run `python3 /path/to/word11-elks-research/probe/keys.py scroll`. This assembles [scroll.asm](../probe/scroll.asm) into scroll.exe. In a disposable CGA guest with the matching Nano-X server, run `./w16 -t -P 14 -X scroll.exe` with each build. Watch the screen for about 24 seconds. The test draws across the desktop.
 
 The test moves a 40 × 12 black strip upward by 12 pixels into a white area. My control showed a blank area. With the patch, the strip appeared at x = 120, y = 60. Both versions reported the correct exposed rectangle and exited zero. Check the pixels as well as the exit code. In my 640 × 400 captures the only differences were the 960 displayed pixels of that strip, corresponding to 480 pixels in the 640 × 200 CGA buffer.
+
+## Optional entry and bank loading experiment
+
+Apply [speed.patch](speed.patch) after revision 107 of [research.patch](research.patch), from the root of a clean patched W16 tree. The [ScrollDC patch](scroll.patch) is independent. I checked that the two apply together. Use the host build above to rebuild the experimental W16 executable. The patch does not add support for retail Word.
+
+```sh
+git apply --check /path/to/speed.patch
+git apply /path/to/speed.patch
+python3 tests/fastentrytest.py
+```
+
+The host test uses a C compiler. It compares lookup results with the full walk across two 255-entry bundles, fixed entries, gaps and movable data. It also checks invalid record rejection, all 256 CRC table values and a standard CRC-32 check value. My public-profile build grew from 257,762 to 258,962 bytes. The [performance measurements](../phase7.md#fifteen-matched-trials) use a separate private build.

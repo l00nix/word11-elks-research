@@ -32,3 +32,38 @@ In my first full G27 run, the interval through Document1 measured 308.45 million
 | `load_bank` | 94.18 million | Reads, validates and relocates a group of W16 routines |
 
 The first attempt sent input before Word was ready. I excluded it. A fixed wait after Alt+F also counted extra polling when the menu appeared early. For comparisons I wait for matching screen pixels at all three checkpoints.
+
+## Fifteen matched trials
+
+**G43 cut the median estimate through Document1 by 66% in QEMU.** Opening the menu showed a smaller change, about 19% less estimated CPU work. The menu also required more disk reads, which could matter on a slow drive.
+
+I ran each private build three times. Each row gives the median for each column. CPU estimates are in millions of weighted guest instructions. Disk reads are 512-byte requests at the virtual disk. The first interval includes typing the name and initials. The second starts after the Document1 capture and ends at the matching File menu.
+
+| Build and change from G27 | Through Document1 | Reads | Open File menu | Reads |
+| --- | ---: | ---: | ---: | ---: |
+| G27, original trial | 303.16 | 4,202 | 13.62 | 160 |
+| G38, direct entry lookup | 146.71 | 3,560 | 14.09 | 150 |
+| G39, 64-byte CRC table | 229.05 | 3,752 | 12.29 | 200 |
+| G40, both changes | 119.41 | 3,686 | 12.05 | 172 |
+| G43, direct lookup and 1,024-byte CRC table | 103.28 | 3,530 | 10.97 | 184 |
+
+Through Document1 the G27 estimates ranged from 303.01 to 303.95 million. G43 ranged from 102.90 to 105.46 million. The corresponding menu ranges were 12.37–13.68 and 10.41–11.06 million. I polled the screen every 220 ms and allowed another 150 ms before capture. These intervals include polling and guest activity while waiting. I would give more weight to the larger startup change.
+
+All 15 runs matched the three reference screens pixel for pixel, passed the heap checks and exited with code 0. The median demand-load count for the entire session actually rose from 203 to 209 between G27 and G43. Counting loads alone misses how much work each load requires.
+
+### Two changes in W16
+
+- **Entry lookup.** The loader already validates the entire entry table when it creates the stable addresses. If every movable record has a code slot, I can skip whole bundles and index the requested record directly. A movable data record forces the original walk. The runtime still checks the selected record and the live jump target.
+- **Bank loading.** I replaced the bit-by-bit CRC calculation with a table lookup. The check still covers all original entry, payload and relocation bytes before W16 publishes the bank. This increased the private executable from 269,514 to 270,714 bytes including the lookup change.
+
+The [optional patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment) cover these changes for the published W16 tree. The retail self-loader remains private. The [counter source](probe/count.c) uses QEMU plugin API 7 on a single virtual CPU. It creates a fresh private file called `tb.bin` in the working directory. I paused the guest at each checkpoint, copied the counters and subtracted successive snapshots. Each row contains two native 64-bit unsigned integers, weighted work followed by block entries, indexed by the block start address. Only aggregate results appear here.
+
+## Can G43 still save a document?
+
+![QEMU showing PPC.DOC with the text ppc test and the insertion point at column 9](images/p7save.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. G43 on the PPC disk copy in QEMU after saving. The filename identifies the test, not the machine running it.*
+
+I ran a separate two-boot trial without the profiler. I saved `ppc test`, exited, booted from a copy of the saved disk and opened `PPC.DOC`. The 1,713-byte document matched byte for byte. The [reopened screen](images/p6ppcemu.png) matched the earlier G27 capture exactly. W16 recorded 453 demand loads for the save session and 435 for the reopen. Both sessions exited with code 0.
+
+Two G43 builds matched byte for byte. I also ran seven loader controls, four keyboard and launch controls and 300 synthetic bank tests. G43 starts from G27 to isolate the performance changes. It still has the [earlier scrolling defect](phase6.md#a-stale-line-during-scrolling). I am keeping the physical trial to one line.

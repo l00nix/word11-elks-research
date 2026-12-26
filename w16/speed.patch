@@ -1,0 +1,319 @@
+diff --git a/src/nativeovl_multi.c b/src/nativeovl_multi.c
+index 503a29a..ae3163c 100644
+--- a/src/nativeovl_multi.c
++++ b/src/nativeovl_multi.c
+@@ -135,13 +135,86 @@ static u16 bank_selector(u8 target,u16 seg,unsigned active)
+     }
+ }
+
++/* Same reflected CRC-32, eight bits at a time. Check every original
++ * byte before publishing a bank, including entries and relocations. */
++static const u32 W16_RO_FAR byte_crc[256]={
++    0x00000000UL,0x77073096UL,0xee0e612cUL,0x990951baUL,
++    0x076dc419UL,0x706af48fUL,0xe963a535UL,0x9e6495a3UL,
++    0x0edb8832UL,0x79dcb8a4UL,0xe0d5e91eUL,0x97d2d988UL,
++    0x09b64c2bUL,0x7eb17cbdUL,0xe7b82d07UL,0x90bf1d91UL,
++    0x1db71064UL,0x6ab020f2UL,0xf3b97148UL,0x84be41deUL,
++    0x1adad47dUL,0x6ddde4ebUL,0xf4d4b551UL,0x83d385c7UL,
++    0x136c9856UL,0x646ba8c0UL,0xfd62f97aUL,0x8a65c9ecUL,
++    0x14015c4fUL,0x63066cd9UL,0xfa0f3d63UL,0x8d080df5UL,
++    0x3b6e20c8UL,0x4c69105eUL,0xd56041e4UL,0xa2677172UL,
++    0x3c03e4d1UL,0x4b04d447UL,0xd20d85fdUL,0xa50ab56bUL,
++    0x35b5a8faUL,0x42b2986cUL,0xdbbbc9d6UL,0xacbcf940UL,
++    0x32d86ce3UL,0x45df5c75UL,0xdcd60dcfUL,0xabd13d59UL,
++    0x26d930acUL,0x51de003aUL,0xc8d75180UL,0xbfd06116UL,
++    0x21b4f4b5UL,0x56b3c423UL,0xcfba9599UL,0xb8bda50fUL,
++    0x2802b89eUL,0x5f058808UL,0xc60cd9b2UL,0xb10be924UL,
++    0x2f6f7c87UL,0x58684c11UL,0xc1611dabUL,0xb6662d3dUL,
++    0x76dc4190UL,0x01db7106UL,0x98d220bcUL,0xefd5102aUL,
++    0x71b18589UL,0x06b6b51fUL,0x9fbfe4a5UL,0xe8b8d433UL,
++    0x7807c9a2UL,0x0f00f934UL,0x9609a88eUL,0xe10e9818UL,
++    0x7f6a0dbbUL,0x086d3d2dUL,0x91646c97UL,0xe6635c01UL,
++    0x6b6b51f4UL,0x1c6c6162UL,0x856530d8UL,0xf262004eUL,
++    0x6c0695edUL,0x1b01a57bUL,0x8208f4c1UL,0xf50fc457UL,
++    0x65b0d9c6UL,0x12b7e950UL,0x8bbeb8eaUL,0xfcb9887cUL,
++    0x62dd1ddfUL,0x15da2d49UL,0x8cd37cf3UL,0xfbd44c65UL,
++    0x4db26158UL,0x3ab551ceUL,0xa3bc0074UL,0xd4bb30e2UL,
++    0x4adfa541UL,0x3dd895d7UL,0xa4d1c46dUL,0xd3d6f4fbUL,
++    0x4369e96aUL,0x346ed9fcUL,0xad678846UL,0xda60b8d0UL,
++    0x44042d73UL,0x33031de5UL,0xaa0a4c5fUL,0xdd0d7cc9UL,
++    0x5005713cUL,0x270241aaUL,0xbe0b1010UL,0xc90c2086UL,
++    0x5768b525UL,0x206f85b3UL,0xb966d409UL,0xce61e49fUL,
++    0x5edef90eUL,0x29d9c998UL,0xb0d09822UL,0xc7d7a8b4UL,
++    0x59b33d17UL,0x2eb40d81UL,0xb7bd5c3bUL,0xc0ba6cadUL,
++    0xedb88320UL,0x9abfb3b6UL,0x03b6e20cUL,0x74b1d29aUL,
++    0xead54739UL,0x9dd277afUL,0x04db2615UL,0x73dc1683UL,
++    0xe3630b12UL,0x94643b84UL,0x0d6d6a3eUL,0x7a6a5aa8UL,
++    0xe40ecf0bUL,0x9309ff9dUL,0x0a00ae27UL,0x7d079eb1UL,
++    0xf00f9344UL,0x8708a3d2UL,0x1e01f268UL,0x6906c2feUL,
++    0xf762575dUL,0x806567cbUL,0x196c3671UL,0x6e6b06e7UL,
++    0xfed41b76UL,0x89d32be0UL,0x10da7a5aUL,0x67dd4accUL,
++    0xf9b9df6fUL,0x8ebeeff9UL,0x17b7be43UL,0x60b08ed5UL,
++    0xd6d6a3e8UL,0xa1d1937eUL,0x38d8c2c4UL,0x4fdff252UL,
++    0xd1bb67f1UL,0xa6bc5767UL,0x3fb506ddUL,0x48b2364bUL,
++    0xd80d2bdaUL,0xaf0a1b4cUL,0x36034af6UL,0x41047a60UL,
++    0xdf60efc3UL,0xa867df55UL,0x316e8eefUL,0x4669be79UL,
++    0xcb61b38cUL,0xbc66831aUL,0x256fd2a0UL,0x5268e236UL,
++    0xcc0c7795UL,0xbb0b4703UL,0x220216b9UL,0x5505262fUL,
++    0xc5ba3bbeUL,0xb2bd0b28UL,0x2bb45a92UL,0x5cb36a04UL,
++    0xc2d7ffa7UL,0xb5d0cf31UL,0x2cd99e8bUL,0x5bdeae1dUL,
++    0x9b64c2b0UL,0xec63f226UL,0x756aa39cUL,0x026d930aUL,
++    0x9c0906a9UL,0xeb0e363fUL,0x72076785UL,0x05005713UL,
++    0x95bf4a82UL,0xe2b87a14UL,0x7bb12baeUL,0x0cb61b38UL,
++    0x92d28e9bUL,0xe5d5be0dUL,0x7cdcefb7UL,0x0bdbdf21UL,
++    0x86d3d2d4UL,0xf1d4e242UL,0x68ddb3f8UL,0x1fda836eUL,
++    0x81be16cdUL,0xf6b9265bUL,0x6fb077e1UL,0x18b74777UL,
++    0x88085ae6UL,0xff0f6a70UL,0x66063bcaUL,0x11010b5cUL,
++    0x8f659effUL,0xf862ae69UL,0x616bffd3UL,0x166ccf45UL,
++    0xa00ae278UL,0xd70dd2eeUL,0x4e048354UL,0x3903b3c2UL,
++    0xa7672661UL,0xd06016f7UL,0x4969474dUL,0x3e6e77dbUL,
++    0xaed16a4aUL,0xd9d65adcUL,0x40df0b66UL,0x37d83bf0UL,
++    0xa9bcae53UL,0xdebb9ec5UL,0x47b2cf7fUL,0x30b5ffe9UL,
++    0xbdbdf21cUL,0xcabac28aUL,0x53b39330UL,0x24b4a3a6UL,
++    0xbad03605UL,0xcdd70693UL,0x54de5729UL,0x23d967bfUL,
++    0xb3667a2eUL,0xc4614ab8UL,0x5d681b02UL,0x2a6f2b94UL,
++    0xb40bbe37UL,0xc30c8ea1UL,0x5a05df1bUL,0x2d02ef8dUL
++};
++static inline u32 bank_crc(u32 crc,u8 byte)
++{
++    return (crc>>8)^byte_crc[(u8)crc^byte];
++}
++
+ static int load_bank(unsigned active)
+ {
+     /* Failure stages: metadata, open/seek, allocation, read, CRC, relocation. */
+     u8 buf[128],target,stage=0;
+     u16 seg=0,n,i,j,off,end,pos,place,previous=0;
+     unsigned long total,crc=0xffffffffUL,fileoff,expected_crc;
+-    int fd=-1,got,k;
++    int fd=-1,got;
+     const volatile struct native_header *meta;
+     const volatile u16 *entries;
+     u16 count,bytes,nfix;
+@@ -171,8 +244,7 @@ static int load_bank(unsigned active)
+         if(ep>=bytes)goto failed;
+         for(j=0;j<i;j++)if(entries[j]==ep)goto failed;
+         for(j=0;j<2;j++){
+-            crc^=(u8)(ep>>(j*8));
+-            for(k=0;k<8;k++)crc=(crc>>1)^((crc&1)?0xedb88320UL:0);
++            crc=bank_crc(crc,(u8)(ep>>(j*8)));
+         }
+     }
+     total=(u32)bytes+(u32)nfix*4;
+@@ -201,8 +273,7 @@ static int load_bank(unsigned active)
+             pos+=got;
+         }
+         for(i=0;i<n;i++){
+-            crc^=buf[i];
+-            for(k=0;k<8;k++)crc=(crc>>1)^((crc&1)?0xedb88320UL:0);
++            crc=bank_crc(crc,buf[i]);
+         }
+         if(off<bytes)fcopy_out(seg,off,buf,n);
+         else{
+diff --git a/src/ne.c b/src/ne.c
+index 2e7f5da..0f55c72 100755
+--- a/src/ne.c
++++ b/src/ne.c
+@@ -599,48 +599,71 @@ enum { SE_COUNT, SE_WRITE, SE_ORDINAL, SE_SLOT };
+ static int stable_entries(struct ne_module *m,int mode,u16 key,u16 *seg,u16 *off,u16 *slot)
+ {
+     u16 p=0,used=0;
++    int dense=1;
+     u32 ord=1;
++    if(mode==SE_COUNT || mode==SE_WRITE)m->dense_slots=0;
+     if(!m->ent_len){*slot=0;return 0;}
+     while(p<m->ent_len){
+         u8 cnt=m->enttab[p++],type;
+         u16 stride,i;
+         u32 end;
+-        if(!cnt){*slot=used;return 0;}
++        if(!cnt){
++            if(mode==SE_WRITE && used==m->entrycount)m->dense_slots=dense;
++            *slot=used;return 0;
++        }
+         if(p>=m->ent_len)return -1;
+         type=m->enttab[p++];
+         stride=type==0?0:type==0xff?6:3;
+         end=(u32)p+(u32)cnt*stride;
+         if(end>m->ent_len||ord+cnt>0x10000UL)return -1;
+-        if(type==0xff)for(i=0;i<cnt;i++){
+-            const u8 *q=m->enttab+p+6*i;
+-            u16 s=q[3],o=g16(q+4),at;
+-            struct ne_seg *sp;
+-            if(!s||s>m->nseg)return -1;
+-            sp=&m->seg[s-1];
+-            if(sp->flags&NES_DATA)continue; /* data addresses remain real */
+-            if(!(sp->flags&NES_MOVEABLE)||!sp->fileoff||o>=sp->size||
+-               q[1]!=0xcd||q[2]!=0x3f)return -1;
+-            if((mode==SE_ORDINAL&&ord+i==key)||(mode==SE_SLOT&&used==key)){
+-                *seg=s;*off=o;*slot=used;return 1;
++        if(type==0xff){
++            /* Only the two lookup modes can skip validated entries.
++             * The module owns the immutable copy of this table.
++             * With any movable data entries, slot numbers have gaps
++             * relative to record indices. Keep the original walk then. */
++            i=0;
++            if(m->dense_slots && (mode==SE_SLOT || mode==SE_ORDINAL)){
++                u32 first=mode==SE_SLOT?used:ord;
++                if(key<first){*slot=used;return 0;}
++                if(key>=first+cnt){used+=cnt;ord+=cnt;p=(u16)end;continue;}
++                i=(u16)(key-first);
++                used+=i;
+             }
+-            if(mode==SE_WRITE){
+-                if(used>=m->entrycount)return -1;
+-                at=used*STABLE_ENTRY_BYTES;
+-#if W16_PAGER
+-                if(ne_deferred(m,s)){
+-                    wr8(m->entryseg,at,0x9a);
+-                    wr16(m->entryseg,at+1,FOFF(w16_page_enter));
+-                    wr16(m->entryseg,at+3,FSEG(w16_page_enter));
+-                    ++used;
++            for(;i<cnt;i++){
++                const u8 *q=m->enttab+p+6*i;
++                u16 s=q[3],o=g16(q+4),at;
++                struct ne_seg *sp;
++                if(!s||s>m->nseg)return -1;
++                sp=&m->seg[s-1];
++                if(sp->flags&NES_DATA){
++                    if(m->dense_slots)return -1;
++                    dense=0;
+                     continue;
+                 }
++                if(!(sp->flags&NES_MOVEABLE)||!sp->fileoff||o>=sp->size||
++                   q[1]!=0xcd||q[2]!=0x3f)return -1;
++                if((mode==SE_ORDINAL&&ord+i==key)||(mode==SE_SLOT&&used==key)){
++                    *seg=s;*off=o;*slot=used;return 1;
++                }
++                if(mode==SE_WRITE){
++                    if(used>=m->entrycount)return -1;
++                    at=used*STABLE_ENTRY_BYTES;
++#if W16_PAGER
++                    if(ne_deferred(m,s)){
++                        wr8(m->entryseg,at,0x9a);
++                        wr16(m->entryseg,at+1,FOFF(w16_page_enter));
++                        wr16(m->entryseg,at+3,FSEG(w16_page_enter));
++                        ++used;
++                        continue;
++                    }
+ #endif
+-                if(!sp->paras)return -1;
+-                wr8(m->entryseg,at,0xea);
+-                wr16(m->entryseg,at+1,o);
+-                wr16(m->entryseg,at+3,sp->sel);
++                    if(!sp->paras)return -1;
++                    wr8(m->entryseg,at,0xea);
++                    wr16(m->entryseg,at+1,o);
++                    wr16(m->entryseg,at+3,sp->sel);
++                }
++                ++used;
+             }
+-            ++used;
+         }
+         ord+=cnt;p=(u16)end;
+     }
+diff --git a/src/w16.h b/src/w16.h
+index 7467ece..eb03895 100755
+--- a/src/w16.h
++++ b/src/w16.h
+@@ -197,6 +197,7 @@ struct ne_module {
+     char name[9];               /* module name from the resident-name table */
+     u16  thunkseg;              /* MakeProcInstance thunks (runtime) */
+ #if W16_STABLE_ENTRIES
++    u8 dense_slots;             /* every movable entry has a stable code slot */
+     u16 entryseg, entrycount;   /* resident RM movable code entry stubs */
+ #endif
+     /* runtime */
+diff --git a/tests/fastentrytest.py b/tests/fastentrytest.py
+new file mode 100644
+index 0000000..d981feb
+--- /dev/null
++++ b/tests/fastentrytest.py
+@@ -0,0 +1,87 @@
++"""Compare fast W16 entry lookup against the full scan. Run from the patched W16 tree."""
++from pathlib import Path
++import subprocess
++import tempfile
++
++ne = Path('src/ne.c').read_text()
++ovl = Path('src/nativeovl_multi.c').read_text()
++test = r'''
++#include <assert.h>
++#include <stdint.h>
++#include <stdio.h>
++#include "w16.h"
++static u8 gates[5*512];
++u8 *host_ptr(u16 s,u16 off,u16 n){
++    assert(s==7 && off+n<=sizeof gates);
++    return gates+off;
++}
++static u16 g16(const u8 *p){return p[0]+256u*p[1];}
++#define NES_MOVEABLE 16
++#define NES_DATA 1
++#define STABLE_ENTRY_BYTES 5
++'''
++start = ne.index('enum { SE_COUNT')
++test += ne[start:ne.index('\n}',start)+2]
++test += ovl[ovl.index('static const u32 W16_RO_FAR byte_crc'):ovl.index('static int load_bank(')]
++test += r'''
++static void run(int mixed){
++    u8 table[4096];
++    struct ne_seg desc[2]={{0}};
++    struct ne_module m={0};
++    unsigned pos=0, i, k, key, mode;
++    u16 a,b,c,x,y,z;
++    int r;
++    desc[0].flags=NES_MOVEABLE;
++    desc[0].fileoff=1;desc[0].size=512;desc[0].paras=32;desc[0].sel=42;
++    desc[1].flags=NES_MOVEABLE|NES_DATA;
++    m.seg=desc;m.nseg=2;m.enttab=table;m.entryseg=7;
++    /* Two full bundles separated by fixed ordinals and holes. */
++    for(k=0;k<2;k++){
++        table[pos++]=1;table[pos++]=1;
++        table[pos++]=1;table[pos++]=0;table[pos++]=0;
++        table[pos++]=200;table[pos++]=0;
++        table[pos++]=255;table[pos++]=255;
++        for(i=0;i<255;i++){
++            table[pos++]=1;table[pos++]=0xcd;table[pos++]=0x3f;
++            table[pos++]=(mixed && i==100)?2:1;
++            table[pos++]=i;table[pos++]=k;
++        }
++    }
++    table[pos++]=0;m.ent_len=pos;
++    assert(!stable_entries(&m,SE_COUNT,0,&a,&b,&c) && c==510-2*mixed);
++    m.entrycount=c;
++    assert(!stable_entries(&m,SE_WRITE,0,&a,&b,&c));
++    assert(m.dense_slots==!mixed);
++    for(mode=SE_ORDINAL;mode<=SE_SLOT;mode++){
++        for(key=0;key<1024;key++){
++            m.dense_slots=0;
++            r=stable_entries(&m,mode,key,&a,&b,&c);
++            m.dense_slots=!mixed;
++            assert(stable_entries(&m,mode,key,&x,&y,&z)==r);
++            if(r==1)assert(a==x && b==y && c==z);
++        }
++    }
++    /* Break the last record and require a fresh validation failure. */
++    table[pos-5]=0;
++    assert(stable_entries(&m,SE_WRITE,0,&a,&b,&c)<0 && !m.dense_slots);
++}
++int main(void){
++    unsigned i,j;
++    u32 crc=0xffffffffUL;
++    for(i=0;i<256;i++){
++        u32 x=i;
++        for(j=0;j<8;j++)x=(x>>1)^((x&1)?0xedb88320UL:0);
++        assert(bank_crc(0,i)==x);
++    }
++    const char *p="123456789";
++    while(*p)crc=bank_crc(crc,*p++);
++    assert((crc^0xffffffffUL)==0xcbf43926UL);
++    run(0);run(1);
++    puts("Dense slots, mixed data, holes, invalid record and CRC passed");
++}
++'''
++with tempfile.TemporaryDirectory() as tmp:
++    exe = Path(tmp) / 'check'
++    subprocess.run(['cc','-std=c99','-O2','-DW16_HOST','-DW16_STABLE_ENTRIES=1',
++                    '-Isrc','-x','c','-','-o',str(exe)],input=test,text=True,check=True)
++    subprocess.run([exe],check=True)
