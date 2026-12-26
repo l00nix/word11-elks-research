@@ -6,6 +6,8 @@
 
 G-numbers identify my private experimental W16 builds. The [public W16 revision 107](w16/README.md) cannot load the retail executable. My probe sources are independent of Word.
 
+**G27 results at a glance** · I verified 32 clean exits across eight completed four-boot trials with the same four input files. Each trial covered save, reopen, edit and reopen. The [first five trials](#repeating-the-four-boots-with-g27), a 616 KiB run and [two normal-login trials](#keeping-the-hp-filesystems-original-shell) make up that count. I also saw failures outside those runs. Save As stopped at 612 KiB, and a [longer edit at 620 KiB](#does-a-second-edit-survive-backspace-and-another-save) failed on exit.
+
 ## Physical Amstrad PPC512
 
 I tried the private 269,278-byte W16 build on the PPC512 running ELKS 0.9.2. In a load-only test with my small Alt-key program, W16 resolved 17 import references and freed both segments. This checks the ordinary loader. It leaves keyboard events, graphics and Word's custom loading path untested in this run. [Earlier physical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
