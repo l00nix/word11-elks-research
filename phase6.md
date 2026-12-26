@@ -125,3 +125,21 @@ All 12 sessions returned zero. I checked the heap guards and compared both saves
 I tried reserving 16,448 contiguous bytes for the largest movable startup segment, including alignment. With the full shell on the HP filesystem in the 634 KiB PC guest, G31 used the block once and failed on a later request for segment 6 after 34 loads. G32 kept the same block available after eviction. It used the block seven times, gave it up under memory pressure and failed on segment 6 after 49 loads. Neither reached the first dialog.
 
 The smaller shell costs 16,720 bytes instead of 66,560. I kept G28 and that shell together on the separate offline disk. I made no changes to the installed HP shell.
+
+## Isolating the clipboard calls
+
+One failure at 612 KiB involved both W16 and Word. I tried moving 12 clipboard functions out of the 7,712-byte W16 code section that had failed to load. G33 puts them in a separate 1,584-byte section. The runtime grew by 80 bytes to 269,658 bytes. The existing seven loader controls and four launch and keyboard checks passed.
+
+I wrote an [8086 test](probe/clip.asm) that makes 15 calls through those 12 USER entries. It checks the stack after each call. It opens and empties the test clipboard, checks the empty results, registers a format named ELKS and reads the name back after closing. It also checks that a second open, an extra close and setting data with a null handle fail. It does not test transferring document content.
+
+With Python 3 and NASM installed, run `python3 /path/to/probe/clip.py` in an empty directory. The [builder](probe/clip.py) creates a 1,647-byte clip.exe without Word. Both G28 and G33 resolved all 15 references in QEMU, freed both segments and returned zero.
+
+At 612 KiB, G33 saved the same 1,713-byte file on all three fresh disks. None completed the four boots.
+
+| Trial | Save | Reopen | Edit |
+| --- | --- | --- | --- |
+| 1 | 1,955 loads, exit 0 | 891 loads, exit 0 | Stopped at segment 5 after 536 loads, before typing |
+| 2 | 1,926 loads, exit 0 | Displayed the file, stopped at segment 193 on exit after 859 loads | Skipped |
+| 3 | 1,939 loads, exit 0 | Stopped at segment 5 after 536 loads | Skipped |
+
+All three failures returned 14. I checked the file after each one. The saved bytes were intact. I kept G28 on the separate HP disk.

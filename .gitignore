@@ -187,3 +187,5 @@
 !/images/p6ppcemu.png
 !/images/p6mem626.png
 !/images/p6warm.png
+!/probe/clip.py
+!/probe/clip.asm
