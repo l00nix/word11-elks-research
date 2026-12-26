@@ -2,6 +2,8 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
+**Phase 5** · [First checks on the PPC512 and its saved disk](phase5.md). I verified an ordinary load on the physical machine. In QEMU I saved and reopened the same four lines on two disposable copies of the PPC system disk.
+
 **25 December 2026** · [Three fresh trials at 620 KiB each passed four QEMU boots](phase4.md#three-fresh-trials-with-the-reduced-shell). I used the original 899,408-byte Word for Windows 1.1a executable unchanged. In each trial I saved four lines, reopened the document, added five characters and reopened the edit. All 12 sessions exited cleanly. [Two more trials with just 1 MiB of guest RAM](phase4.md#all-reduced-shell-four-boot-trials) passed at 620 and 636 KiB.
 
 ![Word for Windows 1.1a displaying the edited FOUR.DOC after the fourth boot](images/p4edit.png)
