@@ -2,7 +2,7 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**Phase 7** · [Profiling the wait for Document1](phase7.md). In [15 matched QEMU runs](phase7.md#fifteen-matched-trials), G43 reduced estimated CPU work through Document1 by 66% and reopened a saved file in a separate trial. [W16 patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment). [Compare the emulator capture with the physical display](phase7.md#matching-the-physical-display).
+**Phase 7** · [Profiling the wait for Document1](phase7.md). In [15 matched QEMU runs](phase7.md#fifteen-matched-trials), G43 reduced estimated CPU work through Document1 by 66% on first launch. With [saved settings](phase7.md#starting-with-saved-settings), I measured 54% less CPU work but more disk reads. I also [reopened a saved file](phase7.md#can-g43-still-save-a-document) and found [a scrolling discrepancy on G45](phase7.md#scrolling-after-the-speed-changes). [W16 patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment). [Compare the emulator capture with the physical display](phase7.md#matching-the-physical-display).
 
 **Phase 6** · [Before and after the scrolling fix](phase6.md#a-stale-line-during-scrolling) · [Optional W16 patch and standalone test](w16/README.md#optional-scrolldc-experiment)
 

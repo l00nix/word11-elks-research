@@ -67,3 +67,34 @@ The [optional patch and host test](w16/README.md#optional-entry-and-bank-loading
 I ran a separate two-boot trial without the profiler. I saved `ppc test`, exited, booted from a copy of the saved disk and opened `PPC.DOC`. The 1,713-byte document matched byte for byte. The [reopened screen](images/p6ppcemu.png) matched the earlier G27 capture exactly. W16 recorded 453 demand loads for the save session and 435 for the reopen. Both sessions exited with code 0.
 
 Two G43 builds matched byte for byte. I also ran seven loader controls, four keyboard and launch controls and 300 synthetic bank tests. G43 starts from G27 to isolate the performance changes. It still has the [earlier scrolling defect](phase6.md#a-stale-line-during-scrolling). I am keeping the physical trial to one line.
+
+## Starting with saved settings
+
+I put G43 and its launcher beside G27 in the PPC512 test directory and verified both transfers byte for byte. The machine already had Word settings. That matters when comparing startup times because Word can go straight to Document1.
+
+I repeated the QEMU comparison with those settings in each fresh disk copy. Each guest booted from scratch and skipped the name dialog. I kept the 14-page limit. These are medians of three trials per row, in millions of weighted guest instructions and 512-byte disk reads. All 12 runs reproduced the reference Document1 and File menu screens, passed the heap check and exited with code 0.
+
+| Private W16 build | Through Document1 | Reads | Open File menu | Reads |
+| --- | ---: | ---: | ---: | ---: |
+| G27 | 192.18 | 3,096 | 12.12 | 128 |
+| G43 | 88.28 | 3,338 | 11.55 | 162 |
+| G45, speed changes on the [scrolling branch](phase6.md#scrolling-down-and-back-up) | 83.82 | 3,148 | 11.34 | 180 |
+| G46, G45 with a second chance for recently used pages | 82.67 | 2,922 | 12.36 | 176 |
+
+G43 reduced the startup estimate by 54% with saved settings. The cost was 242 more disk reads. To find out why, I traced one G27 and one G43 run and mapped the virtual sectors back to the files on each Minix disk. I checked the reconstructed files byte for byte. Reads from the W16 executable rose from 1,036 to 1,274. Reads from Word rose from 1,790 to 1,794. All other reads together stayed at 270.
+
+G46 gives a recently used page another turn in memory when the loader looks for space. It still protects active calls. This reduced the startup read count in these runs, but opening File still took 176 reads. Even small changes in code size can change which pages fit together. I am keeping G45 as the control for drawing tests.
+
+## Scrolling after the speed changes
+
+I saved a 14-line document with G45, restarted the guest and reopened it. The 2,225 bytes matched exactly. Both sessions exited with code 0. On another boot I opened the same file and pressed Down 13 times and Up 13 times.
+
+![Last four lines of NOTES.DOC after moving down in Word](images/p7down.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. G45 in QEMU on the PPC disk copy. The final lines matched the reference.*
+
+![Heading and first three numbered lines shifted upward after moving back up](images/p7up.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. G45 in QEMU after moving back up. Compare the [earlier return to the top](images/p6return.png).*
+
+The heading returned four capture rows higher than when I first opened the document. That corresponds to two CGA scanlines in this doubled capture. I excluded this navigation run from the passes. It used the original graphics server.
