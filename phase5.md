@@ -218,6 +218,10 @@ I also opened the unedited four-line file twice without rebooting. The 620 KiB g
 
 At **612 KiB** the same reduced-shell PC displayed all four typed lines. Save As stopped at segment 80 (8,638 bytes) with only three pages resident and returned 14. I found no FOUR.DOC in the test directory. On the HP filesystem with the full shell as process 1, G27 still stopped before the dialog with code 42.
 
+I tried **616 KiB** between those configurations. A fresh reduced-shell PC trial completed all four boots with 1,273, 785, 1,274 and 791 loads. I verified both files and the final screenshot. One passing run at 616 KiB does not establish a minimum.
+
+I also checked the proposed PPC test filename in QEMU. I launched G27 as `w27` alongside `w16` on a copy of the modified 735 KiB guest disk. The runtime found its own reloadable sections, reopened the 2,048-byte file and exited with code 0 after 437 loads. The file stayed unchanged. This allows a separate test executable in the scratch directory.
+
 ## Does a second edit survive Backspace and another save?
 
 I continued trial A and the modified PPC disk trial with G27. On boot five I opened the edited document, typed `revision 3` at the beginning, pressed Backspace, typed `2`, pressed Enter and saved. On boot six I reopened the file. Both screens matched the page I had saved, down to the last pixel. Each 2,048-byte file was unchanged across its own reopen. I found the corrected text and all four original lines in both files.
@@ -232,3 +236,33 @@ I continued trial A and the modified PPC disk trial with G27. On boot five I ope
 | 620 KiB | 1,466 loads, exit 14 | 817 loads, exit 0 |
 
 The 620 KiB guest saved successfully and failed while closing. It needed 7,306 bytes for segment 193 at a call depth of ten, with four pages still resident. I kept that disk and verified the reopen on a copy. The [earlier four-boot result](#repeating-the-four-boots-with-g27) holds for the shorter test. **G27 still has an exit failure under memory pressure.**
+
+## Keeping the HP filesystem's original shell
+
+I tried three launch arrangements on separate copies of the 3 MiB filesystem. All used G27, a 620 KiB PC guest, a 20 KiB kernel heap, CGA and no network adapter. None used the HP kernel or the physical LCD.
+
+1. **Full shell as process 1.** I left the original shell running and launched Word in a child. The preload allocation failed with code 42.
+2. **Normal PC login.** I let the guest run the filesystem's existing init and login programs. The launcher took the place of the interactive shell. Word could then return to a fresh login prompt. This left the installed shell unchanged.
+3. **Smaller shell in memory.** I booted with the full shell as process 1. On the disposable guest I replaced that running process with a reduced shell from a test directory, leaving the original executable on disk. I launched Word in a child. The smaller shell occupied 16,720 bytes instead of 66,544. I kept the original shell to interpret the launcher.
+
+The distinction matters for the 200LX. I checked the HP 4.0 local boot kit. The local boot options in `HPLDLOC.ASM` select `/bin/sh` as process 1. The PC login test changes that assumption. Two attempts to select a separate shell by boot path on the PC fell back to the original shell. I checked the running process list before counting any test with the smaller shell.
+
+I would keep the third arrangement confined to disposable images until the HP's keyboard and console recovery have been tested. A failed replacement of process 1 could leave the machine without a usable prompt.
+
+![QEMU console after Word exited, showing the smaller shell still running as process 1](images/p5shell.png)
+
+*QEMU with the HP filesystem. After saving the first document and exiting Word I ran sync and ps. The smaller shell was still running. I checked the hash of the original shell on disk.*
+
+| QEMU launch arrangement | Save | Open | Edit and save | Reopen |
+| --- | ---: | ---: | ---: | ---: |
+| Normal login A | 822 | 606 | 910 | 586 |
+| Normal login B | 809 | 609 | 840 | 583 |
+| Smaller shell in memory | 992 | 677 | Pending | Pending |
+
+These are demand loads. All ten sessions returned zero. I checked the input files, the heap guards and the original shell on each disk. In all three trials the first save produced a 1,715-byte file that reopened byte for byte. The two normal-login trials produced 2,048-byte edited files that also survived their respective reopens.
+
+![A QEMU capture of FOUR.DOC with the corrected four lines, partially drawn toolbar and file length in the status bar](images/p5paint.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, PC kernel with the HP filesystem, normal login A, fourth boot.*
+
+The automation took these fourth-boot captures when the edited text first matched. I compared all 640 columns across the 110 rows of the document area with the [reference page](images/p4edit.png). All 70,400 pixels matched in each trial. Outside that area, 2,086 pixels differed in A and 3,230 in B. The toolbar and status bar are visibly different. I closed Word before finding out whether they would finish repainting.

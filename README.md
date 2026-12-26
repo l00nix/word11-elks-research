@@ -6,6 +6,8 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 [G27 completed 12 sessions across three fresh 620 KiB trials](phase5.md#repeating-the-four-boots-with-g27). I tested the same Word executable with [a smaller resident W16 graphics implementation](phase5.md#moving-bitmap-copies-out-of-resident-memory). On [a fifth boot at 620 KiB](phase5.md#does-a-second-edit-survive-backspace-and-another-save), the second edit survived, but Word failed while closing. At 735 KiB in the modified guest, all six sessions exited cleanly.
 
+[On a copy of the HP filesystem](phase5.md#keeping-the-hp-filesystems-original-shell), Word saved and reopened four lines after I started a smaller shell in memory. I verified that the original shell on disk stayed unchanged. This used a PC kernel in QEMU. The physical HP still needs keyboard, LCD and memory tests.
+
 **Phase 4 · private W16 G16** · [Three fresh trials at 620 KiB each passed four QEMU boots](phase4.md#three-fresh-trials-with-the-reduced-shell). I used the original 899,408-byte Word for Windows 1.1a executable unchanged. In each trial I saved four lines, reopened the document, added five characters and reopened the edit. All 12 sessions exited cleanly. [Two more trials with just 1 MiB of guest RAM](phase4.md#all-reduced-shell-four-boot-trials) passed at 620 and 636 KiB.
 
 ![Word for Windows 1.1a displaying the edited FOUR.DOC after the fourth boot](images/p4edit.png)
