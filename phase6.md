@@ -31,3 +31,13 @@ The one-page QEMU run is a negative control. A caller still needs its own page w
 The HP had 956 KiB free on its 3 MiB filesystem before testing. The four input files for a retail trial total 1,240,197 bytes before filesystem overhead, logs and documents. I kept the installed HP shell and boot configuration intact.
 
 On the PPC512 I verified the [Alt-F test](phase5.md#physical-ppc512-menu-key-check) before staging the retail trial in a scratch directory. The transfer timed out waiting for its final acknowledgement. I waited for the write to finish and read the complete file back. All 899,408 bytes matched my private original. I verified the private G27 runtime, Nano-X and launcher separately. Launch and document tests are pending.
+
+## Releasing startup code earlier in QEMU
+
+I tried a small change to the private W16 build. After the executable header has been read, the custom loader can give back the 7,536-byte startup section before opening Nano-X. G28 still releases the separate custom startup section after loading. This changes the order of allocations. The file grew by 64 bytes to 269,578 bytes. Two builds matched byte for byte.
+
+I reran the [612 KiB Save As failure](phase5.md#repeating-the-four-boots-with-g27) from a fresh disk. G28 completed the save, reopen, edit and second reopen with 1,654, 795, 1,338 and 831 loads. I compared the 1,713-byte and 2,048-byte files across the two reopens. All four exits returned zero and the [final screen](images/p4edit.png) matched the reference.
+
+I also started from a copy of the disk just before the [second edit at 620 KiB](phase5.md#does-a-second-edit-survive-backspace-and-another-save). I typed the same correction using Backspace. G28 saved and exited after 1,230 loads. The next boot reopened the same 2,048 bytes and exited after 670 loads. The screen matched the [earlier six-boot capture](images/p5rev.png). These are successful replays of two failures. I still need to measure how often they recur.
+
+On the HP filesystem with the original shell as process 1 in QEMU, G28 got past the previous preload failure. It entered Word and then stopped at segment 6 (16,432 bytes) after nine demand loads, before the first dialog. I kept that failure separate from tests with a smaller shell. My seven loader controls and four keyboard and launch controls passed, including rejection of the retail executable without the experimental switch.
