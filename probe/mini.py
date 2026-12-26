@@ -14,7 +14,7 @@ def assemble(*defines):
         return bytearray((Path(folder) / "test.bin").read_bytes())
 
 
-def build(test):
+def build(test, wide=False):
     image = bytearray(512)
     ne = 96
     image[:2] = b"MZ"
@@ -37,7 +37,10 @@ def build(test):
                   offset // 16, len(data), flags, minimum or len(data))
         image.extend(data)
 
-    code = assemble("-DSKIP") if test == "skip" else assemble()
+    if wide and test:
+        raise ValueError("use the standard layout for rejection checks")
+    defines = ["-DWIDE"] if wide else []
+    code = assemble("-DSKIP") if test == "skip" else assemble(*defines)
     relocations = []
     for pos in (4, 8, 24):
         target = unpack_from("<H", code, pos)[0]
@@ -53,10 +56,17 @@ def build(test):
     image.extend(pack("<H", 48 if test == "trailer" else len(relocations)))
     for record in relocations:
         image.extend(pack("<BBHHH", *record))
-    segment(2, 1024, bytes(48), 0x40, 32 if test == "mislen" else 48)
-    segment(3, 1072, bytes(80), 0x1050)
-    segment(4, 1152, assemble("-DENTRY"), 0x1010)
-    segment(5, 1168, bytes(128), 0x51)
+    if wide:
+        # Row four starts at byte 69,632. The read must seek beyond 64 KiB.
+        segment(2, 24576, bytes(16384), 0x40)
+        segment(3, 40960, bytes(28672), 0x1050)
+        segment(4, 69632, assemble("-DENTRY", *defines), 0x1010)
+        segment(5, 86016, bytes(128), 0x51, 49152 - 512 - 2048)
+    else:
+        segment(2, 1024, bytes(48), 0x40, 32 if test == "mislen" else 48)
+        segment(3, 1072, bytes(80), 0x1050)
+        segment(4, 1152, assemble("-DENTRY"), 0x1010)
+        segment(5, 1168, bytes(128), 0x51)
     if test == "overlap":
         pack_into("<H", image, ne + 64 + 2*8, 64)
     return image
@@ -64,11 +74,14 @@ def build(test):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reject", help="select a negative test for the private loader",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--wide", action="store_true",
+                      help="exercise larger allocations and a seek past 64 KiB")
+    mode.add_argument("--reject", help="select a negative test for the private loader",
                         choices=("skip", "mislen", "pointer", "kind", "overlap", "trailer"))
-    variant = parser.parse_args().reject
-    data = build(variant)
-    name = (variant or "mini") + ".exe"
+    args = parser.parse_args()
+    data = build(args.reject, args.wide)
+    name = ("wide" if args.wide else args.reject or "mini") + ".exe"
     with open(name, "xb") as out:
         out.write(data)
     print(name, len(data), "bytes")

@@ -1,10 +1,31 @@
 ; Independent five-segment W16 exercise. No application code or data.
 cpu 8086
 bits 16
+%ifdef WIDE
+ %define FIXED 16384
+ %define MOVABLE 28672
+ %define GROUP_SIZE 49152
+%else
+ %define FIXED 48
+ %define MOVABLE 80
+ %define GROUP_SIZE 2688
+%endif
 %ifdef ENTRY
+%ifdef WIDE
+ ; The last word must have arrived with the 16 KiB read.
+ mov ax,0x4c23
+ cmp word [cs:16382],0x3c5a
+ jne .exit
+ xor al,al
+.exit:
+ int 0x21
+ times 16382-($-$$) db 0
+ dw 0x3c5a
+%else
  mov ax,0x4c00
  int 0x21
  times 16-($-$$) db 0
+%endif
 %else
 ; Boot assigns a fixed group, a movable group and an empty code handle.
 ; The fetch callback fills the handle on demand before ENTRY can run.
@@ -30,6 +51,11 @@ adjust: dd 0
  push ax
  call far [cs:alloc]
  mov es,[bp+8]
+%ifdef WIDE
+ ; Stop before storing an owner if allocation failed.
+ cmp dx,2
+ jb .return
+%endif
 %endmacro
 %macro record 2
  mov [es:handle(%1)],%2
@@ -52,10 +78,10 @@ boot:
  push es
  push bx
  mov es,[bp+8]
- request 2,48
+ request 2,FIXED
  storeowner
  record 2,dx
- request 3,80
+ request 3,MOVABLE
  storeowner
  push ds
  mov ds,[cs:handles+2]
@@ -67,8 +93,9 @@ boot:
  request 4,0
  mov [es:handle(4)],dx
  or word [es:flags(4)],2
- request 5,2688
+ request 5,GROUP_SIZE
  record 5,dx
+.return:
  pop bx
  pop es
  pop bp
@@ -100,9 +127,18 @@ fetch:
  mov byte [263],3
  mov bx,[bp+8]
  mov dx,[es:row(4)]
+%ifdef WIDE
+ ; Convert paragraphs to a byte offset in CX:DX, keeping the high bits.
+ xor cx,cx
+ %rep 4
+  shl dx,1
+  rcl cx,1
+ %endrep
+%else
  mov cl,4
  shl dx,cl
  xor cx,cx
+%endif
  mov ax,0x4200
  int 0x21
  jc .bad

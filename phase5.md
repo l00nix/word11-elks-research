@@ -24,6 +24,26 @@ That covers one demand load. The test made zero lookups and exercised neither ne
 
 In this run W16 skipped Nano-X. I kept this test separate from the graphical control below, which also needed room for a display server.
 
+### A larger read on the physical PPC512
+
+The first program was only 1,296 bytes long. I wanted to check whether a callback could seek past the first 64 KiB of a file and read a full segment on the physical machine. I used a larger version of the same independent test. The program contains no Word code or data.
+
+The PPC loaded a 16 KiB entry segment beginning at byte 69,632. The program verified the last word before exiting. W16 reported a 48 KiB data group, 16 and 28 KiB preload groups, intact heap guards and a clean exit. It freed 89,072 bytes at teardown. The remote shell again showed 412 KiB free. I ran the same headless diagnostic build as before. This establishes a single large read and leaves repeated eviction and graphics open.
+
+![QEMU control log with 16 and 28 KiB preloads, one load and a 48 KiB data group](images/p5wide.png)
+
+*QEMU control, modified 735 KiB guest. I also changed one byte of the expected final word on a separate QEMU disk. That copy returned 35 as designed. The physical run used the unmodified test.*
+
+To build the 86,144-byte test, run the following from the repository root with Python 3 and NASM. Use an empty directory for output.
+
+```sh
+src="$PWD/probe"
+mkdir wide-test && cd wide-test
+python3 "$src/mini.py" --wide
+```
+
+The [generator](probe/mini.py) and [8086 assembly](probe/mini.asm) produce `wide.exe` with SHA-256 `b134551e81b158e56ddbea8822e3d56ccdc130ce0edfebe5f1d602c37fdb03fc`. I verified the transferred bytes and used the name `mini.exe` in a separate directory because the diagnostic build only accepts that name. Executing it requires the private loader. The [original seven fixtures](phase4.md#build-the-five-segment-test-without-word) still build byte for byte.
+
 ## Opening a saved document on a copy of the PPC disk
 
 I made disposable copies of a verified PPC system image. In QEMU I started Word from a local login, entered four lines, saved FOUR.DOC and exited. I booted each copy again and used File → Open. In both runs the reopened screen matched my earlier reference and the document stayed byte-for-byte identical at 1,713 bytes. All four exits returned zero.
