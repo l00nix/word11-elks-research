@@ -53,3 +53,40 @@ I opened FOUR.DOC again on boot three, inserted `edit ` at the start of the firs
 | Small test system, 620 KiB, reduced parent shell | 1,429 | 778 | 1,247 | 770 |
 
 Each cell counts segment loads during a separate session. I checked the saved files, the visible text area and all 16 exit logs. The input files remained unchanged and all sessions returned zero. The small test systems used [the two shell arrangements from Phase 4](phase4.md#can-word-return-to-the-console). These reboots do not test a second launch from the same running system.
+
+## Can networking stay up?
+
+I could leave the network services running in a **modified QEMU guest**. I used the same PPC disk backup and private W16 build as above. I kept the virtual Ethernet adapter on an isolated hub with no host or external network connection. This measures the cost of resident services. It says little about network traffic during a save.
+
+| Guest with networking running | Result | Segment loads |
+| --- | --- | ---: |
+| Create and save | 1,713 bytes | 542 |
+| Reopen after boot | Same bytes | 431 |
+| Insert five characters and save | 2,048 bytes | 572 |
+| Reopen edit after boot | Same bytes, [matching screen](images/p4edit.png) | 436 |
+
+All four sessions exited zero. The fourth screen was identical to the linked Phase 4 capture. I measured 423 KiB free at the guest console before launching the small graphical control. The largest contiguous block was 321,584 bytes. That's 80 bytes smaller than the largest block I measured remotely on the PPC. The processes and the location of the first upper-memory block differ.
+
+![QEMU memory map with a 321584 byte free block ending at B7C00](images/p5map.png)
+
+*QEMU test console, before launching the independent probe. The main memory total is 638 KiB. The top of the conventional region is at 735 KiB.*
+
+### Why I discarded the first simulation above 640 KiB
+
+I wanted writable memory below the CGA buffer at B8000. I mapped two virtual PCI test devices over A0000–AFFFF and B0000–B7FFF. A small test completed, but switching back to text mode changed **2,040 of 4,096 test words** at A0000. Ordinary VGA firmware can use that area for font data. The same test found zero changes on the switch to graphics.
+
+I repeated the experiment with an emulator-only video BIOS wrapper that preserves the first 8 KiB of that region across mode sets. Both mode switches then left all test words intact. I moved the 1 KiB extended BIOS data area from 9FC00 to B7C00 in the guest and updated the BIOS pointers before boot. With the BIOS count set to 736 KiB, ELKS used memory through B7BFF. The guest still used the relocated upper-memory window described above.
+
+I recorded two mode sets on each of the four boots and checked that snapshots of the relocated BIOS data stayed identical within each boot. The wrapper assumes non-nested mode sets. These changes apply only to the virtual 486. They are not instructions for configuring the PPC.
+
+## Trying the HP filesystem in QEMU
+
+I mounted a scratch copy of the 3 MiB HP test filesystem as the root of a 620 KiB PC guest. The kernel and display were the PC test versions. I used the filesystem's own shell as process 1 and started each test in a child. The original HP image stayed unchanged.
+
+The independent loader probe passed. The two graphical keyboard checks displayed `ab3` and [`Ffs+`](images/altkeys.png). Both returned zero. I checked that the parent shell survived the exits.
+
+![Two successful keyboard tests followed by the original shell still running as process 1](images/p5keys.png)
+
+*QEMU with the HP filesystem. This does not exercise the HP kernel, its keyboard controller or the physical LCD.*
+
+The four retail trial files used 1,216 of the 2,110 free 1 KiB blocks on a separate scratch copy, including directory and filesystem overhead. I had 894 blocks left before launch. With the standard shell resident, Word returned to the prompt before its first dialog. The loader reported an invalid executable, but its earlier code 42 came from a failed request for one of the two preload regions. I verified the executable against the working copy.
