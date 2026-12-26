@@ -183,3 +183,39 @@ I compared each reopened file byte for byte with its own preceding save. I also 
 ### The longer document still scrolls incorrectly
 
 I repeated the [14-line test](#scrolling-after-the-speed-changes) on G60 with NX49. The bottom of the document matched the [reference](images/p7down.png). After 13 presses of Up I got the [same shifted heading](images/p7up.png) as on G45. Ctrl+Home left the screen unchanged. The document retained all 2,225 bytes and Word exited with code 0. I count this as a failed display test.
+
+## How much work does one keystroke cause?
+
+I waited for the same Document1 screen in QEMU, typed `p` and waited until I could see it. I repeated this for the second `p` and then `c`. Each screen matched the reference pixels for the letters entered so far. I checked for each letter every 18 ms and waited another 10 ms before pausing the guest to take the reading. The counts include guest activity while I waited.
+
+Each cell shows the median **millions of weighted guest instructions / 512-byte reads** for that additional letter. I ran three trials per configuration with saved settings on the PPC disk copy.
+
+| W16 | Nano-X | Page limit | First p | Second p | c |
+| --- | --- | ---: | ---: | ---: | ---: |
+| G27 | Original | 14 | 8.76 / 238 | 5.13 / 92 | 4.27 / 56 |
+| G43 | Original | 14 | 2.48 / 206 | 1.25 / 66 | 1.28 / 52 |
+| G46 | NX49 | 13 | 2.10 / 180 | 1.25 / 68 | 0.98 / 46 |
+| G60 | NX49 | 13 | 2.08 / 180 | 1.30 / 72 | 1.02 / 44 |
+
+G43 is the build I staged on the physical PPC512. In QEMU it took **72% less estimated CPU work** than G27 to display the first letter. The read count fell only 13%. G60 combines several changes. Comparing G46 with G60 shows how little the menu change affected typing. I still need elapsed times from the Amstrad.
+
+### A screen can match before painting finishes
+
+![G43 in QEMU with ppc test saved and most of the menu bar labels temporarily missing](images/p7paint.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. G43 in QEMU during a redraw after saving.*
+
+After each three-letter check I completed the line and saved it. In two of the three G43 runs the screen matched twice, then changed again as I took the capture. The only differences from the [fully drawn screen](images/p7save.png) were in the menu bar. The next Alt+F capture matched across all three runs. All twelve sessions saved the text and exited with code 0. I kept the earlier letter measurements and excluded those two frames as evidence of a completed redraw.
+
+### Which files supply the first three letters?
+
+I ran separate trials with sector tracing enabled. I mapped each read from Document1 through the visible `ppc` back to its file and checked the reconstructed executables against the originals in that guest.
+
+| Trial | Total reads | Distinct sectors | Word executable reads | W16 executable reads |
+| --- | ---: | ---: | ---: | ---: |
+| G27 | 386 | 192 | 310 | 76 |
+| G60, first run | 312 | 188 | 242 | 70 |
+| G60, second run | 292 | 170 | 222 | 70 |
+| G60, third run | 286 | 164 | 216 | 70 |
+
+On G60 the first letter alone took 182 reads in every trace. Of these, 158 came from Word and 24 came from W16. Across all three letters, the 70 W16 reads in each run covered the same 30 distinct sectors. I want to find out which code I can keep in memory between keystrokes without displacing more of Word.
