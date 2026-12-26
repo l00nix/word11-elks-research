@@ -193,3 +193,21 @@ I wrote a [small bitmap test](probe/blit.inc). With Python 3 and NASM, run `pyth
 All 8,192 displayed target pixels matched on G26 and G27, with and without the compaction requests. I also removed the last byte of a disposable **W16** copy and inverted the test's success check. The loader reported the missing bank data, each copy returned failure and the entire target area stayed white.
 
 I tested the bank loader separately on the host with simulated file and memory operations. All 300 cases passed, including short reads, allocation failures and invalid segment references. I used the QEMU runs to test the actual 16-bit calls and display.
+
+## Repeating the four boots with G27
+
+I kept the retail executable and launcher unchanged and used only the guest log. I ran the first three trials from fresh disks on the same 620 KiB PC configuration with a reduced shell. Trial C used a second build of G27. All 12 sessions returned zero. I also tested the HP filesystem with a reduced shell and the [modified networked guest](#can-networking-stay-up-at-735-kib) with its PPC disk copy.
+
+| QEMU trial | Save | Open | Edit and save | Reopen |
+| --- | ---: | ---: | ---: | ---: |
+| 620 KiB A | 1,142 | 756 | 1,176 | 762 |
+| 620 KiB B | 1,106 | 738 | 1,201 | 752 |
+| 620 KiB C | 1,140 | 744 | 1,193 | 733 |
+| 620 KiB, HP filesystem | 1,237 | 743 | 1,196 | 765 |
+| 735 KiB, PPC disk, isolated networking | 522 | 424 | 573 | 422 |
+
+The table counts segment loads. I verified both file comparisons, heap guards, exit status and input hashes on all five sets of disks. All five final screenshots matched [this capture](images/p4edit.png) byte for byte. The networked guest produced different document bytes from the small PC, although each file stayed identical across its own reopen. On the HP filesystem run my host script reported a shell syntax error after verifying the final pair. I rechecked all four closed images and their guest logs independently.
+
+I also opened the unedited four-line file twice without rebooting. The 620 KiB guest recorded 727 and 734 loads. The networked guest recorded 447 and 421. All four exits were clean. These are encouraging repeats, but they do not rule out another allocation failure.
+
+At **612 KiB** the same reduced-shell PC displayed all four typed lines. Save As stopped at segment 80 (8,638 bytes) with only three pages resident and returned 14. I found no FOUR.DOC in the test directory. On the HP filesystem with the full shell as process 1, G27 still stopped before the dialog with code 42.

@@ -4,6 +4,8 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **Phase 5** · [First checks on the PPC512 and its saved disk](phase5.md). On the physical PPC512 I verified [nested calls and repeated demand loading](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) using an independent 8086 program. In QEMU I [edited and reopened a Word document](phase5.md#did-the-edit-survive-the-fourth-boot) on copies of the PPC system disk, including [a modified guest with network services running](phase5.md#can-networking-stay-up-at-735-kib).
 
+[G27 completed 12 sessions across three fresh 620 KiB trials](phase5.md#repeating-the-four-boots-with-g27). I tested the same Word executable with [a smaller resident W16 graphics implementation](phase5.md#moving-bitmap-copies-out-of-resident-memory). Save As failed at 612 KiB. Both physical Word trials are still pending.
+
 **25 December 2026** · [Three fresh trials at 620 KiB each passed four QEMU boots](phase4.md#three-fresh-trials-with-the-reduced-shell). I used the original 899,408-byte Word for Windows 1.1a executable unchanged. In each trial I saved four lines, reopened the document, added five characters and reopened the edit. All 12 sessions exited cleanly. [Two more trials with just 1 MiB of guest RAM](phase4.md#all-reduced-shell-four-boot-trials) passed at 620 and 636 KiB.
 
 ![Word for Windows 1.1a displaying the edited FOUR.DOC after the fourth boot](images/p4edit.png)
@@ -211,7 +213,7 @@ With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-
 
 | Target | First check | Success criterion |
 | --- | --- | --- |
-| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. The [Alt-F check](native.md#a-separate-check-for-alt) is staged. | Open, type, save, exit and reopen a short test document. |
+| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [Alt-F check](native.md#a-separate-check-for-alt) is staged. | Open, type, save, exit and reopen a short test document. |
 | HP 200LX | Check the keyboard path before attempting Word. The [published kernel configuration](https://github.com/l00nix/elks-on-hp200lx/blob/175418de208c356711eae7e6e58aadea6e2b930c/configs/hp200lx_newton.config) enables the NE and medium-model loaders but lacks direct console and scancode input used in [W16's CGA build](https://github.com/astrobleem/elks-w16/blob/v0.1.2/docs/build.md). | Repeat the document test using the built-in keyboard and LCD. |
 | Private EPT experiment | Only after direct hardware tests. Keep the Word build local and use independently written installation logic or a harmless fixture for any shared package test. | Verify install, launch and removal without disturbing existing W16 files or documents. |
 
