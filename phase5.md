@@ -2,11 +2,17 @@
 
 [Research log](README.md) · [Phase 4 memory and keyboard tests](phase4.md)
 
+**What ran where** · I ran independent loader probes on the physical PPC512. All Word sessions here ran in QEMU, including those using the PPC disk or the HP filesystem. I have yet to run Word on either physical computer.
+
+G-numbers identify my private experimental W16 builds. The [public W16 revision 107](w16/README.md) cannot load the retail executable. My probe sources are independent of Word.
+
 ## Physical Amstrad PPC512
 
 I tried the private 269,278-byte W16 build on the PPC512 running ELKS 0.9.2. In a load-only test with my small Alt-key program, W16 resolved 17 import references and freed both segments. This checks the ordinary loader. It leaves keyboard events, graphics and Word's custom loading path untested in this run. [Earlier physical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512).
 
 With a remote shell and network services running, I measured 412 KiB free. The largest contiguous block was 321,664 bytes. The conventional region reached 735 KiB and the machine had two 32 KiB upper-memory blocks. These numbers describe one process layout. They change when the remote shell exits.
+
+I later transferred G27 and the [bitmap probe](#moving-bitmap-copies-out-of-resident-memory) to the PPC scratch directory. I checked both files byte for byte after transfer. With the load-only option, G27 resolved 17 import references for the keyboard program and 47 for the bitmap program. It freed both segments in each case. I measured 412 KiB free again afterward. The bitmap picture below comes from QEMU. This check did not draw anything on the PPC.
 
 ### A demand load on the physical PPC512
 
@@ -211,3 +217,18 @@ The table counts segment loads. I verified both file comparisons, heap guards, e
 I also opened the unedited four-line file twice without rebooting. The 620 KiB guest recorded 727 and 734 loads. The networked guest recorded 447 and 421. All four exits were clean. These are encouraging repeats, but they do not rule out another allocation failure.
 
 At **612 KiB** the same reduced-shell PC displayed all four typed lines. Save As stopped at segment 80 (8,638 bytes) with only three pages resident and returned 14. I found no FOUR.DOC in the test directory. On the HP filesystem with the full shell as process 1, G27 still stopped before the dialog with code 42.
+
+## Does a second edit survive Backspace and another save?
+
+I continued trial A and the modified PPC disk trial with G27. On boot five I opened the edited document, typed `revision 3` at the beginning, pressed Backspace, typed `2`, pressed Enter and saved. On boot six I reopened the file. Both screens matched the page I had saved, down to the last pixel. Each 2,048-byte file was unchanged across its own reopen. I found the corrected text and all four original lines in both files.
+
+![Word in QEMU after the sixth boot, with revision 2 on its own line above the earlier edit](images/p5rev.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, modified 735 KiB guest, isolated network, PPC disk copy. The fifth line is below the visible area.*
+
+| QEMU guest | Boot five | Boot six |
+| --- | --- | --- |
+| 735 KiB | 611 loads, exit 0 | 415 loads, exit 0 |
+| 620 KiB | 1,466 loads, exit 14 | 817 loads, exit 0 |
+
+The 620 KiB guest saved successfully and failed while closing. It needed 7,306 bytes for segment 193 at a call depth of ten, with four pages still resident. I kept that disk and verified the reopen on a copy. The [earlier four-boot result](#repeating-the-four-boots-with-g27) holds for the shorter test. **G27 still has an exit failure under memory pressure.**
