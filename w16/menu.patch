@@ -1,0 +1,143 @@
+diff --git a/src/menu.c b/src/menu.c
+index 8930fc5..4bfdf48 100755
+--- a/src/menu.c
++++ b/src/menu.c
+@@ -1112,7 +1112,9 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+     struct menu *mn,*next;
+     struct menu_item item;
+     u16 i,n,base,at,cap,bytes;
+-    int sub,x,k,count,closed;
++    /* Remember the popup before lookup. MDI sync may close it,
++     * leaving a highlighted title that needs to be repainted. */
++    int sub,x,k,count,closed,was_open=pop.open;
+ #if W16_PAGER
+     struct menu *child=0;
+     if(flags&MF_POPUP){
+@@ -1193,7 +1195,7 @@ static u32 insert_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off,int appen
+     mn->t.it[at]=item;
+     mn->t.n=(u8)(n+1);
+     measure(mn,x);
+-    menu_changed(mn);
++    if(was_open || item.parent==0xff)menu_changed(mn);
+     if(closed)ready_write();
+     return 1;
+ }
+@@ -1220,6 +1222,7 @@ static u32 modify_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off)
+     struct menu *mn;
+     struct menu_item *it;
+     u16 i;
++    int was_open=pop.open;
+     char text[sizeof(mn->t.it[0].text)];
+     if(flags&~(MF_BYPOSITION|MF_CHECKED|MF_DISABLED|MF_GRAYED|MF_SEPARATOR)) return 0;
+     it=find_item(hm,pos,flags,&mn);
+@@ -1238,7 +1241,7 @@ static u32 modify_menu(u16 hm,u16 pos,u16 flags,u16 id,u16 seg,u16 off)
+     it->flags=(it->flags&MF_END)|(flags&~MF_BYPOSITION);
+     strcpy(it->text,text);
+     measure(mn,mn->x0[0]);
+-    menu_changed(mn);
++    if(was_open || it->parent==0xff)menu_changed(mn);
+     return 1;
+ }
+
+@@ -1257,7 +1260,7 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
+     struct menu_item *it;
+     u8 remap[MENU_MAXITEMS];
+     u16 i,k,n,base,kept=0,out=0;
+-    int x,closed;
++    int x,closed,bar=pop.open;
+     if(flags&~MF_BYPOSITION)return 0;
+     it=find_item(h,pos,flags,&mn);
+     if(!it||(!destroy_popup&&(it->flags&MF_POPUP)))return 0;
+@@ -1269,6 +1272,7 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
+         u8 p=mn->t.it[i].parent;
+         if(p!=0xff&&(p>=i||!(mn->t.it[p].flags&MF_POPUP)))return 0;
+     }
++    if(it->parent==0xff)bar=1;
+     x=mn->x0[0];
+     closed=close_menu_edit(mn);
+     for(i=0;i<n;i++){
+@@ -1289,7 +1293,7 @@ static u32 delete_menu(u16 h,u16 pos,u16 flags,int destroy_popup)
+     memset(mn->t.it+out,0,(n-out)*sizeof(*it));
+     mn->t.n=(u8)out;mn->mdi_count=(u8)(out-kept);
+     measure(mn,x);
+-    menu_changed(mn);
++    if(bar)menu_changed(mn);
+     if(closed)ready_write();
+     return 1;
+ }
+@@ -1343,6 +1347,7 @@ u32 u_CheckMenuItem(u16 ss, u16 ap)
+ /* EnableMenuItem(hMenu, wIDEnableItem, wEnable): previous state, or -1 */
+ u32 u_EnableMenuItem(u16 ss, u16 ap)
+ {
++    int was_open=pop.open;
+     struct menu *mn;
+     struct menu_item *it = find_item(AW(4), AW(2), AW(0), &mn);
+     u16 prev;
+@@ -1350,7 +1355,7 @@ u32 u_EnableMenuItem(u16 ss, u16 ap)
+         return 0xFFFF;
+     prev = it->flags & (MF_GRAYED | MF_DISABLED);
+     it->flags = (u16)((it->flags & ~(MF_GRAYED | MF_DISABLED)) | (AW(0) & (MF_GRAYED | MF_DISABLED)));
+-    menu_changed(mn);
++    if(was_open || it->parent==0xff)menu_changed(mn);
+     return prev;
+ }
+
+diff --git a/tests/menukey_test.c b/tests/menukey_test.c
+index 38c74cf..439db3a 100755
+--- a/tests/menukey_test.c
++++ b/tests/menukey_test.c
+@@ -82,7 +82,12 @@ void ready_write(void) {}
+ void lat_shown(const char *what, int synced) {}
+ int w16_dump_frame(const char *tag) { return 0; }
+ void gdi_fg(GR_COLOR c) {}
+-void gdi_fill(GR_WINDOW_ID wid, GR_COLOR c, int x, int y, int w, int h) {}
++static unsigned bar_fills, popup_fills;
++void gdi_fill(GR_WINDOW_ID wid, GR_COLOR c, int x, int y, int w, int h)
++{
++    if(wid==wins[0].frame)bar_fills++;
++    if(pop.open && wid==pop.wid)popup_fills++;
++}
+ void gdi_usebg(int on) {}
+ void gdi_text_size(const char *s, int n, GR_SIZE *w, GR_SIZE *h, GR_SIZE *b) { *w = 8 * n; *h = 10; *b = 8; }
+ u32 gdi_sys_color(u16 idx) { return 0; }
+@@ -277,6 +282,30 @@ int main(void)
+       check(m&&m->t.n==6&&m->mdi_count==3&&sub==0,"MDI creates separator and visible/minimized children in actual submenu");
+       check(m->t.it[1].id==301&&m->t.it[2].id==302&&m->x0[0]==5,"custom entries, ids and bar origin preserved");
+       check(!strcmp(m->t.it[4].text,"&1 Alpha && Beta")&&m->t.it[4].flags==MF_CHECKED&&m->t.it[5].id==1001,"escaped title, current checkmark and actual child id");
++      /* Hidden submenu edits must keep metrics and flags current without
++       * painting the owner. Visible edits still need immediate feedback. */
++      bar_fills=popup_fills=0;
++      wr16(0,0,MF_GRAYED);wr16(0,2,301);wr16(0,4,h);
++      check(u_EnableMenuItem(0,0)==0 && !bar_fills && !popup_fills &&
++            (m->t.it[1].flags&MF_GRAYED),"no repaint for hidden command state");
++      wr16(0,0,0);
++      check(u_EnableMenuItem(0,0)==MF_GRAYED && !bar_fills,"hidden command reenabled");
++      strcpy((char*)fake_mem+100,"Longer caption");
++      check(modify_menu(h,301,0,301,0,100) && m->tw[1]==14*8 && !bar_fills,
++            "hidden caption is measured without a bar repaint");
++      strcpy((char*)fake_mem+100,"&Cascade");
++      check(modify_menu(h,301,0,301,0,100) && !bar_fills,"hidden caption restored");
++      wr16(0,0,MF_BYPOSITION|MF_GRAYED);wr16(0,2,0);wr16(0,4,HMENU_BASE);
++      check(u_EnableMenuItem(0,0)==0 && bar_fills,"top-level state repaints bar");
++      wr16(0,0,MF_BYPOSITION);u_EnableMenuItem(0,0);
++      check(menu_key(w,'w',MWKMOD_ALT)&&pop.open,"open popup for visible edit");
++      bar_fills=popup_fills=0;
++      wr16(0,0,MF_GRAYED);wr16(0,2,301);wr16(0,4,h);
++      check(u_EnableMenuItem(0,0)==0 && popup_fills,"visible command redraws popup");
++      strcpy(b->title,"New title");wr16(0,0,0);
++      check(u_EnableMenuItem(0,0)==MF_GRAYED && !pop.open && bar_fills,
++            "MDI update closed popup and cleared highlight");
++      strcpy(b->title,"Games");m=menu_of(h,&sub);
+       check(menu_key(w,'w',MWKMOD_ALT)&&pop.open,"keyboard opens MDI Window menu");
+       nposts=0;key('2',0);
+       check(nposts==1&&post_msg==WM_COMMAND&&post_wp==1001&&post_hwnd==w->hwnd,"numbered child mnemonic posts existing restore/activation command");
+@@ -290,6 +319,9 @@ int main(void)
+       check(m->t.n==3&&!m->mdi_count&&m->t.it[2].id==302,"last child destruction removes generated separator and commands");
+       a->visible=1;a->id=301;m=menu_of(h,&sub);
+       check(m->t.n==3,"conflicting custom command id never duplicated");
++      bar_fills=0;strcpy((char*)fake_mem+100,"&Cascade");
++      check(insert_menu(h,0,0,305,0,100,1) && !bar_fills,"hidden append skips repaint");
++      check(delete_menu(h,305,0,1) && !bar_fills,"hidden delete skips repaint");
+       a->id=1000;b->used=1;allocation_limit=1;
+       /* Force growth beyond the previous two-child allocation. */
+       {struct wnd *d=mkwin(5,0x110);d->parent=c->hwnd;d->id=1002;strcpy(d->title,"Third");}

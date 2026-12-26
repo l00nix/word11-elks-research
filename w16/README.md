@@ -157,3 +157,21 @@ python3 tests/fastentrytest.py
 ```
 
 The host test uses a C compiler. It compares lookup results with the full walk across two 255-entry bundles, fixed entries, gaps and movable data. It also checks invalid record rejection, all 256 CRC table values and a standard CRC-32 check value. My public-profile build grew from 257,762 to 258,962 bytes. The [performance measurements](../phase7.md#fifteen-matched-trials) use a separate private build.
+
+## Optional menu repaint experiment
+
+[Menu patch](menu.patch) · [Measurements and screenshots](../phase7.md#one-menu-bar-draw-instead-of-sixteen)
+
+I applied this patch to revision 107 of the W16 research tree. It only changes W16 and its keyboard test. It can also be combined with the scrolling and speed patches. From the patched W16 checkout, with `MWDIR` set as in the [host build](#host-build), run the following commands.
+
+```sh
+git apply --check /path/to/menu.patch
+git apply /path/to/menu.patch
+cc -DW16_HOST -I"$MWDIR/src/include" -Isrc -fsanitize=address,undefined \
+  tests/menukey_test.c src/dlgtmpl.c -o /tmp/menukey-test
+ASAN_OPTIONS=detect_leaks=0 /tmp/menukey-test
+```
+
+The host test exercises the real W16 menu code with simulated drawing and window functions. It checks that changing a command in a closed submenu updates its state and label measurements without painting the bar. It also checks that disabling a visible item repaints it and that the bar repaints if a change in the list of document windows closes a popup. That last check covers repainting only. Keyboard focus after this particular closure remains unverified.
+
+I saw 208 passes. Running the expanded test against the unmodified revision 107 menu code gave 202 passes and six failures. The patch increased the public executable by 96 bytes, from 257,762 to 257,858. The build with all three optional patches measured 259,450 bytes. These builds still reject retail Word. The host test needs no Microsoft software.

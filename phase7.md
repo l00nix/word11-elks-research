@@ -137,3 +137,28 @@ Opening that small document required 2,388 sector reads after the File menu. I r
 | Other | 4 |
 
 Only six reads came from the document itself. I am testing how much of the repeated work I can avoid by keeping the right code in memory. These measurements are from the emulated disk.
+
+## One menu bar draw instead of sixteen
+
+Opening File in G46 called the menu bar drawing routine 16 times. I counted six ChangeMenu calls and nine EnableMenuItem calls. W16 painted the entire bar for each change even when the command was inside a closed submenu.
+
+I changed W16 to update those hidden commands without painting the bar. A top-level change still repaints it, and an open popup still gets its update. I also keep track of any open popup before looking up the command. A change to the list of document windows can close a popup during that lookup and leave a highlight to clear.
+
+I ran three pairs on the PPC disk copy with NX49, saved settings, the 13-page limit and the shorter polling interval. I counted entries to the drawing routine at its first instruction. Both builds reached the [same File menu](images/p7menu.png) in all six runs and exited with code 0.
+
+| W16 | Bar draws for Alt+F | Median CPU estimate for Alt+F | Median reads for Alt+F | Median CPU estimate through Document1 |
+| --- | ---: | ---: | ---: | ---: |
+| G46 | 16 | 6.51 million | 138 | 64.19 million |
+| G60 | 1 | 4.63 million | 134 | 64.21 million |
+
+**The estimated work for File fell by 29%.** Startup was essentially unchanged. G60 took 2,832 reads to reach Document1, up from 2,820. Reopening a document is still expensive. In separate trials, the interval from choosing recent file 1 to the reopened screen took 2,868 reads on G60 and 2,388 on G46. I would check that trade-off before picking a default.
+
+I published the [menu patch and host checks](w16/README.md#optional-menu-repaint-experiment). The public build can run those checks without Word. The private G60 build measured 271,330 bytes. Two builds matched byte for byte. G60 passed seven loader controls and four keyboard and launch checks.
+
+### Does typing resume after Esc?
+
+![Word's Save As dialog over Document1 with ppc test visible in the document](images/p7as.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU running G60 and NX49 on a copy of the PPC disk. The filename field is empty and the text has been entered into the document.*
+
+I launched the test from a separate set of filenames alongside the earlier versions. In one trial I typed directly. In the other I pressed Alt+F and Esc, waited for the original Document1 screen, then typed `ppc test`. I saved using Alt+F, A and the filename `PPC.DOC`. After each save I exited, started a fresh guest and chose recent file 1. Both documents matched their own saved bytes and the reference display. All four sessions exited with code 0. This checks the ordinary keyboard path. The separate case where a document-window change closes a popup still needs a focus test.
