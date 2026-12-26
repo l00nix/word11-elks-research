@@ -16,6 +16,14 @@ With a remote shell and network services running, I measured 412 KiB free. The l
 
 I later transferred G27 and the [bitmap probe](#moving-bitmap-copies-out-of-resident-memory) to the PPC scratch directory. I checked both files byte for byte after transfer. With the load-only option, G27 resolved 17 import references for the keyboard program and 47 for the bitmap program. It freed both segments in each case. I measured 412 KiB free again afterward. The bitmap picture below comes from QEMU. This check did not draw anything on the PPC.
 
+### Physical PPC512 menu-key check
+
+I compared the recorded run with the [QEMU control](native.md#a-separate-check-for-alt). I rebuilt the [independent probe](probe/keys.asm) and verified that the executable on the PPC matched it byte for byte. This run used the earlier keyboard test kit, separate from the G27 load-only check.
+
+The input line stayed blank during two reported Alt-F attempts. By 12.7 seconds I could see a single `+`, the marker for Enter. The program then returned to the login prompt. W16 recorded exit **13** and freed both segments. That code means the probe did not collect exactly four markers. It does not identify where the missing events were lost.
+
+I expect `Ff` after one Alt-F, `Ffs` after releasing both keys and pressing lowercase `s`, and `Ffs+` after Enter. The probe displays characters instead of opening a menu. Lowercase `q` closes it. A repeat should use one chord per launch and pause after each step so I can distinguish an Alt problem from a missing ordinary key.
+
 ### A demand load on the physical PPC512
 
 I ran the [independent five-segment program](phase4.md#build-the-five-segment-test-without-word) with a separate 269,454-byte diagnostic build. I skipped the graphics connection and window setup so the test could run over a remote shell without taking over the display. I verified the test files by reading them back before launch.
