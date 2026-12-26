@@ -41,3 +41,36 @@ I reran the [612 KiB Save As failure](phase5.md#repeating-the-four-boots-with-g2
 I also started from a copy of the disk just before the [second edit at 620 KiB](phase5.md#does-a-second-edit-survive-backspace-and-another-save). I typed the same correction using Backspace. G28 saved and exited after 1,230 loads. The next boot reopened the same 2,048 bytes and exited after 670 loads. The screen matched the [earlier six-boot capture](images/p5rev.png). These are successful replays of two failures. I still need to measure how often they recur.
 
 On the HP filesystem with the original shell as process 1 in QEMU, G28 got past the previous preload failure. It entered Word and then stopped at segment 6 (16,432 bytes) after nine demand loads, before the first dialog. I kept that failure separate from tests with a smaller shell. My seven loader controls and four keyboard and launch controls passed, including rejection of the retail executable without the experimental switch.
+
+### Four boots on two more disks
+
+I ran the same four steps at 620 KiB with G28, a 20 KiB kernel heap and a reduced shell. These runs used QEMU and a PC kernel.
+
+| Disk | Save | Reopen | Edit and save | Reopen edit |
+| --- | ---: | ---: | ---: | ---: |
+| PC test disk | 1,079 | 670 | 1,052 | 659 |
+| Copy of HP filesystem | 1,038 | 728 | 1,188 | 718 |
+
+The numbers count demand loads. All eight exits returned zero. Both disks produced identical files at each stage. I checked the contents after each reopen and compared both final screens with the [reference](images/p4edit.png).
+
+## Rehearsing the hardware tests in QEMU
+
+I used my original retail executable in both guests. I entered `test`, Tab, `tt`, Enter in the first dialog, typed one line, then pressed Alt+F, released both keys and pressed A for Save As. I entered the filename, pressed Enter and accepted the summary with Enter. I exited with Alt+F then X. On a second boot I pressed Alt+F then O, entered the same filename and pressed Enter.
+
+### PPC disk copy
+
+I ran G27 under its staged name `w27` in the [modified 735 KiB guest](phase5.md#can-networking-stay-up-at-735-kib) with isolated networking. I typed `ppc test` and saved `ppc.doc`. W16 counted 448 demand loads on the first boot and 423 on the second.
+
+![QEMU showing the reopened PPC.DOC with the line ppc test](images/p6ppcemu.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with a copy of the PPC disk.*
+
+### Separate offline HP disk
+
+I made a private 3 MiB copy of the HP filesystem. In this copy alone I kept the original shell as `/bin/ash` and used the smaller shell as process 1. I tested the keyboard probes, sync and reboot in a PC guest. I ran G28 at 620 KiB, typed `hp test` and saved `hp.doc`. W16 counted 811 demand loads on the first boot and 923 on the second.
+
+![QEMU showing the reopened HP.DOC with the line hp test](images/p6hpemu.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with the offline HP filesystem and PC kernel. The physical HP LCD and keyboard still need separate checks.*
+
+Each file was 1,713 bytes and matched its own first save byte for byte after reopening. I checked the visible text, heap guards and all four exit codes. The two images above are 640 × 400 emulator captures. The physical HP console capture at the top is 640 × 200.
