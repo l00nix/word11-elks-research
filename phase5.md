@@ -28,7 +28,7 @@ In this run W16 skipped Nano-X. I kept this test separate from the graphical con
 
 The first program was only 1,296 bytes long. I wanted to check whether a callback could seek past the first 64 KiB of a file and read a full segment on the physical machine. I used a larger version of the same independent test. The program contains no Word code or data.
 
-The PPC loaded a 16 KiB entry segment beginning at byte 69,632. The program verified the last word before exiting. W16 reported a 48 KiB data group, 16 and 28 KiB preload groups, intact heap guards and a clean exit. It freed 89,072 bytes at teardown. The remote shell again showed 412 KiB free. I ran the same headless diagnostic build as before. This establishes a single large read and leaves repeated eviction and graphics open.
+The PPC loaded a 16 KiB entry segment beginning at byte 69,632. The program verified the last word before exiting. W16 reported a 48 KiB data group, 16 and 28 KiB preload groups, intact heap guards and a clean exit. It freed 89,072 bytes at teardown. The remote shell again showed 412 KiB free. I ran the same headless diagnostic build as before. This test covers one large read. The next one exercises repeated loading.
 
 ![QEMU control log with 16 and 28 KiB preloads, one load and a 48 KiB data group](images/p5wide.png)
 
@@ -43,6 +43,26 @@ python3 "$src/mini.py" --wide
 ```
 
 The [generator](probe/mini.py) and [8086 assembly](probe/mini.asm) produce `wide.exe` with SHA-256 `b134551e81b158e56ddbea8822e3d56ccdc130ce0edfebe5f1d602c37fdb03fc`. I verified the transferred bytes and used the name `mini.exe` in a separate directory because the diagnostic build only accepts that name. Executing it requires the private loader. The [original seven fixtures](phase4.md#build-the-five-segment-test-without-word) still build byte for byte.
+
+### Nested calls and repeated loads on the PPC512
+
+I gave the loader three movable routines and room for only two at a time. One routine stays active while calling the other two in turn. The test checks their return values and the last word in each routine. I repeated the sequence five times. This tests whether the loader can discard code, read it again and still return to the right caller.
+
+| Page limit | Physical PPC512, headless | Modified QEMU guest, headless | QEMU with graphics, G26 |
+| --- | --- | --- | --- |
+| 1 | Untested | 2 loads, stopped at first nested call | Same stop |
+| 2 | 13 loads, 39 lookups, exit 0 | Same counts, exit 0 | Same counts, exit 0 |
+| 3 | 4 loads, 12 lookups, exit 0 | Same counts, exit 0 | Same counts, exit 0 |
+
+With three pages, one entry load and three routine loads suffice. With two pages the caller has to stay in memory while the two callees share the remaining space. I counted nine extra loads. The one-page control stopped with exit 14 at depth two when the loader could not load the first callee. I ran this deliberately undersized control only in QEMU.
+
+On the PPC I measured 412 KiB free after both tests. The two-page run touched 50 bytes of callback stack and the three-page run touched 48. The diagnostic skipped graphics. I still need a physical Word session.
+
+![Emulated seven-segment test with two pages, 13 loads and 39 entry lookups](images/p5cycle.png)
+
+*QEMU control with two pages. Its callback stack reached 48 bytes. The physical run used two more bytes.*
+
+Use `python3 "$src/mini.py" --cycle` in the same scratch directory to build the independent 102,528-byte exercise. Its SHA-256 is `8be9fbc05f029cc7a02b5050ff4abff4ba40730192685ef0de24570916be10ee`. I verified each transfer, used a separate directory with the diagnostic's required filename and ran the private loader with `-P 2 -X -J` and `-P 3 -X -J`. The assembly registers the movable preload during startup. The callback reads its code when called.
 
 ## Opening a saved document on a copy of the PPC disk
 
