@@ -16,6 +16,14 @@ The PPC allocated five handles with four resident segments, released the movable
 
 That covers one demand load. The test made zero lookups and exercised neither nested loading nor the graphical path. The console capture below is the QEMU control for this experiment.
 
+### QEMU control
+
+![QEMU text console showing one demand load and a clean exit from the five-segment probe](images/p5probe.png)
+
+*Separate QEMU control with networking running. I used a diagnostic build that skips graphics for this test. It loaded one deferred segment, touched 46 bytes on the callback stack and freed all five segments.*
+
+In this run W16 skipped Nano-X. I kept this test separate from the graphical control below, which also needed room for a display server.
+
 ## Opening a saved document on a copy of the PPC disk
 
 I made disposable copies of a verified PPC system image. In QEMU I started Word from a local login, entered four lines, saved FOUR.DOC and exited. I booted each copy again and used File → Open. In both runs the reopened screen matched my earlier reference and the document stayed byte-for-byte identical at 1,713 bytes. All four exits returned zero.
@@ -24,18 +32,13 @@ I made disposable copies of a verified PPC system image. In QEMU I started Word 
 
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, first session, before saving. The physical PPC and HP 200LX still need direct Word trials.*
 
-I used the original 899,408-byte executable unchanged. The private launcher ran W16 with `-t -P 14 -X -J` and no emulator debug port. I checked the files on disk after shutdown, including the exit log and the four input files. The [public W16 patch](w16/README.md) predates this loader.
+I used the original 899,408-byte executable unchanged with [the private 269,278-byte build](phase4.md#four-boots-at-620-kib), which I call G16. The private launcher ran W16 with `-t -P 14 -X -J` and no emulator debug port. I checked the files on disk after shutdown, including the exit log and the four input files. The [public W16 patch](w16/README.md) predates this loader.
 
 ### What the emulator can tell me
 
 The guest uses a 486 CPU, 1 MiB of RAM and a 636 KiB conventional limit. QEMU maps video firmware over part of the first PPC upper-memory window. I moved that window from C8000 to CC000 in the **copies only**, kept the second at D8000 and checked writes at both ends of each window before ELKS booted. I left the real boot configuration alone.
 
 With the isolated adapter and network services running, I measured 323 KiB free. Even the [five-segment test](phase4.md#build-the-five-segment-test-without-word) could not connect to Nano-X. With the adapter absent I measured 438 KiB free and the test passed. The PPC has a different memory map. I still need a local trial to determine whether it can keep networking active.
-
-![QEMU text console showing one demand load and a clean exit from the five-segment probe](images/p5probe.png)
-
-*Separate QEMU control with networking running. I used a diagnostic build that skips graphics for this test. It loaded one deferred segment, touched 46 bytes on the callback stack and freed all five segments.*
-
 
 ## Did the edit survive the fourth boot?
 
@@ -54,7 +57,7 @@ I opened FOUR.DOC again on boot three, inserted `edit ` at the start of the firs
 
 Each cell counts segment loads during a separate session. I checked the saved files, the visible text area and all 16 exit logs. The input files remained unchanged and all sessions returned zero. The small test systems used [the two shell arrangements from Phase 4](phase4.md#can-word-return-to-the-console). These reboots do not test a second launch from the same running system.
 
-## Can networking stay up?
+## Can networking stay up at 735 KiB?
 
 I could leave the network services running in a **modified QEMU guest**. I used the same PPC disk backup and private W16 build as above. I kept the virtual Ethernet adapter on an isolated hub with no host or external network connection. This measures the cost of resident services. It says little about network traffic during a save.
 
@@ -65,7 +68,9 @@ I could leave the network services running in a **modified QEMU guest**. I used 
 | Insert five characters and save | 2,048 bytes | 572 |
 | Reopen edit after boot | Same bytes, [matching screen](images/p4edit.png) | 436 |
 
-All four sessions exited zero. The fourth screen was identical to the linked Phase 4 capture. I measured 423 KiB free at the guest console before launching the small graphical control. The largest contiguous block was 321,584 bytes. That's 80 bytes smaller than the largest block I measured remotely on the PPC. The processes and the location of the first upper-memory block differ.
+All four sessions exited zero. As a control I repeated the same four boots with guest networking stopped. I counted 529, 414, 584 and 409 loads. The two saved files again measured 1,713 and 2,048 bytes and remained unchanged across their respective reopens.
+
+The fourth screen with networking active was identical to the linked Phase 4 capture. I measured 423 KiB free at the guest console before launching the small graphical control. The largest contiguous block was 321,584 bytes. That's 80 bytes smaller than the largest block I measured remotely on the PPC. The processes and the location of the first upper-memory block differ.
 
 ![QEMU memory map with a 321584 byte free block ending at B7C00](images/p5map.png)
 
@@ -90,3 +95,27 @@ The independent loader probe passed. The two graphical keyboard checks displayed
 *QEMU with the HP filesystem. This does not exercise the HP kernel, its keyboard controller or the physical LCD.*
 
 The four retail trial files used 1,216 of the 2,110 free 1 KiB blocks on a separate scratch copy, including directory and filesystem overhead. I had 894 blocks left before launch. With the standard shell resident, Word returned to the prompt before its first dialog. The loader reported an invalid executable, but its earlier code 42 came from a failed request for one of the two preload regions. I verified the executable against the working copy.
+
+
+### Separating startup memory from file validation
+
+I repeated the failure with an experimental W16 build, G26. Both builds logged code 42. I changed how W16 reports this failure so that a request for memory after a validated layout produces an out-of-memory message.
+
+![W16 in QEMU reporting a failed preload allocation as out of memory](images/p5memory.png)
+
+*G26, PC kernel, original shell from the HP image. The diagnostic changed. The allocation still failed.*
+
+I went back to G16 and tried a smaller parent shell on a **disposable copy**. I kept the original interpreter for the launcher. The largest free block rose from 412,688 to 464,272 bytes at the prompt. Word opened, saved four lines and reopened them after a fresh boot. I verified both exits, both input sets and the unchanged 1,713-byte document. The two sessions recorded 1,372 and 779 loads. I have not changed the installed shell on either computer.
+
+## Two launches during one boot
+
+I used a copy of a saved four-line document in each run. I opened it, exited Word, saved the first log and started Word again without rebooting. I verified both logs and compared the document before and after. All eight sessions returned zero and preserved the file.
+
+| QEMU system with G16 | First open | Second open |
+| --- | ---: | ---: |
+| 636 KiB PPC disk, no adapter | 373 | 373 |
+| 636 KiB PPC disk, networking stopped | 413 | 373 |
+| 735 KiB modified guest, isolated networking active | 446 | 429 |
+| 620 KiB small test system, reduced shell | 772 | 808 |
+
+These are demand-load counts. The launcher omitted the emulator debug port, so I saved the guest logs separately. The earlier [second-launch failure at 620 KiB](phase4.md#removing-extended-ram-from-the-test) is still open. A subsequent success does not establish a fix.
