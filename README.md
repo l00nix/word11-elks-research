@@ -4,13 +4,15 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **Phase 6** · [Before and after the scrolling fix](phase6.md#a-stale-line-during-scrolling) · [Optional W16 patch and standalone test](w16/README.md#optional-scrolldc-experiment)
 
-[Demand loading passed on the physical HP 200LX](phase6.md). My compact seven-segment test matched QEMU at two and three pages. The [HP console capture](images/p6hptiny.png) shows the two runs. I verified the retail trial files on the physical PPC512. In QEMU I saved a document, exited Word and [reopened it without rebooting](phase6.md#reopening-a-new-file-without-rebooting) on both disk copies.
+**[Retail Word reached Document1 on my PPC512](phase6.md#word-on-the-physical-ppc512)** and I opened the File menu. Word exited with code 0. Loading and drawing were too slow for practical use. The [HP 200LX input window](phase6.md#keyboard-on-the-physical-hp-200lx) displayed two characters before the test exited with code 13.
+
+[Demand loading passed on the physical HP 200LX](phase6.md). My compact seven-segment test matched QEMU at two and three pages. The [HP console capture](images/p6hptiny.png) shows the two runs. In QEMU I saved a document, exited Word and [reopened it without rebooting](phase6.md#reopening-a-new-file-without-rebooting) on both disk copies.
 
 **Phase 5 · private W16 builds** · [First checks on the PPC512 and its saved disk](phase5.md). On the physical PPC512 I verified [nested calls and repeated demand loading](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) using an independent 8086 program. In QEMU I [edited and reopened a Word document](phase5.md#did-the-edit-survive-the-fourth-boot) on copies of the PPC system disk, including [a modified guest with network services running](phase5.md#can-networking-stay-up-at-735-kib).
 
 [G27 completed 12 sessions across three fresh 620 KiB trials](phase5.md#repeating-the-four-boots-with-g27). I tested the same Word executable with [a smaller resident W16 graphics implementation](phase5.md#moving-bitmap-copies-out-of-resident-memory). On [a fifth boot at 620 KiB](phase5.md#does-a-second-edit-survive-backspace-and-another-save), the second edit survived, but Word failed while closing. At 735 KiB in the modified guest, all six sessions exited cleanly.
 
-[On a copy of the HP filesystem](phase5.md#keeping-the-hp-filesystems-original-shell), Word saved and reopened four lines after I started a smaller shell in memory. I verified that the original shell on disk stayed unchanged. This used a PC kernel in QEMU. The physical HP still needs keyboard, LCD and memory tests.
+[On a copy of the HP filesystem](phase5.md#keeping-the-hp-filesystems-original-shell), Word saved and reopened four lines after I started a smaller shell in memory. I verified that the original shell on disk stayed unchanged. This used a PC kernel in QEMU. The physical HP still needs a complete keyboard pass before I try Word.
 
 **Phase 4 · private W16 G16** · [Three fresh trials at 620 KiB each passed four QEMU boots](phase4.md#three-fresh-trials-with-the-reduced-shell). I used the original 899,408-byte Word for Windows 1.1a executable unchanged. In each trial I saved four lines, reopened the document, added five characters and reopened the edit. All 12 sessions exited cleanly. [Two more trials with just 1 MiB of guest RAM](phase4.md#all-reduced-shell-four-boot-trials) passed at 620 and 636 KiB.
 
@@ -22,7 +24,7 @@ I used a private 269,278-byte W16 build and [kept a reduced shell running](phase
 
 You can [build and inspect my five-segment test](phase4.md#build-the-five-segment-test-without-word) without Word. Running the self-loading test and reproducing the retail trials require an unpublished W16 build.
 
-The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. The PPC512 and HP 200LX still need direct Word tests.
+The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. Saving and reopening on physical hardware remain unverified.
 
 ## Earlier source-build and hardware tests
 
@@ -32,8 +34,8 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 | --- | --- | --- |
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [fresh save and reopen at 612 KiB](native.md#experiment-59-what-does-the-missing-file-alert-mean) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and [kernel settings](native.md#experiment-60-buffers-and-kernel-tables) |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
-| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | Word and document persistence |
-| HP 200LX | [Headless demand loading and nested calls](phase6.md#demand-loading-on-the-hp-200lx), [console capture](images/p6hptiny.png) | Keyboard, graphical display and Word |
+| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | [Retail Word performance](phase6.md#word-on-the-physical-ppc512) and document persistence |
+| HP 200LX | [Headless demand loading and nested calls](phase6.md#demand-loading-on-the-hp-200lx), [console capture](images/p6hptiny.png) | [Complete keyboard sequence and prompt recovery](phase6.md#keyboard-on-the-physical-hp-200lx), then Word |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
 
@@ -219,8 +221,8 @@ With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-
 
 | Target | First check | Success criterion |
 | --- | --- | --- |
-| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [physical menu-key test](phase5.md#physical-ppc512-menu-key-check) passed on repeat with `Ffs+` and exit 0. | Test the File menu, save and reopen a document in Word. |
-| HP 200LX | Check the keyboard path before attempting Word. The [published kernel configuration](https://github.com/l00nix/elks-on-hp200lx/blob/175418de208c356711eae7e6e58aadea6e2b930c/configs/hp200lx_newton.config) enables the NE and medium-model loaders but lacks direct console and scancode input used in [W16's CGA build](https://github.com/astrobleem/elks-w16/blob/v0.1.2/docs/build.md). | Repeat the document test using the built-in keyboard and LCD. |
+| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [physical menu-key test](phase5.md#physical-ppc512-menu-key-check) passed on repeat with `Ffs+` and exit 0. | Measure delays after opening Word and verify save and reopen. |
+| HP 200LX | The input window appeared and the character count check failed. The [published kernel configuration](https://github.com/l00nix/elks-on-hp200lx/blob/175418de208c356711eae7e6e58aadea6e2b930c/configs/hp200lx_newton.config) enables the NE and medium-model loaders but lacks direct console and scancode input used in [W16's CGA build](https://github.com/astrobleem/elks-w16/blob/v0.1.2/docs/build.md). | Keep the shell alive and verify input and exit on the offline image. |
 | Private EPT experiment | Only after direct hardware tests. Keep the Word build local and use independently written installation logic or a harmless fixture for any shared package test. | Verify install, launch and removal without disturbing existing W16 files or documents. |
 
 ## Research materials

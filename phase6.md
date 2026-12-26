@@ -1,8 +1,31 @@
-# Phase 6 · HP loader tests and Word in QEMU
+# Phase 6 · Word on the PPC512 and input on the HP 200LX
 
 [Research log](README.md) · [Phase 5](phase5.md)
 
-I tested the loader on the **physical HP 200LX** and verified the trial files on the **physical PPC512**. All Word results on this page come from QEMU.
+**Retail Word 1.1a reached Document1 on my Amstrad PPC512.** I opened the File menu and exited, but the delays made Word unusable for writing. On my HP 200LX I got as far as a graphical keyboard test. All successful Word save and reopen results on this page come from QEMU.
+
+## Word on the physical PPC512
+
+I used the original 899,408-byte executable, my private G27 W16 build and Nano-X. My photos show the name and initials prompt and, later, Document1 with the File menu open and New highlighted.
+
+| Recording | What I saw |
+| --- | --- |
+| Launch | The console was still visible at 20 seconds. The screen was partly painted at 30 seconds. At 52 seconds the graphics background was visible with no Word window. |
+| First dialog | The OK button was blank at 14 seconds and labelled at 18 seconds. The dialog had disappeared by 50 seconds. At 103 seconds the window still lacked the Document1 title and ruler visible in the later photo. |
+
+These are positions within two separate clips. I cannot time the entire launch or a specific keystroke from them.
+
+After the login prompt returned I retrieved the 618-byte log. W16 recorded **213 demand loads, 2,445 entry lookups and exit 0**. The heap checks passed and W16 reported releasing all 199 segments. I found no `ppc.doc` in the test directory. Saving and reopening on the PPC512 remain unverified.
+
+I want to time loading and relocation separately from screen drawing before another long document trial. The counters cover the whole session. They cannot tell me which operation caused the wait.
+
+## Keyboard on the physical HP 200LX
+
+My first launch returned to the shell. Retrying with `exec` replaced the local shell and overwrote the first log. Freeing the shell's memory may explain why the second launch worked. I have no error from the first attempt to confirm that.
+
+The W16 input window was visible by 12 seconds. I can read `ab` at 24 seconds. At 25 seconds only the cursor remained. The log records exit **13** and release of both segments. I rebuilt the [keyboard probe](https://github.com/l00nix/word11-elks-research/blob/4fa73df/probe/keys.asm#L96-L123) and compared it byte for byte with the staged test. Code 13 means the window was created but the input count differed from three. The test requires `ab3` followed by `q`. I cannot tell whether the third character was pressed or lost.
+
+**Keep the console shell running on this HP.** Before the test, process 1 was the local shell. After the test, Telnet still worked and process 1 was a zombie. No shell remained to print a prompt. My next test will run the probe as a child of the smaller shell on the separate offline image. I will check for the full input sequence, exit 0 and a working prompt before trying Word.
 
 ## Demand loading on the HP 200LX
 
@@ -38,7 +61,7 @@ The HP had 956 KiB free on its 3 MiB filesystem before testing. The four input f
 
 After saving and checking the loader probes and captures locally, I removed those temporary copies. I verified 595 KiB free with the keyboard kit still on the HP. I kept the 3 MiB offline test image on the development machine.
 
-On the PPC512 I verified the [Alt-F test](phase5.md#physical-ppc512-menu-key-check) before staging the retail trial in a scratch directory. The transfer timed out waiting for its final acknowledgement. I waited for the write to finish and read the complete file back. All 899,408 bytes matched my private original. I verified the private G27 runtime, Nano-X and launcher separately. Launch and document tests are pending.
+On the PPC512 I verified the [Alt-F test](phase5.md#physical-ppc512-menu-key-check) before staging the retail trial in a scratch directory. The transfer timed out waiting for its final acknowledgement. I waited for the write to finish and read the complete file back. All 899,408 bytes matched my private original. I verified the private G27 runtime, Nano-X and launcher separately.
 
 ## Releasing startup code earlier in QEMU
 
@@ -79,7 +102,7 @@ I made a private 3 MiB copy of the HP filesystem. In this copy alone I kept the 
 
 ![QEMU showing the reopened HP.DOC with the line hp test](images/p6hpemu.png)
 
-*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with the offline HP filesystem and PC kernel. The physical HP LCD and keyboard still need separate checks.*
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with the offline HP filesystem and PC kernel. The [physical keyboard test](#keyboard-on-the-physical-hp-200lx) used a separate probe.*
 
 Each file was 1,713 bytes and matched its own first save byte for byte after reopening. I checked the visible text, heap guards and all four exit codes. The two images above are 640 × 400 emulator captures. The physical HP console capture at the top is 640 × 200.
 
@@ -208,4 +231,4 @@ My first PPC-disk navigation test sent the next keys while Word was still catchi
 
 The G37 runtime measured 269,954 bytes. Two independent builds matched. My seven loader checks and four launch and keyboard controls passed. I also repeated the four-boot edit test at 626 KiB with 963, 579, 850 and 561 loads. The private 3 MiB image with the keyboard launchers left 877 KiB free. I saved and reopened the short document on a copy in QEMU.
 
-The optional timed screen capture runs only on request for a keyboard check. The HP utility refused the PC kernel as expected. Both keyboard probes still displayed the expected characters and exited zero. The real HP keyboard and graphical screen remain unverified. I left the capture process out of the Word launcher.
+The optional timed screen capture runs only on request for a keyboard check. The HP utility refused the PC kernel as expected. Both keyboard probes still displayed the expected characters and exited zero. The physical HP still needs a complete keyboard pass. I left the capture process out of the Word launcher.
