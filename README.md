@@ -2,6 +2,8 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
+**Phase 7** · [Profiling the wait for Document1](phase7.md). I found two expensive W16 functions on the PPC disk copy in QEMU. [Compare the emulator capture with the physical display](phase7.md#matching-the-physical-display).
+
 **Phase 6** · [Before and after the scrolling fix](phase6.md#a-stale-line-during-scrolling) · [Optional W16 patch and standalone test](w16/README.md#optional-scrolldc-experiment)
 
 **[Retail Word reached Document1 on my PPC512](phase6.md#word-on-the-physical-ppc512)** and I opened the File menu. Word exited with code 0. Loading and drawing were too slow for practical use. The [HP 200LX input window](phase6.md#keyboard-on-the-physical-hp-200lx) displayed two characters before the test exited with code 13.
@@ -18,7 +20,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 ![Word for Windows 1.1a displaying the edited FOUR.DOC after the fourth boot](images/p4edit.png)
 
-*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. All three fourth-boot screenshots were byte-identical to this [earlier 636 KiB capture](phase4.md#updating-an-existing-document). [Earlier Phase 3 example before editing, 636 KiB](images/p3four.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU. All three fourth-boot screenshots were byte-identical to this [earlier 636 KiB capture](phase4.md#updating-an-existing-document). [Earlier Phase 3 example before editing, 636 KiB](images/p3four.png) · [CGA palette comparison](native.md#experiment-47-why-the-screen-looked-washed-out).*
 
 I used a private 269,278-byte W16 build and [kept a reduced shell running](phase4.md#can-word-return-to-the-console). The [normal test launcher](phase4.md#four-boots-at-620-kib) completed one of three trials at the same memory limit. I also found [a failure on the ordinary loading path](phase4.md#checking-both-loading-paths-again). A separate [second launch without rebooting](phase4.md#removing-extended-ram-from-the-test) failed on exit in the 1 MiB guest.
 
@@ -34,7 +36,7 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 | --- | --- | --- |
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [fresh save and reopen at 612 KiB](native.md#experiment-59-what-does-the-missing-file-alert-mean) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and [kernel settings](native.md#experiment-60-buffers-and-kernel-tables) |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
-| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512) | [Retail Word performance](phase6.md#word-on-the-physical-ppc512) and document persistence |
+| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512), [retail Document1, File menu and exit 0](phase6.md#word-on-the-physical-ppc512) | [Retail Word performance](phase6.md#word-on-the-physical-ppc512) and document persistence |
 | HP 200LX | [Headless demand loading and nested calls](phase6.md#demand-loading-on-the-hp-200lx), [console capture](images/p6hptiny.png) | [Complete keyboard sequence and prompt recovery](phase6.md#keyboard-on-the-physical-hp-200lx), then Word |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
