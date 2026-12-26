@@ -159,3 +159,37 @@ I used a copy of a saved four-line document in each run. I opened it, exited Wor
 | 620 KiB small test system, reduced shell | 772 | 808 |
 
 These are demand-load counts. The launcher omitted the emulator debug port, so I saved the guest logs separately. The earlier [second-launch failure at 620 KiB](phase4.md#removing-extended-ram-from-the-test) is still open. A subsequent success does not establish a fix.
+
+## A saved file can survive a failed exit
+
+I continued the reduced-shell experiment on the HP filesystem in QEMU. On the third boot I added `edit ` and saved. On the fourth I reopened the edited page. **Both G16 sessions failed on exit** with code 14 while loading segment 193 (7,306 bytes). The two 2,048-byte files were identical. I then changed W16 to G26 on another copy, opened that same file, matched the [edited page](images/p4edit.png) and exited cleanly after 837 loads. I checked that the file stayed unchanged.
+
+I also tried to recover the [ordinary loader failure](phase4.md#checking-both-loading-paths-again) with the private reference build. G16 needed a contiguous 13,024 bytes to bring back startup code. I separated the ordinary and custom startup routines. G24 could reopen the failing snapshot. G24 and G25 still failed one 620 KiB retail reopen each, on segments 185 and 193 respectively. Moving the entry allocation into each startup path in G26 took 304 bytes out of resident memory compared with G24. The startup sections now measured 7,536 and 5,680 bytes. G26 passed the old ordinary test and a fresh ordinary save and reopen.
+
+### Original executable with G26
+
+Each row is a fresh QEMU trial. The numbers count demand loads per boot. I verified the 1,713-byte file before editing and the 2,048-byte file after editing, including a byte comparison across each reopen. Every session in this table returned zero.
+
+| Guest | Save | Open | Edit and save | Reopen |
+| --- | ---: | ---: | ---: | ---: |
+| 636 KiB, normal login, emulator trace | 650 | 484 | 650 | 480 |
+| 620 KiB, reduced shell, emulator trace | 1,832 | 832 | 1,329 | 834 |
+| 620 KiB, reduced shell, guest log only | 1,833 | 835 | 1,319 | 809 |
+| 620 KiB, HP filesystem, reduced shell, guest log only | 1,844 | 840 | 1,348 | 847 |
+| 735 KiB, modified PC guest, isolated networking, guest log only | 512 | 426 | 546 | 407 |
+
+A second fresh 620 KiB trial with just the guest log failed on its first exit. The saved bytes matched the successful first boot exactly. W16 again reported segment 193 and exit 14. Two other opens in a single boot passed. I count a successful exit separately from a successful save.
+
+## Moving bitmap copies out of resident memory
+
+In G27 I put W16's `BitBlt` implementation in a separate 4,176-byte section. This frees 4,080 resident bytes when the code is absent and costs 96 additional bytes while loaded. Three builds produced the same 269,514-byte W16 file. The ordinary snapshot and a fresh two-boot ordinary document test passed again.
+
+I wrote a [small bitmap test](probe/blit.inc). With Python 3 and NASM, run `python3 /path/to/probe/keys.py blit` in an empty directory to make `blit.exe`. Run it in graphical W16 and press `q` to close. The test asks Windows to compact memory before each of twelve copies from a monochrome bitmap. The two narrow strips should reconstruct the wider one exactly.
+
+![W16 bitmap test in QEMU showing diagonal lines and squares beside the two matching halves](images/p5blit.png)
+
+*My independent test on G27 in QEMU. I checked the full strip and both halves against the generated bit pattern, including the doubled scan lines.*
+
+All 8,192 displayed target pixels matched on G26 and G27, with and without the compaction requests. I also removed the last byte of a disposable **W16** copy and inverted the test's success check. The loader reported the missing bank data, each copy returned failure and the entire target area stayed white.
+
+I tested the bank loader separately on the host with simulated file and memory operations. All 300 cases passed, including short reads, allocation failures and invalid segment references. I used the QEMU runs to test the actual 16-bit calls and display.

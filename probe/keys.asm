@@ -148,7 +148,11 @@ farptr ps
 user 39
 mov [dc],ax
 %ifdef PATTERN
+%ifdef BLIT
+%include "blit.inc"
+%else
 %include "pattern.inc"
+%endif
 %else
 text 8,line1,32
 text 28,line2,7

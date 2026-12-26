@@ -6,13 +6,15 @@ from struct import pack, pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
-if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern'], ['focus'], ['alt']):
-    raise SystemExit('usage: keys.py [edit|draw|pattern|focus|alt]')
+if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern'], ['focus'], ['alt'], ['blit']):
+    raise SystemExit('usage: keys.py [edit|draw|pattern|focus|alt|blit]')
 stem = sys.argv[1] if len(sys.argv) == 2 else 'keys'
 with TemporaryDirectory() as temp:
     binary = Path(temp) / 'keys.bin'
     folder = Path(__file__).resolve().parent
-    flags = ['-DPATTERN', '-I', str(folder) + '/'] if stem == 'pattern' else []
+    flags = ['-DPATTERN', '-I', str(folder) + '/'] if stem in ('pattern', 'blit') else []
+    if stem == 'blit':
+        flags.append('-DBLIT')
     if stem == 'alt':
         flags = ['-DALTKEY']
     source = folder / ('keys.asm' if flags else stem + '.asm')
@@ -20,7 +22,7 @@ with TemporaryDirectory() as temp:
     code = bytearray(binary.read_bytes())
 
 refs = []
-for match in re.finditer(rb'\x9a\xff\xff(.)([\x01\x02])', code, re.S):
+for match in re.finditer(rb'\x9a\xff\xff(.)([\x01\x02\x03])', code, re.S):
     refs.append(pack('<BBHHH',3,1,match.start()+1,match[2][0],match[1][0]))
     code[match.start()+3:match.start()+5] = bytes(2)
 
@@ -37,7 +39,18 @@ pack_into('<4H',image,128,32,512,65,512)
 pack_into('<4H',image,136,64,len(code),0x140,len(code))
 pack_into('<HH',image,152,0,5)
 image[156:165] = b'\x04USER\x03GDI'
-if stem == 'edit':
+if stem == 'blit':
+    # Add KERNEL.25 for GlobalCompact between bitmap copies.
+    pack_into('<H', image, 64+4, 114)
+    pack_into('<H', image, 64+30, 3)
+    pack_into('<H', image, 64+42, 94)
+    pack_into('<HHH', image, 152, 0, 5, 9)
+    image[158:174] = b'\x04USER\x03GDI\x06KERNEL'
+    bits = b''.join(bytes([0xff ^ (1 << i)] * 4 + [0x0f if i < 4 else 0xf0] * 4)
+                    for i in range(8))
+    data = [(112, b'Blit'), (128, b'W16 bitmap copy   q to close'),
+            (160, b'OriginalLeft halfRight half'), (416, bits)]
+elif stem == 'edit':
     pack_into('<H', image, 64+16, 4096)  # local heap for the edit buffer
     data = [(112,b'EditTest'), (128,b'W16 multiline check'),
             (160,b'Read back A and B. Quit with q'), (275,b'EDIT'),
