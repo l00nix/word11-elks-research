@@ -2,11 +2,15 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
+**[Phase 8 · Real-mode memory and disk reads](phase8.md)**
+
+I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In QEMU I tested [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) and measured the cost in network services and free kernel heap.
+
 **[Phase 7 · Improving PPC512 performance](phase7.md)**
 
-On the physical PPC512 I reached [Document1 and the File menu](phase6.md#word-on-the-physical-ppc512) with G27. The delay made Word too slow to use. I staged G43 separately for a [timed trial](phase7.md#what-i-need-to-measure-on-the-ppc512).
+On the physical PPC512 I reached [Document1 and the File menu](phase6.md#word-on-the-physical-ppc512) with G27. The delay made Word too slow to use.
 
-On a copy of the PPC disk in **QEMU**, G43 reduced estimated CPU work through Document1 by [66% on first launch](phase7.md#fifteen-matched-trials) and [54% with saved settings](phase7.md#starting-with-saved-settings). With saved settings it also took 242 more disk reads. I still need to measure the effect on the Amstrad.
+On a copy of the PPC disk in **QEMU**, G43 reduced estimated CPU work through Document1 by [66% on first launch](phase7.md#fifteen-matched-trials) and [54% with saved settings](phase7.md#starting-with-saved-settings). With saved settings it also took 242 more disk reads. I have no comparable G27 stopwatch time.
 
 - [Startup patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment) · [CGA drawing](phase7.md#measuring-the-cost-of-drawing) · [One menu bar draw instead of sixteen](phase7.md#one-menu-bar-draw-instead-of-sixteen) · [Menu patch and tests](w16/README.md#optional-menu-repaint-experiment)
 - [The cost of typing three letters](phase7.md#how-much-work-does-one-keystroke-cause) · [Disk reads on reopen](phase7.md#where-do-the-reads-go-when-reopening-a-file) · [Comparing 11 page limits](phase7.md#does-keeping-more-pages-in-memory-help)
