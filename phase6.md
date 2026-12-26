@@ -38,7 +38,7 @@ I tried a small change to the private W16 build. After the executable header has
 
 I reran the [612 KiB Save As failure](phase5.md#repeating-the-four-boots-with-g27) from a fresh disk. G28 completed the save, reopen, edit and second reopen with 1,654, 795, 1,338 and 831 loads. I compared the 1,713-byte and 2,048-byte files across the two reopens. All four exits returned zero and the [final screen](images/p4edit.png) matched the reference.
 
-I also started from a copy of the disk just before the [second edit at 620 KiB](phase5.md#does-a-second-edit-survive-backspace-and-another-save). I typed the same correction using Backspace. G28 saved and exited after 1,230 loads. The next boot reopened the same 2,048 bytes and exited after 670 loads. The screen matched the [earlier six-boot capture](images/p5rev.png). These are successful replays of two failures. I still need to measure how often they recur.
+I also started from a copy of the disk just before the [second edit at 620 KiB](phase5.md#does-a-second-edit-survive-backspace-and-another-save). I typed the same correction using Backspace. G28 saved and exited after 1,230 loads. The next boot reopened the same 2,048 bytes and exited after 670 loads. The screen matched the [earlier six-boot capture](images/p5rev.png). These are two successful replays. [Repeating the 612 KiB trial](#repeating-save-as-at-612-kib) exposed another failure.
 
 On the HP filesystem with the original shell as process 1 in QEMU, G28 got past the previous preload failure. It entered Word and then stopped at segment 6 (16,432 bytes) after nine demand loads, before the first dialog. I kept that failure separate from tests with a smaller shell. My seven loader controls and four keyboard and launch controls passed, including rejection of the retail executable without the experimental switch.
 
@@ -74,3 +74,25 @@ I made a private 3 MiB copy of the HP filesystem. In this copy alone I kept the 
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU with the offline HP filesystem and PC kernel. The physical HP LCD and keyboard still need separate checks.*
 
 Each file was 1,713 bytes and matched its own first save byte for byte after reopening. I checked the visible text, heap guards and all four exit codes. The two images above are 640 × 400 emulator captures. The physical HP console capture at the top is 640 × 200.
+
+## Repeating Save As at 612 KiB
+
+Only **one of three** G28 trials completed all four boots. I verified the same four input files and boot settings in all three. The screen after typing four lines matched pixel for pixel. In both repeats Word returned to the shell before I could confirm the document summary. Neither disk contained FOUR.DOC.
+
+One repeat left no usable exit log. On the other disk W16 reported that it could not load a 7,712-byte section of its own code. It then failed to load Word segment 193 (7,306 bytes) at call depth nine. Three pages were still resident. That run stopped after 1,140 loads with exit 14. I cannot assign the same cause to the run with no log.
+
+## How closely does a PC guest model the HP?
+
+The real HP reported 498 KiB of total main memory in ELKS. In QEMU, setting the PC BIOS memory count to 634 KiB produced the same total, but the layout differed. The PC guest fit the smaller shell's 7,952 bytes of code in a secondary memory region. The HP's corresponding region was only 5,680 bytes. The HP also had 8 KiB of buffers where the guest had 4 KiB.
+
+I estimated a best case of 476,848 contiguous bytes on an offline HP with the smaller shell, assuming the same region boundaries and no networking processes. I lowered the PC guest to 626 KiB. Its main free block measured 470,416 bytes with meminfo running. The adjacent 6,192 bytes used by meminfo bring that to 476,608 bytes after it exits. I still need to measure the offline HP directly.
+
+![QEMU meminfo with a 470416-byte free block and a 16720-byte shell as process 1](images/p6mem626.png)
+
+*QEMU, PC kernel, 626 KiB BIOS setting, separate HP filesystem. The screen shows the guest's 490 KiB total and 877 KiB free on disk.*
+
+### Can a reservation replace the smaller shell?
+
+I tried reserving 16,448 contiguous bytes for the largest movable startup segment, including alignment. With the full shell on the HP filesystem in the 634 KiB PC guest, G31 used the block once and failed on a later request for segment 6 after 34 loads. G32 kept the same block available after eviction. It used the block seven times, gave it up under memory pressure and failed on segment 6 after 49 loads. Neither reached the first dialog.
+
+The smaller shell costs 16,720 bytes instead of 66,560. I kept G28 and that shell together on the separate offline disk. I made no changes to the installed HP shell.
