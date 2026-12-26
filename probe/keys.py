@@ -6,8 +6,8 @@ from struct import pack, pack_into
 from subprocess import run
 from tempfile import TemporaryDirectory
 
-if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern'], ['focus'], ['alt'], ['blit']):
-    raise SystemExit('usage: keys.py [edit|draw|pattern|focus|alt|blit]')
+if sys.argv[1:] not in ([], ['edit'], ['draw'], ['pattern'], ['focus'], ['alt'], ['blit'], ['scroll']):
+    raise SystemExit('usage: keys.py [edit|draw|pattern|focus|alt|blit|scroll]')
 stem = sys.argv[1] if len(sys.argv) == 2 else 'keys'
 with TemporaryDirectory() as temp:
     binary = Path(temp) / 'keys.bin'
@@ -65,7 +65,7 @@ elif stem == 'alt':
             (160,b'Alt-F, s, Enter, q. Expect Ffs+'.ljust(32)),(224,b'Input: ')]
 elif stem == 'focus':
     data = [(112,b'Focus'),(128,b'Focus check')]
-elif stem == 'draw':
+elif stem in ('draw', 'scroll'):
     data = []
 else:
     data = [(112,b'KeyCheck'), (128,b'W16 input check'),

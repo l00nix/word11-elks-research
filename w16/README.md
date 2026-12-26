@@ -128,3 +128,20 @@ For the [pattern test](../native.md#how-to-see-the-difference), run `python3 /pa
 Use trusted test programs only. The loader has no isolation from real-mode guest memory. `-P N` accepts 1 through 254, with a separate 32-frame limit. The single-application experiment excludes protected mode, task sharing, external DLLs and the check-only path. The more permissive `-X` requires `-P`. It installs diagnostic stops for selected missing imports and enables legacy heap and resource experiments. A missing hook returns failure. Wiring and swap behavior are partial. Code called through untracked saved addresses, nonlocal returns and arbitrary memory moves remain unsafe.
 
 The reduced build drops groups of handlers including several dialog, graphics, MDI, accelerator and clipboard operations. See the API table and overlay manifest deletions in the patch for the exact changes. A supported import can still fail for lack of a contiguous bank. The diagnostic allocator clears new global allocations even when the application did not request zeroing. Traces can include keystrokes and dialog text. Use synthetic inputs and keep the traces private. No application files or SDK are required for the independent checks.
+
+## Optional ScrollDC experiment
+
+The [scrolling patch](scroll.patch) is a separate, two-file change for [the stale top line](../phase6.md#a-stale-line-during-scrolling). To reproduce my comparison, keep an unmodified revision 107 build as the control. In a fresh checkout apply `research.patch` as above, then run the following from the W16 source directory before building. Substitute the path to this research repository.
+
+```sh
+PATCH2=/path/to/word11-elks-research/w16/scroll.patch
+git apply --check "$PATCH2"
+git apply "$PATCH2"
+python3 tests/regionpolytest.py
+```
+
+The host test requires a C compiler with AddressSanitizer and UndefinedBehaviorSanitizer. I ran it on macOS with the two Linux non-PIE flags omitted. The original test file from revision 107 and the modified file use the same mock 40 × 30 drawable. The new test also checks selected regions that extend beyond it.
+
+To try the 8086 test, use Python 3 and NASM in an empty directory. Run `python3 /path/to/word11-elks-research/probe/keys.py scroll`. This assembles [scroll.asm](../probe/scroll.asm) into scroll.exe. In a disposable CGA guest with the matching Nano-X server, run `./w16 -t -P 14 -X scroll.exe` with each build. Watch the screen for about 24 seconds. The test draws across the desktop.
+
+The test moves a 40 × 12 black strip upward by 12 pixels into a white area. My control showed a blank area. With the patch, the strip appeared at x = 120, y = 60. Both versions reported the correct exposed rectangle and exited zero. Check the pixels as well as the exit code. In my 640 × 400 captures the only differences were the 960 displayed pixels of that strip, corresponding to 480 pixels in the 640 × 200 CGA buffer.

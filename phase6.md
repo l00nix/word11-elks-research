@@ -120,6 +120,12 @@ I started each trial with a fresh copy of the 3 MiB disk and verified all eight 
 
 All 12 sessions returned zero. I checked the heap guards and compared both saves with their respective reopens. The original file was 1,713 bytes and the edited one was 2,048 bytes. The [edited screen](images/p4edit.png) matched on all three final boots. These are individual trials under a PC kernel. The closest match for the estimated free block was 626 KiB, while 634 KiB matched the HP's total.
 
+### Two repeats and a second edit
+
+I repeated all four boots twice at 626 KiB. Both runs passed. The first counted 955, 586, 903 and 651 loads. The second counted 982, 584, 881 and 584. Including the original trial, that makes 12 clean exits at this setting.
+
+I extended the original 626 and 634 KiB trials by two boots each. I typed `revision 3`, pressed Backspace and entered `2` before starting a new line. Both saved the change and reopened it. At 626 KiB those steps took 1,160 and 589 loads. At 634 KiB they took 717 and 476. All four exits returned zero. The two edited files had the same 2,048 bytes and the [reopened view](images/p5rev.png) matched the earlier reference.
+
 ### Can a reservation replace the smaller shell?
 
 I tried reserving 16,448 contiguous bytes for the largest movable startup segment, including alignment. With the full shell on the HP filesystem in the 634 KiB PC guest, G31 used the block once and failed on a later request for segment 6 after 34 loads. G32 kept the same block available after eviction. It used the block seven times, gave it up under memory pressure and failed on segment 6 after 49 loads. Neither reached the first dialog.
@@ -143,3 +149,31 @@ At 612 KiB, G33 saved the same 1,713-byte file on all three fresh disks. None co
 | 3 | 1,939 loads, exit 0 | Stopped at segment 5 after 536 loads | Skipped |
 
 All three failures returned 14. I checked the file after each one. The saved bytes were intact. I kept G28 on the separate HP disk.
+
+## A stale line during scrolling
+
+I typed a heading, twelve numbered lines and a final line in a new document. After the first screenful, the heading stayed at the top while other lines scrolled past. Opening Save As made the correct top line appear. I checked both saved files. All 14 lines were present in order. Each NOTES.DOC was 2,225 bytes and survived a second boot unchanged. The earlier one-line document on each disk also stayed intact.
+
+**Before** · The heading appears above line 11. Line 10 should be there.
+
+![QEMU with the stale research notes heading above lines 11 and 12](images/p6stale.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, 626 KiB PC guest with the offline HP filesystem, G28. G27 on the 735 KiB PPC disk copy produced the same screen.*
+
+**After** · Line 10 now scrolls into place above lines 11 and 12.
+
+![QEMU with line 10 at the top, followed by 11, 12 and end of notes](images/p6scroll.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, 626 KiB PC guest with the offline HP filesystem, G37. The 735 KiB guest matched pixel for pixel.*
+
+### What W16 copied
+
+I reduced the case to six short lines. Word requested a 13-pixel upward shift through USER.221, ScrollDC. The source covered client rows 14 through 52. The clip allowed drawing from row 1. W16 was clipping the destination to the source again, so it only copied rows 27–52 to 14–39. That left the first line untouched.
+
+I changed W16 to move the clipped source, then limit the result to the drawable and its clip. The same call now moves all 39 rows to 1–39. The six-line test changed from `one, four, five, six` to `three, four, five, six`. I used the [ScrollDC parameter descriptions](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-scrolldc) as a reference. My tests cover a one-to-one display context and rectangular clipping. I have not compared every case with historical Windows.
+
+The optional [W16 scrolling patch](w16/scroll.patch) applies after [revision 107](w16/README.md). It changes only the clipping code and its host test. The test follows individual pixels, checking both their destinations and the exposed region over 4,096 combinations. The old implementation failed the destination check. The patched build passed under address and undefined-behavior sanitizers. This small patch does not include the private Word loader.
+
+### Reproducing the difference without Word
+
+I rebuilt the published W16 revision 107 with the [optional patch](w16/README.md#optional-scrolldc-experiment). My first test tried to read the pixels through GetPixel, which this small build omits. I switched to comparing QEMU captures of an [independent 8086 test](probe/scroll.asm). Both builds returned the expected exposed rectangle and exited zero. Only the patched build drew the 40 × 12 black strip in the expected location. The probe and the patch work independently of Word.

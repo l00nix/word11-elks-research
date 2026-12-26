@@ -189,3 +189,7 @@
 !/images/p6warm.png
 !/probe/clip.py
 !/probe/clip.asm
+!/images/p6stale.png
+!/images/p6scroll.png
+!/w16/scroll.patch
+!/probe/scroll.asm

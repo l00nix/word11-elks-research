@@ -2,7 +2,9 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**Phase 6** · [Demand loading passed on the physical HP 200LX](phase6.md). My compact seven-segment test matched QEMU at two and three pages. The [HP console capture](images/p6hptiny.png) shows the two runs. I verified the retail trial files on the physical PPC512. In QEMU I saved a document, exited Word and [reopened it without rebooting](phase6.md#reopening-a-new-file-without-rebooting) on both disk copies.
+**Phase 6** · [Before and after the scrolling fix](phase6.md#a-stale-line-during-scrolling) · [Optional W16 patch and standalone test](w16/README.md#optional-scrolldc-experiment)
+
+[Demand loading passed on the physical HP 200LX](phase6.md). My compact seven-segment test matched QEMU at two and three pages. The [HP console capture](images/p6hptiny.png) shows the two runs. I verified the retail trial files on the physical PPC512. In QEMU I saved a document, exited Word and [reopened it without rebooting](phase6.md#reopening-a-new-file-without-rebooting) on both disk copies.
 
 **Phase 5 · private W16 builds** · [First checks on the PPC512 and its saved disk](phase5.md). On the physical PPC512 I verified [nested calls and repeated demand loading](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) using an independent 8086 program. In QEMU I [edited and reopened a Word document](phase5.md#did-the-edit-survive-the-fourth-boot) on copies of the PPC system disk, including [a modified guest with network services running](phase5.md#can-networking-stay-up-at-735-kib).
 
