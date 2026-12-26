@@ -6,6 +6,8 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In QEMU I tested [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) and measured the cost in network services and free kernel heap. With an intermediate configuration, [median reads fell 37% from the File menu to the reopened document and 25% over the whole session](phase8.md#where-the-reads-went-when-i-reopened-the-file). [How to check the buffer counts](phase8.md#checking-the-counts).
 
+In a separate 4 MiB QEMU guest, [256 KiB of XMS buffers let me open File without a disk read](phase8.md#what-extended-memory-changes). Larger buffers increased CPU work. I also [batched W16 relocation records](phase8.md#a-separate-test-in-the-elks-executable-loader) in a private guest kernel.
+
 **[Phase 7 · Improving PPC512 performance](phase7.md)**
 
 On the physical PPC512 I reached [Document1 and the File menu](phase6.md#word-on-the-physical-ppc512) with G27. The delay made Word too slow to use.

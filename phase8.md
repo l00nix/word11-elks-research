@@ -130,3 +130,47 @@ In the first G60 and G65 traces I counted returns from the bank read call and th
 G66 eliminated 174 seeks by reading the 199 segment descriptors in 25 batches. The overall change was small. I would leave that extra code out for now.
 
 The larger buffers use more of W16’s 6 KiB stack. G65 passed 428 synthetic bank checks, 106 file transfer checks and the seven loader and four compatibility controls. The file tests covered short reads and writes, interruptions, a 65,535-byte transfer and an exact segment boundary. Deeper callbacks remain a risk. I’m keeping G60 as the next hardware comparison.
+
+## What extended memory changes
+
+I tried Greg’s idea of keeping more disk buffers in extended memory on an emulated 486 with 4 MiB of RAM. **This is a separate real-mode QEMU test.** Neither of my physical trials has this memory configuration.
+
+I removed `hma=kernel` from the disposable copies so that the kernel stayed within the first MiB that the plugin observes. I held G60, NX49, the 13-page limit, eight mapping slots and the usual ELKS tables constant. The baseline used `xms=off` and 16 external buffers. For the other rows I used `xms=on` and varied `xmsbuf`. I checked the active buffer mode in the running guest.
+
+![ELKS meminfo in a 4 MiB QEMU guest showing 265 KiB of XMS used before Word starts](images/p8xms.png)
+
+*ELKS in QEMU with 256 KiB of XMS buffers. The total shown includes other XMS allocations.*
+
+I measured startup to Document1 and then Alt+F to the fully drawn menu. Each row gives medians where I repeated it. Work and list searches cover startup only.
+
+| Buffer location and size | Runs | Startup reads | Menu reads | Average entries checked per buffer lookup | Estimated work, millions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Conventional, 16 KiB | 3 | 2,832 | 134 | 4.1 | 64.31 |
+| XMS, 16 KiB | 1 | 2,642 | 76 | 4.1 | 61.47 |
+| XMS, 64 KiB | 1 | 2,254 | 60 | 9.8 | 64.41 |
+| XMS, 128 KiB | 1 | 1,562 | 56 | 14.6 | 66.86 |
+| XMS, 256 KiB | 3 | 1,214 | 0 | 22.3 | 71.68 |
+| XMS, 512 KiB | 3 | 1,200 | 0 | 37.6 | 84.16 |
+| XMS, 1,024 KiB | 1 | 1,200 | 0 | 64.5 | 106.92 |
+
+At 256 KiB **all three menu trials needed zero disk reads**. In three separate save and reopen pairs, I counted 16 reads to display the first three letters and 76 from the open File menu to the reopened document each time. One corresponding pair with XMS off took 296 and 2,912 reads. All eight sessions exited cleanly and the files reopened unchanged.
+
+Why does estimated work rise? One contributor is the kernel’s `find_buffer` loop. It walks backwards from the most recently used buffer. I counted one return from the buffer-header lookup per list entry examined, checking that function entries and returns balanced. At 256 KiB, 20,745 lookups examined 461,882 entries. At 1,024 KiB, 22,392 lookups examined 1,443,558 entries. The last doubling saved no startup reads. The best elapsed time will depend on the CPU and the storage device.
+
+## A separate test in the ELKS executable loader
+
+The real-mode ELKS loader reads W16’s own relocation records before W16 loads Word. I rebuilt the archived kernel and checked that the baseline matched the PPC kernel byte for byte apart from its build timestamp. In a separate private QEMU build I reused the decoded DOS header’s storage for up to eight relocation records. The last read stops at the end of each segment’s records.
+
+G60 has 3,714 records in five segments. That part of the loader now requests them in **467 reads**. Many of the original requests were already served from memory.
+
+| G60 with usual buffers, three launches each | Baseline kernel | Batched kernel |
+| --- | ---: | ---: |
+| Kernel image bytes | 117,752 | 117,896 |
+| Calls to block_read through Document1 | 8,772 | 5,637 |
+| Calls to readbuf | 21,140 | 14,937 |
+| Disk sector reads | 2,832 | 2,880 |
+| Median estimated work, millions | 64.32 | 59.75 |
+
+I measured about 7% less CPU work. The image grew by 144 bytes and moved subsequent allocations. I can’t isolate the effect of layout on the extra 48 sector reads. In three further pairs with the batched kernel the median whole save and reopen sessions took 7,052 and 6,278 reads respectively. The files reopened unchanged.
+
+I tested one launch at a time. This experiment leaves the loader’s existing shared state in place. I haven’t tested concurrent launches or installed this kernel on either machine.
