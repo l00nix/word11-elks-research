@@ -4,7 +4,7 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **Phase 7** · [Profiling the wait for Document1](phase7.md). In [15 matched QEMU runs](phase7.md#fifteen-matched-trials), G43 reduced estimated CPU work through Document1 by 66% on first launch. With [saved settings](phase7.md#starting-with-saved-settings), I measured 54% less CPU work but more disk reads. I also [reopened a saved file](phase7.md#can-g43-still-save-a-document) and found [a scrolling discrepancy on G45](phase7.md#scrolling-after-the-speed-changes). [W16 patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment). [Compare the emulator capture with the physical display](phase7.md#matching-the-physical-display).
 
-[One menu bar draw instead of sixteen](phase7.md#one-menu-bar-draw-instead-of-sixteen) · [Menu patch and tests](w16/README.md#optional-menu-repaint-experiment) · [CGA drawing results](phase7.md#measuring-the-cost-of-drawing) · [Why reopening a 1,709-byte document took over 2,300 sector reads](phase7.md#where-do-the-reads-go-when-reopening-a-file)
+[A correction survives the fourth boot](phase7.md#correcting-and-reopening-the-line) · [One menu bar draw instead of sixteen](phase7.md#one-menu-bar-draw-instead-of-sixteen) · [Menu patch and tests](w16/README.md#optional-menu-repaint-experiment) · [CGA drawing results](phase7.md#measuring-the-cost-of-drawing) · [Why reopening a 1,709-byte document took over 2,300 sector reads](phase7.md#where-do-the-reads-go-when-reopening-a-file)
 
 **Phase 6** · [Before and after the scrolling fix](phase6.md#a-stale-line-during-scrolling) · [Optional W16 patch and standalone test](w16/README.md#optional-scrolldc-experiment)
 

@@ -162,3 +162,24 @@ I published the [menu patch and host checks](w16/README.md#optional-menu-repaint
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU running G60 and NX49 on a copy of the PPC disk. The filename field is empty and the text has been entered into the document.*
 
 I launched the test from a separate set of filenames alongside the earlier versions. In one trial I typed directly. In the other I pressed Alt+F and Esc, waited for the original Document1 screen, then typed `ppc test`. I saved using Alt+F, A and the filename `PPC.DOC`. After each save I exited, started a fresh guest and chose recent file 1. Both documents matched their own saved bytes and the reference display. All four sessions exited with code 0. This checks the ordinary keyboard path. The separate case where a document-window change closes a popup still needs a focus test.
+
+## Correcting and reopening the line
+
+![Word in QEMU after the fourth boot, with edit ppc test visible in PPC.DOC](images/p7edit.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. G60 and NX49 in QEMU on the PPC disk copy, with a 13-page limit.*
+
+I extended both trials by two more boots. On the third boot I opened recent file 1 and typed `edix` at the start of the line. I pressed Backspace, typed `t` and a space, then pressed Alt+F followed by S to save. On the fourth boot I opened recent file 1 again. I saw **edit ppc test** both times. The two captures matched pixel for pixel.
+
+| Guest boot | Action | File size after exit | Demand loads, direct start | Demand loads, Alt+F then Esc on first boot |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Type and save | 1,709 bytes | 395 | 419 |
+| 2 | Reopen | 1,709 bytes | 327 | 327 |
+| 3 | Correct and save | 2,048 bytes | 449 | 449 |
+| 4 | Reopen the correction | 2,048 bytes | 327 | 327 |
+
+I compared each reopened file byte for byte with its own preceding save. I also checked the display because the saved file stored the prefix separately from the original text. All eight sessions passed the heap check and exited with code 0.
+
+### The longer document still scrolls incorrectly
+
+I repeated the [14-line test](#scrolling-after-the-speed-changes) on G60 with NX49. The bottom of the document matched the [reference](images/p7down.png). After 13 presses of Up I got the [same shifted heading](images/p7up.png) as on G45. Ctrl+Home left the screen unchanged. The document retained all 2,225 bytes and Word exited with code 0. I count this as a failed display test.
