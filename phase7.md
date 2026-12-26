@@ -219,3 +219,27 @@ I ran separate trials with sector tracing enabled. I mapped each read from Docum
 | G60, third run | 286 | 164 | 216 | 70 |
 
 On G60 the first letter alone took 182 reads in every trace. Of these, 158 came from Word and 24 came from W16. Across all three letters, the 70 W16 reads in each run covered the same 30 distinct sectors. I want to find out which code I can keep in memory between keystrokes without displacing more of Word.
+
+## Does keeping more pages in memory help?
+
+I varied the page limit from 8 through 18 with G60 and NX49 in QEMU. For each limit I ran one pair of boots with saved settings. I typed `ppc test`, saved the document and exited. On the next boot I opened recent file 1 and exited. I counted disk reads from launch through exit, excluding the later filesystem sync. Both session read counts include startup.
+
+| Page limit | Demand loads across both boots | Save session reads | Reopen session reads | Total reads |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 1,129 | 9,046 | 6,810 | 15,856 |
+| 9 | 993 | 8,166 | 6,772 | 14,938 |
+| 10 | 872 | 7,476 | 6,100 | 13,576 |
+| 11 | 825 | 7,484 | 6,354 | 13,838 |
+| 12 | 787 | 7,252 | 6,048 | 13,300 |
+| 13 | 724 | 7,414 | 6,152 | 13,566 |
+| 14 | 696 | 7,722 | 6,896 | 14,618 |
+| 15 | 686 | 7,260 | 6,810 | 14,070 |
+| 16 | 698 | 7,484 | 6,972 | 14,456 |
+| 17 | 715 | 7,638 | 6,550 | 14,188 |
+| 18 | 719 | 7,690 | 6,808 | 14,498 |
+
+The 15-page run had the fewest demand loads. It still required 770 more sector reads than the 12-page run. The 12-page and 13-page totals differed by only 2%. I would repeat those two before choosing a setting. All 11 files retained their 1,709 bytes and reopened to the same screen. All 22 sessions exited with code 0.
+
+## What I need to measure on the PPC512
+
+I staged G43 separately so I can compare it with the [original G27 trial](phase6.md#word-on-the-physical-ppc512) using the same graphics server and 14-page limit. I want two elapsed times, from submitting the command to a usable Document1 and from Alt+F to a fully drawn menu. I will record whether the name dialog appeared and whether the login prompt returned after exit. A one-line save and reopen on the physical machine is still pending.

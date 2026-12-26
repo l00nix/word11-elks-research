@@ -2,9 +2,15 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
-**Phase 7** · [Profiling the wait for Document1](phase7.md). In [15 matched QEMU runs](phase7.md#fifteen-matched-trials), G43 reduced estimated CPU work through Document1 by 66% on first launch. With [saved settings](phase7.md#starting-with-saved-settings), I measured 54% less CPU work but more disk reads. I also [reopened a saved file](phase7.md#can-g43-still-save-a-document) and found [a scrolling discrepancy on G45](phase7.md#scrolling-after-the-speed-changes). [W16 patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment). [Compare the emulator capture with the physical display](phase7.md#matching-the-physical-display).
+**[Phase 7 · Improving PPC512 performance](phase7.md)**
 
-[The cost of typing three letters](phase7.md#how-much-work-does-one-keystroke-cause) · [A correction survives the fourth boot](phase7.md#correcting-and-reopening-the-line) · [One menu bar draw instead of sixteen](phase7.md#one-menu-bar-draw-instead-of-sixteen) · [Menu patch and tests](w16/README.md#optional-menu-repaint-experiment) · [CGA drawing results](phase7.md#measuring-the-cost-of-drawing) · [Why reopening a 1,709-byte document took over 2,300 sector reads](phase7.md#where-do-the-reads-go-when-reopening-a-file)
+On the physical PPC512 I reached [Document1 and the File menu](phase6.md#word-on-the-physical-ppc512) with G27. The delay made Word too slow to use. I staged G43 separately for a [timed trial](phase7.md#what-i-need-to-measure-on-the-ppc512).
+
+On a copy of the PPC disk in **QEMU**, G43 reduced estimated CPU work through Document1 by [66% on first launch](phase7.md#fifteen-matched-trials) and [54% with saved settings](phase7.md#starting-with-saved-settings). With saved settings it also took 242 more disk reads. I still need to measure the effect on the Amstrad.
+
+- [Startup patch and host test](w16/README.md#optional-entry-and-bank-loading-experiment) · [CGA drawing](phase7.md#measuring-the-cost-of-drawing) · [One menu bar draw instead of sixteen](phase7.md#one-menu-bar-draw-instead-of-sixteen) · [Menu patch and tests](w16/README.md#optional-menu-repaint-experiment)
+- [The cost of typing three letters](phase7.md#how-much-work-does-one-keystroke-cause) · [Disk reads on reopen](phase7.md#where-do-the-reads-go-when-reopening-a-file) · [Comparing 11 page limits](phase7.md#does-keeping-more-pages-in-memory-help)
+- [A correction survives the fourth boot](phase7.md#correcting-and-reopening-the-line) · [The scrolling problem remains](phase7.md#the-longer-document-still-scrolls-incorrectly) · [Emulator and physical displays](phase7.md#matching-the-physical-display)
 
 **Phase 6** · [Before and after the scrolling fix](phase6.md#a-stale-line-during-scrolling) · [Optional W16 patch and standalone test](w16/README.md#optional-scrolldc-experiment)
 
