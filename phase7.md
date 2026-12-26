@@ -98,3 +98,42 @@ I saved a 14-line document with G45, restarted the guest and reopened it. The 2,
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. G45 in QEMU after moving back up. Compare the [earlier return to the top](images/p6return.png).*
 
 The heading returned four capture rows higher than when I first opened the document. That corresponds to two CGA scanlines in this doubled capture. I excluded this navigation run from the passes. It used the original graphics server.
+
+## Measuring the cost of drawing
+
+I found a second source of work in the Nano-X CGA driver. Its horizontal line routine calculated the screen address for each full byte. It drew partial bytes one pixel at a time. My experimental server, NX49, calculates the address once per line, writes the full bytes in order and masks the edges to preserve neighboring pixels. It also simplifies single-pixel writes in monochrome mode. The server grew by 112 bytes, from 71,104 to 71,216. I kept the same [palette change](native.md#experiment-47-why-the-screen-looked-washed-out) in both servers.
+
+I compared the extracted routine with a pixel-by-pixel reference on the host under address and undefined-behavior sanitizers. It passed 939,684 monochrome and 474,352 two-bit spans, including single-byte lines, clipped edges and logical operations. The hardware target is monochrome.
+
+For the following **separate set of 15 QEMU runs**, I used saved settings and a 14-page limit. I reduced the screen polling interval and final delay to 15 ms each. I also paused the guest during PNG conversion. These changes reduce the idle activity counted for short operations. Compare rows within this table. Each row shows three-run medians in millions of weighted instructions and 512-byte reads.
+
+| W16 | Graphics server | Through Document1 | Reads | Open File menu | Reads |
+| --- | --- | ---: | ---: | ---: | ---: |
+| G27 | Original | 191.05 | 3,096 | 10.64 | 112 |
+| G43 | Original | 84.51 | 3,320 | 7.58 | 146 |
+| G45 | Original | 81.08 | 3,130 | 7.95 | 156 |
+| G45 | NX49 | 69.64 | 3,130 | 6.60 | 156 |
+| G46 | NX49 | 66.00 | 2,870 | 6.70 | 182 |
+
+With G45 held constant, changing the server reduced the CPU estimate by 14% through Document1 and 17% for File. Both median read counts stayed the same. All 15 trials reached both reference screens and exited with code 0. On G46 with NX49, menu reads varied from 116 to 184. A physical timing still matters here.
+
+I repeated the [scrolling test](#scrolling-after-the-speed-changes) on G45 with 2.5 seconds between arrow keys instead of 1.3. I also tried G45 with NX49 at the original pace. Both produced the same shifted frame. The 14-line document saved and reopened byte for byte in each server configuration. The navigation comparison remains open.
+
+## Where do the reads go when reopening a file?
+
+![Word's File menu in a fresh QEMU guest showing PPC.DOC as recent file number 1](images/p7recent.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, G46 with NX49 and a 13-page limit, after a fresh boot.*
+
+I typed `ppc test`, chose Save As and saved `PPC.DOC`. Word added the file to its history. In a fresh guest I pressed Alt+F and then 1. The [reopened screen](images/p6ppcemu.png) matched the earlier reference. The document retained all 1,709 bytes. Both sessions exited with code 0. This run started with existing settings. The earlier 1,713-byte file came from a different first-launch test.
+
+Opening that small document required 2,388 sector reads after the File menu. I repeated the reopen with sector tracing. That time I counted **2,398 reads across 480 distinct sectors**.
+
+| File supplying the sectors | Reads |
+| --- | ---: |
+| Word executable | 1,710 |
+| W16 executable | 678 |
+| Document | 6 |
+| Other | 4 |
+
+Only six reads came from the document itself. I am testing how much of the repeated work I can avoid by keeping the right code in memory. These measurements are from the emulated disk.
