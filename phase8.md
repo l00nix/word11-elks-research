@@ -194,7 +194,31 @@ In a separate comparison I omitted network startup on copies of the disk. I repl
 | Started | 439,184 | 5,408 | 2,832 | 114 | 7,066 | 6,172 |
 | Omitted | 556,976 | 74,928 | 2,436 | 46 | 5,182 | 4,362 |
 
-This freed 117,792 bytes before launch. I used some of that space to keep more code in memory. In an initial pair with a 32-page limit, I counted 70 reads for the first three visible letters, down from 244 at 13 pages with the network off. I’m repeating the comparison. Keeping a shell in memory changes how much room is left for those pages.
+Omitting the network freed 117,792 bytes before launch. The shell takes another 66,624 bytes. I checked its two segments with `meminfo -mf` in a separate boot.
+
+![ELKS lists 43,936 bytes of code and 22,688 bytes of data for the shell](images/p8ram.png)
+
+*QEMU with network startup omitted. The memory report includes the running meminfo command.*
+
+## How many pages can I use?
+
+I kept the usual ELKS kernel settings and changed the limit on the number of discardable code segments W16 can keep resident. The segments vary in size. With G60 and NX49, I ran **three save and reboot pairs per row**. The numbers are median 512-byte reads. I replaced the login shell on launch in each case.
+
+| Network | Page limit | To Document1 | First three letters | Whole save session | File menu to document | Whole reopen session |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Running | 13 | 2,832 | 304 | 7,066 | 2,868 | 6,172 |
+| Omitted at boot | 13 | 2,436 | 244 | 5,182 | 1,632 | 4,362 |
+| Omitted at boot | 24 | 1,914 | 116 | 3,258 | 880 | 2,972 |
+| Omitted at boot | 32 | 1,848 | 70 | 2,804 | 624 | 2,668 |
+| Started, then stopped | 32 | 1,848 | 76 | 3,056 | 736 | 2,962 |
+
+The last row needs **no boot changes**. I stopped networking from the isolated guest console, logged in again after Word exited and restarted the services. I checked the process list before, during and after the test on all six boots. I checked the reopened screen and all 1,709 document bytes in every pair.
+
+Compared with leaving the network running at 13 pages, the last row took **75% fewer reads to display `ppc`** and **52% fewer over the whole reopen session**. Both the services and the page limit changed. This is a disk count in QEMU. I still need to time the physical PPC512.
+
+In single pairs at 40 and 48 pages with the network temporarily stopped, startup fell to 1,772 reads but both reopen sessions rose to 3,026. The largest free block fell as low as 1,184 bytes at the checkpoints, compared with 4,848 at 32 pages.
+
+Keeping the original shell changes the result. I ran one save and reopen pair **without rebooting** at each of 13, 18, 24 and 32 pages, again stopping the network temporarily. At 18 pages the two sessions took 4,704 and 4,234 reads, the lowest totals of the four. At 32 pages they took 5,410 and 4,536. I would keep the 18-page option for tests that need to return to the same shell.
 
 ## What happens when two kinds of code compete for memory?
 
@@ -206,4 +230,6 @@ W16 loads some of its own routines in groups called banks. When a bank allocatio
 
 I also tested a possible problem with locking code outside the usual call path. A synthetic test requested memory while a page was still being filled. In four of 16 cases the replacement code tried to release that same page. This test counts attempts. I haven’t seen a live Word failure from this cause.
 
-In G75 and G76 I temporarily pinned the page during the fill. I saw zero such attempts in the same 16 cases for each build. G75 also includes the larger transfer buffers. I’m checking both variants under memory pressure before considering a hardware test.
+In G75 and G76 I temporarily pinned the page during the fill. I saw zero such attempts in the same 16 cases for each build. Both builds try an application page first when a bank allocation fails. G75 uses 512-byte bank and file buffers. G76 keeps the original 128 and 256 bytes.
+
+Each build passed seven loader and four compatibility controls. I also tested both at 8, 13 and 18 pages with ten task slots and six mapping slots. All 12 sessions exited with code 0 and passed the heap checks. All six reopened documents matched the original bytes and screen.
