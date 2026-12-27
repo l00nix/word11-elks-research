@@ -171,7 +171,7 @@ I also logged API calls in a separate diagnostic build. On the working path, a c
 
 ## Which changes would I time on the Amstrad?
 
-**I would time G60 first with the network running.** It gives me a comparison with [the slow physical run](phase8.md) without changing the boot configuration. My next candidate for a separate, locally operated trial is G86 with the network temporarily stopped and 32 application pages. I have only tried the second configuration in QEMU.
+I [timed G60 first](#g60-on-the-physical-ppc512) with the network running so I could compare it with [the earlier physical run](phase8.md) without changing the boot configuration. My next candidate for a separate, locally operated trial is G86 with the network temporarily stopped and 32 application pages. I have only tried the second configuration in QEMU.
 
 G86 changes the inner loop of the CRC-32 check that runs when W16 reads one of its own code banks. It uses 8086 instructions and the same 512-byte read buffer as G81. The W16 file remained 270,918 bytes. I ran the compiled loop against a reference implementation on 1,286 inputs, including short final reads and buffers at the end of a segment. The results matched and the stack and saved registers were restored.
 
@@ -289,4 +289,32 @@ The extra 80 bytes are for the native build I tested. The keyboard checks passed
 
 The fix skips bar repainting for submenu edits while all popups are closed. It still updates labels, measurements and state. I checked that top-level items and visible popups repaint, including when a change to the document list closes a popup during lookup.
 
-I copied G60, NX49 and the launcher to separate files on the PPC512, read each one back and compared it byte for byte. The saved settings and earlier G43 log matched my baseline. I left networking on and the G43 files in place. The physical comparison will include the graphics server and page limit changes as well as the menu fix.
+I copied G60, NX49 and the launcher to separate files on the PPC512, read each one back and compared it byte for byte. The saved settings and earlier G43 log matched my baseline. I left networking on and the G43 files in place. The physical comparison includes the graphics server and page limit changes as well as the menu fix.
+
+## G60 on the physical PPC512
+
+**File opened in about nine seconds.** I saw one left-to-right repaint of the menu bar, down from 16 in [the G43 recording](phase8.md#what-i-timed-on-the-amstrad). The longest pause now comes before there is anything new to see.
+
+I timed one complete run per build on the Amstrad PPC512 with the original retail executable, saved settings and networking running. I used the key sounds and the screen because the keyboard was out of view. The elapsed times are rounded to the nearest second.
+
+| From and to | G43 | G60 | Time saved |
+| --- | ---: | ---: | ---: |
+| Enter to Document1 showing Sec 1 and Col 1 | 3 min 21 s | 2 min 36 s | 45 s |
+| Alt+F to the complete File menu including Exit | 21 s | 9 s | 12 s |
+| X to the ELKS login prompt | 28 s | 19 s | 9 s |
+
+In the G60 video I submitted the command at about 0:02.6. Both status fields were filled by 2:38.3. I heard the Alt+F sequence around 2:48.6. The first visible change under File was at 2:55.3 and the last shortcut was visible by 2:57.4. That leaves about 6.7 seconds before the first visible change and about 2.1 seconds to finish drawing. I pressed X around 3:00.8 and saw the login prompt by 3:19.7.
+
+![Document1 on the PPC512 with the status fields populated](images/p9ppcdoc.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. PPC512, G60, 2:52 in the recording, during the wait after Alt+F.*
+
+![File menu fully open on the PPC512 with Exit and Alt+F4 visible](images/p9ppcfile.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. PPC512, G60, 2:58.5 in the recording.*
+
+The G60 log recorded 165 demand loads, 1,820 lookups and 20 adjustments. G43 recorded 176, 2,160 and 26. Both passed their heap checks and exited with code 0. The login prompt is expected because I launched with `exec`.
+
+I changed W16, switched the graphics server to NX49 and reduced the page limit from 14 to 13. The timing covers all three changes. The [independent keyboard test](#can-i-reproduce-the-redraws-on-current-w16-without-word) isolates the repaint count. G60 still used the grouped loader. I have tested the later separate allocations in QEMU only.
+
+I want to measure which segments and W16 banks load between the key event and the first visible change. The recording tells me where to look, but it cannot tell me how much of that pause is disk access. This run did not test typing or saving a document.

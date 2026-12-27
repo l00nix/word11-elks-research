@@ -4,13 +4,15 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **[Phase 9 · PPC512 performance and segment arithmetic](phase9.md)**
 
+**[G60 on the physical PPC512](phase9.md#g60-on-the-physical-ppc512)** opened File in about 9 seconds, down from 21. I saw one menu bar repaint instead of 16. Startup still took 2 min 36 s. I left networking running for both tests.
+
 I tried [Greg’s suggestion to allocate segments separately](phase9.md#w16-chooses-the-startup-segments). In my private G80 and later test builds, W16 chooses what to load at startup. The original retail program still handles individual segment reads and relocations. In real-mode QEMU I could open, edit and save a document. [The data address still matters](phase9.md#can-a-separate-data-handle-solve-it). So far I’ve run only the [independent allocation test](phase9.md#what-happens-if-i-add-8-to-a-segment) in protected mode.
 
-**[PPC512 performance tests in QEMU](phase9.md#which-changes-would-i-time-on-the-amstrad)** showed a tradeoff. G86 needed 21% less estimated startup work than G60 with networking on, yet it read 56% more sectors for the first three letters. [Raising the limit from 13 to 32 pages](phase9.md#does-a-higher-page-limit-help-with-networking-running) increased those reads from 474 to 536 with networking on. With networking stopped the same change cut them from 236 to 56. The next test is a physical timing.
+**[PPC512 performance tests in QEMU](phase9.md#which-changes-would-i-time-on-the-amstrad)** showed a tradeoff. G86 needed 21% less estimated startup work than G60 with networking on, yet it read 56% more sectors for the first three letters. [Raising the limit from 13 to 32 pages](phase9.md#does-a-higher-page-limit-help-with-networking-running) increased those reads from 474 to 536 with networking on. With networking stopped the same change cut them from 236 to 56.
 
 **[Phase 8 · Real-mode memory and disk reads](phase8.md)**
 
-I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In a separate QEMU comparison, [G46 drew the bar 16 times and G60 drew it once](phase8.md#how-much-work-does-opening-file-take). Estimated CPU work inside the popup operation fell 45%. A physical timing of the new build is still pending.
+I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In a separate QEMU comparison, [G46 drew the bar 16 times and G60 drew it once](phase8.md#how-much-work-does-opening-file-take). Estimated CPU work inside the popup operation fell 45%.
 
 - [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) · [Keeping Telnet and FTP](phase8.md#keeping-the-network-services) · [Counting buffer hits](phase8.md#checking-the-counts)
 - [Stopping networking temporarily and raising the page limit](phase8.md#how-many-pages-can-i-use) cut reads 75% for the first three letters and 52% for a whole reopen session in the 735 KiB guest.
