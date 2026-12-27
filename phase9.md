@@ -114,3 +114,37 @@ I ran three fresh real-mode QEMU boots per build with 735 KiB, networking runnin
 Across all the changes from G60 to G80, estimated startup work fell 17% and popup work fell 22%. File took 44 more sector reads. All 18 runs drew the menu bar once, matched the reference menu and exited with code 0. I need the physical timing to judge the tradeoff.
 
 The two smaller changes help explain the CPU measurements. I reduced work in the entry lookup routine from 3.76 to 2.50 million by avoiding a duplicate scan. I added a 32-byte map per module to skip scans for exported functions in segments that have none. Work in that routine fell from 2.03 to 0.19 million between G77 and G78. The larger 512-byte buffers still need more stack than G60’s.
+
+## What happens after a failed load?
+
+G81 checks the loader and data handles after loading the fixed segments, checks the number of owners before allocation and waits for the interrupt router on the error path. I adapted the independent seven-segment program to the new callback order. It verifies nested calls, return values and data at the ends of the loaded blocks.
+
+I ran eight tests on one QEMU boot. The left column on the console is the test number and the right column is the exit status.
+
+![ELKS console with the eight statuses and the final successful three-page run](images/p9recover.png)
+
+| Test | Condition | Result |
+| --- | --- | --- |
+| 0 | Two pages | Success after 13 loads |
+| 1–3 | Fail the data, fixed code or entry segment request, one per run | Each rejected with status 11 |
+| 4 | Older test that needs its grouped startup callback | Rejected with status 11 |
+| 5 | One page, nested call | Status 14 when the caller could not be discarded |
+| 6 | Two pages again | Success with the same log as test 0, byte for byte |
+| 7 | Three pages | Success after four loads |
+
+The old program is a real compatibility loss in this experiment. I would keep separate startup opt-in. The repeated success demonstrates recovery for these tests. I have not proved that every error restores every interrupt vector.
+
+## Does the data segment have to be odd?
+
+I removed the address adjustments from deferred code in G83, then from the fixed code, loader and tables in G84. Both reached File. I kept the data segment odd, with space around it. Removing all the adjustments together had stalled G82.
+
+To isolate the data segment I used **one W16 binary** (G89) and changed one test setting. ELKS returned the same allocation each time. Both addresses were inside that allocation. I ran each condition three times in real-mode QEMU with the same saved settings.
+
+| Data segment | Result |
+| --- | --- |
+| Odd | All three reached the reference Document1 screen, opened File and exited with status 0 |
+| Even, one paragraph lower | All three were back at login at both the six- and twelve-second checks |
+
+I also ran the data callback alone at three other pairs of addresses in the private 16-bit model. I varied the imported increment and the returned handle. All 12 odd cases completed. The model stopped all 12 even cases at its read bounds check. This is evidence that the individual loading routine also distinguishes addresses from handles. It does not establish a rule for every segment or every Windows program.
+
+I’ll keep the working real-mode data layout. A protected-mode implementation still needs a way to represent these handles without changing the selector returned by ELKS.
