@@ -273,3 +273,20 @@ The NE entry table groups records into bundles. In G96 I remembered where the fi
 With networking stopped and 32 pages, median work in the lookup routine fell from 2.09 million weighted instructions in G86 to 0.83 million in G96. Total work to Document1 fell from 44.13 to 42.86 million. File still took 34 sector reads. I used three fresh boots per build. The change added 160 bytes to W16.
 
 With networking running at 13 pages, median startup work fell only from 50.62 to 50.01 million and File rose from 174 to 196 sector reads. At 32 pages with networking stopped, three G96 save and reopen pairs took a median 2,888 and 2,782 reads respectively. I repeated the four-boot correction test on one pair and verified the file and final screen. That leaves little reason to change the first hardware trial.
+
+## Can I reproduce the redraws on current W16 without Word?
+
+[Chad suggested starting with the repaint fix and keyboard test](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20789977). I adapted the change to [W16 master at 3861c66](https://github.com/astrobleem/elks-w16/commit/3861c66c3ad7ccb156a06ac1e0d69698cdabc036). The [earlier patch](w16/menu.patch) targets my research tree and does not apply directly to this revision.
+
+I used the existing keyboard test with a synthetic Window menu. I opened it with Alt+W and issued six ChangeMenu calls and nine EnableMenuItem calls during WM_INITMENUPOPUP. Those are the [call counts I saw when opening File](phase7.md#one-menu-bar-draw-instead-of-sixteen). I counted the full-width rule W16 draws under the menu bar. Short mnemonic underlines are excluded. The host test uses the real menu code and simulated drawing functions.
+
+| W16 at 3861c66 | Bar draws in three trials | Expanded keyboard checks | Native file bytes |
+| --- | --- | --- | ---: |
+| Original | 16, 16, 16 | 202 passed, 6 failed | 291,842 |
+| With the menu change | 1, 1, 1 | 208 passed, 0 failed | 291,922 |
+
+The extra 80 bytes are for the native build I tested. The keyboard checks passed with address and undefined behavior sanitizers on both hosts. I also checked raw keyboard handling, system keys, menu strings and menu capacity on Linux. The test counts drawing operations. It cannot tell me how fast Nano-X paints a physical display.
+
+The fix skips bar repainting for submenu edits while all popups are closed. It still updates labels, measurements and state. I checked that top-level items and visible popups repaint, including when a change to the document list closes a popup during lookup.
+
+I copied G60, NX49 and the launcher to separate files on the PPC512, read each one back and compared it byte for byte. The saved settings and earlier G43 log matched my baseline. I left networking on and the G43 files in place. The physical comparison will include the graphics server and page limit changes as well as the menu fix.
