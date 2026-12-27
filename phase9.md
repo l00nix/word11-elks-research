@@ -148,3 +148,15 @@ To isolate the data segment I used **one W16 binary** (G89) and changed one test
 I also ran the data callback alone at three other pairs of addresses in the private 16-bit model. I varied the imported increment and the returned handle. All 12 odd cases completed. The model stopped all 12 even cases at its read bounds check. This is evidence that the individual loading routine also distinguishes addresses from handles. It does not establish a rule for every segment or every Windows program.
 
 I’ll keep the working real-mode data layout. A protected-mode implementation still needs a way to represent these handles without changing the selector returned by ELKS.
+
+### Can a separate data handle solve it?
+
+I put the handle in the segment table and the address in a separate lookup table before calling the data loader. In the isolated model, both addresses now passed all 390 requests. Each run matched 1,688,582 reference bytes after relocation.
+
+I repeated the address test with that change in G92. All three odd runs reached Document1. **All three even runs now reached application code and displayed the same error.** I checked the screen and W16 state at six and twelve seconds. The even runs stayed at nine loads with zero loader errors. Both conditions used the same W16 file, original Word file, initial data allocation and page limit. I changed only the test setting that selects the address within the allocation.
+
+![Microsoft Word dialog saying Not enough memory to run Word](images/p9data.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, real mode, G92 with the even data address.*
+
+Word’s message alone cannot tell me whether a memory allocation failed. The isolated test covers loading and relocation. The application also has to work with the resulting data segment after startup.
