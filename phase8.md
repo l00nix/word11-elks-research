@@ -235,12 +235,16 @@ I kept the usual ELKS kernel settings and changed the limit on the number of dis
 | Network | Page limit | To Document1 | First three letters | Whole save session | File menu to document | Whole reopen session |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Running | 13 | 2,832 | 304 | 7,066 | 2,868 | 6,172 |
+| Running | 32 | 2,942 | 272 | 7,192 | 2,990 | 6,428 |
 | Omitted at boot | 13 | 2,436 | 244 | 5,182 | 1,632 | 4,362 |
 | Omitted at boot | 24 | 1,914 | 116 | 3,258 | 880 | 2,972 |
 | Omitted at boot | 32 | 1,848 | 70 | 2,804 | 624 | 2,668 |
+| Started, then stopped | 13 | 2,436 | 236 | 5,272 | 1,632 | 4,528 |
 | Started, then stopped | 32 | 1,848 | 76 | 3,056 | 736 | 2,962 |
 
-The last row needs **no boot changes**. I stopped networking from the isolated guest console, logged in again after Word exited and restarted the services. I checked the process list before, during and after the test on all six boots. I checked the reopened screen and all 1,709 document bytes in every pair.
+The last two rows need **no boot changes**. I stopped networking from the isolated guest console, logged in again after Word exited and restarted the services. On each of these 12 boots I checked the process list before stopping the services, while they were stopped and after restarting them. I checked the reopened screen and all 1,709 document bytes in every pair.
+
+**Raising the limit alone made reopening worse on G60.** With networking active, raising it from 13 to 32 added 256 reads to the whole reopen session. With services stopped, the same change saved 1,566 reads. More code could stay in memory once the network processes were gone.
 
 Compared with leaving the network running at 13 pages, the last row took **75% fewer reads to display `ppc`** and **52% fewer over the whole reopen session**. Both the services and the page limit changed. This is a disk count in QEMU. I still need to time the physical PPC512.
 
@@ -262,6 +266,23 @@ In G75 and G76 I temporarily pinned the page during the fill. I saw zero such at
 
 Each build passed seven loader and four compatibility controls. I also tested both at 8, 13 and 18 pages with ten task slots and six mapping slots. All 12 sessions exited with code 0 and passed the heap checks. All six reopened documents matched the original bytes and screen.
 
+## What cut the disk reads for File?
+
+I ran three menu trials per build in QEMU, all with NX49, the usual kernel tables, networking temporarily stopped, the login shell replaced and a 32-page limit. Every build drew the bar once. I counted from Document1 to the matching menu capture, including any activity during the short wait for the screen check. I traced the sectors back to the two executables.
+
+| Build | First choice to release | Bank / file buffer bytes | Bank opens | W16 sectors | Word sectors | Total sectors |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| G60 | Idle bank | 128 / 256 | 4 | 76 | 24 | 100 |
+| G65 | Idle bank | 512 / 512 | 4 | 72 | 24 | 96 |
+| G69 | Application page | 128 / 256 | 1 | 18 | 16 | 34 |
+| G74 | Application page | 512 / 512 | 1 | 18 | 16 | 34 |
+| G75 | Eligible application page | 512 / 512 | 1 | 16 | 16 | 32 |
+| G76 | Eligible application page | 128 / 256 | 1 | 18 | 16 | 34 |
+
+These are median counts of 512-byte guest sector reads and bank opens. The choice applies when W16 needs room for a bank. In G75 and G76 the page being loaded is ineligible for release. G60 to G65 reduced calls to read bank data from 258 to 68 but saved only four sector reads. G60 to G69 changed just the order of release. That avoided three bank opens and saved **66 sector reads**. Most of the saving came from W16’s own file.
+
+I repeated the [measurement between W16 calls](#how-much-work-does-opening-file-take) three times per build for G60, G75 and G76. At 32 pages with networking stopped the medians were 2.68, 1.40 and 1.51 million weighted instructions respectively. The menu images matched. With 13 pages and both services running the measures point in different directions. G75 used less estimated work between calls than G60 (2.41 versus 2.67 million) but more reads through capture (138 versus 114 in the separate disk trials). In the runs with the extra counter enabled, those read counts were 156 and 114. The exact capture point matters. I need the physical timing to judge responsiveness.
+
 ## What if I keep Telnet?
 
 I changed the daemon list on a disposable PPC disk copy. A separate QEMU boot showed the TCP stack and Telnet running, with FTP absent. I kept the normal kernel tables. I haven't tested a remote login during a Word session.
@@ -274,19 +295,22 @@ At 13 pages with G60, the median of three pairs was **5,724** reads for the save
 
 ## Which build would I try on the PPC512?
 
-I’d start with **G60 and NX49 at 13 pages**, leaving networking and the boot disk configuration alone. That gives me a direct comparison with the [G43 video](#what-i-timed-on-the-amstrad). Changing networking at the same time would make it harder to explain the result.
+I’d start with **G60 and NX49 at 13 pages**, leaving networking and the boot disk configuration alone. I’ll time the same three intervals as in the [G43 video](#what-i-timed-on-the-amstrad). This compares two complete setups. The graphics server changes too, and G43 used 14 pages. In the three instrumented QEMU runs per setup, G43 took a median 84.38 million weighted instructions and 3,320 reads to Document1. G60 took 64.13 million and 2,832 reads.
 
-I also tried G75 and G76 with both services running. The table gives median 512-byte reads for three pairs at 13 pages per build. The first two intervals are part of the save session.
+I compared G60, G75 and G76 with both services at 13 pages, then with services stopped at 32 pages. Each row reports median 512-byte reads across three pairs of boots. The first two intervals are part of the save session.
 
-| Build | To Document1 | First three letters | Whole save session | Whole reopen session |
-| --- | ---: | ---: | ---: | ---: |
-| G60 | 2,832 | 304 | 7,066 | 6,172 |
-| G75 | 2,744 | 376 | 6,778 | 5,706 |
-| G76 | 2,730 | 274 | 6,722 | 5,648 |
+| Build | Network / pages | To Document1 | First three letters | Whole save session | Whole reopen session |
+| --- | --- | ---: | ---: | ---: | ---: |
+| G60 | Running / 13 | 2,832 | 304 | 7,066 | 6,172 |
+| G75 | Running / 13 | 2,744 | 376 | 6,778 | 5,706 |
+| G76 | Running / 13 | 2,730 | 274 | 6,722 | 5,648 |
+| G60 | Stopped / 32 | 1,848 | 76 | 3,056 | 2,962 |
+| G75 | Stopped / 32 | 1,806 | 56 | 2,936 | 2,830 |
+| G76 | Stopped / 32 | 1,806 | 56 | 2,938 | 2,832 |
 
-G75’s larger transfers reduced the estimated startup work, but the first three letters took 72 more reads than G60. G76 had the fewest reads in this comparison. I’d time the keyboard response before picking a default.
+With both services running at 13 pages, G76 had the fewest reads. G75 took 72 more reads than G60 for the first three letters. At 32 pages with the network stopped, G75 and G76 were within two reads of each other in both sessions. G76 keeps the smaller stack buffers. I’d time the keyboard response before picking a default.
 
-In separate four-boot tests I reopened the line on boot two, corrected a typo with Backspace and saved on boot three, then opened the file again on boot four. I checked G75 and G76 with both services at 13 pages, and G60 and G75 with network startup omitted at 32 pages. All four final screens matched [the earlier correction](images/p7edit.png). Each 2,048-byte document matched the file I had saved on the previous boot.
+In separate four-boot tests I reopened the line on boot two, corrected a typo with Backspace and saved on boot three, then opened the file again on boot four. I checked G75 and G76 with both services at 13 pages, and G60 and G75 with network startup omitted at 32 pages. I also repeated this test with networking temporarily stopped at 32 pages on G60, G75 and G76. All seven final screens matched [the earlier correction](images/p7edit.png). Each 2,048-byte document matched the file I had saved on the previous boot.
 
 ## A low-memory check using the HP disk
 
