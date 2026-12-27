@@ -4,9 +4,9 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **[Phase 9 · PPC512 performance and segment arithmetic](phase9.md)**
 
-I tried [Greg’s suggestion to allocate segments separately](phase9.md#w16-chooses-the-startup-segments). W16 now chooses what to load at startup. The original retail program still handles individual segment reads and relocations. In real-mode QEMU I could open, edit and save a document. [The data address still matters](phase9.md#can-a-separate-data-handle-solve-it). I have only run the [independent allocation test](phase9.md#what-happens-if-i-add-8-to-a-segment) in protected mode.
+I tried [Greg’s suggestion to allocate segments separately](phase9.md#w16-chooses-the-startup-segments). In my private G80 and later test builds, W16 chooses what to load at startup. The original retail program still handles individual segment reads and relocations. In real-mode QEMU I could open, edit and save a document. [The data address still matters](phase9.md#can-a-separate-data-handle-solve-it). So far I’ve run only the [independent allocation test](phase9.md#what-happens-if-i-add-8-to-a-segment) in protected mode.
 
-**[PPC512 performance tests in QEMU](phase9.md#which-changes-would-i-time-on-the-amstrad)** showed a tradeoff. G86 needed 21% less estimated startup work than G60 with networking on, yet it read 56% more sectors for the first three letters. Stopping networking in the guest and raising the page limit from 13 to 32 cut that typing cost from 474 sectors to 56. The next test is a physical timing.
+**[PPC512 performance tests in QEMU](phase9.md#which-changes-would-i-time-on-the-amstrad)** showed a tradeoff. G86 needed 21% less estimated startup work than G60 with networking on, yet it read 56% more sectors for the first three letters. [Raising the limit from 13 to 32 pages](phase9.md#does-a-higher-page-limit-help-with-networking-running) increased those reads from 474 to 536 with networking on. With networking stopped the same change cut them from 236 to 56. The next test is a physical timing.
 
 **[Phase 8 · Real-mode memory and disk reads](phase8.md)**
 

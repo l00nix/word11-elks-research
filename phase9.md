@@ -159,6 +159,10 @@ I repeated the address test with that change in G92. All three odd runs reached 
 
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, real mode, G92 with the even data address.*
 
+I checked both G92 placements against the ELKS allocation list. The base was `a02b` and the handle was `040c` in both cases. The 53,840-byte allocation included a 53,760-byte test area with space for the callback stack. At `a02d` there were 32 bytes ahead of the area and 48 behind it. At `a02c` there were 16 ahead and 64 behind. The two placements change both parity and headroom.
+
+The original model used addresses below 640 KiB. To check the actual G92 addresses I had to allow the data read into upper memory. I restricted this exception to the selected base and the initial 48,604 bytes. The model matched the reference bytes at both addresses with the G92 handle.
+
 Word’s message alone cannot tell me whether a memory allocation failed. The isolated test covers loading and relocation. The application also has to work with the resulting data segment after startup.
 
 I repeated one pair with the Win16 increment and shift set to 8 and 3 for the loader alone, and one pair with those values for both the loader and the application. All four runs reproduced the corresponding G92 screens. I kept the CPU in real mode and the grouped startup callback disabled. These controls change the constants without providing actual protected-mode selectors.
@@ -201,9 +205,26 @@ I measured 512-byte sectors on three separate save and reopen pairs per row. Eac
 | Stopped / 32 | G81 | 56 | 2,900 | 2,786 |
 | Stopped / 32 | G86 | 56 | 2,890 | 2,786 |
 
-With both services running, G86 took 56% more reads than G60 for the first three letters. That matters on a machine where every key can feel slow. **The largest drop came from freeing memory for more pages.** Changing both the network state and page limit on G86 cut the first three letters from 474 reads to 56. I checked the guest process list before stopping networking, while it was stopped and after restarting it.
+With both services running, G86 took 56% more reads than G60 for the first three letters. That matters on a machine where every key can feel slow. Changing both the network state and page limit on G86 cut the first three letters from 474 reads to 56. I checked the guest process list before stopping networking, while it was stopped and after restarting it.
 
 I extended one pair each for G80, G81 and G86 at 13 pages and for G80 and G86 at 32 pages. On a third boot I corrected a typo with Backspace and saved again. On a fourth I reopened the [corrected line](images/p7edit.png). All five final screens matched and the 2,048-byte files survived the last reboot byte for byte.
+
+### Does a higher page limit help with networking running?
+
+I ran the two missing combinations on G86. I used the same kernel, W16, graphics server and saved settings throughout. The page limit is a ceiling on resident application code pages. It does not reserve that much RAM.
+
+| Networking | Page limit | Free bytes before launch | First three letters | Whole save | Whole reopen | Demand loads on reopen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Running | 13 | 439,184 | 474 | 6,708 | 5,442 | 329 |
+| Running | 32 | 439,184 | 536 | 7,374 | 6,182 | 364 |
+| Stopped | 13 | 556,960 | 236 | 5,226 | 4,476 | 315 |
+| Stopped | 32 | 556,960 | 56 | 2,890 | 2,786 | 146 |
+
+The three middle activity columns count 512-byte sectors. The last column counts application segment loads during the entire reopen session. Each row gives medians from three save and reopen pairs.
+
+**With networking running, raising the limit made all three disk counts worse.** With networking stopped I had another 117,776 bytes available before launch. Raising the limit then cut reads for the first three letters by 76% and reads for the reopen session by 38%. At Document1 the largest free block in the 32-page tests was 2,688 bytes with networking running and 6,816 with it stopped.
+
+I have kept networking and the 13-page limit for the first PPC timing. The 32-page offline test needs someone at the machine to restore networking. I have made no changes to the Amstrad’s network or startup settings for this experiment.
 
 ### Does the faster check still reject a damaged bank?
 
@@ -214,3 +235,41 @@ I changed one byte away from the relocation sites in a disposable copy of W16’
 Both times the checksum check rejected the bank at stage 4. Both clean runs passed. I also checked the exact return codes and failure stages for the [eight launches](#what-happens-after-a-failed-load) that followed on each boot.
 
 The outer W16 error says “out of memory” even though I deliberately triggered a checksum mismatch. That misleading diagnostic is separate from the Word dialog in the data address experiment.
+
+## Can I use the original address for every movable block?
+
+I kept the working odd data segment and varied the placement of global memory that Word asked for after startup. I checked each block against W16’s handle table and ELKS’s allocation list. These are real-mode QEMU tests.
+
+In G100 I used one W16 file and changed a single launch setting. All three runs with the five movable blocks at odd addresses reached Document1, opened File and exited with code 0. With the original ELKS addresses, three of the five were even. All three runs showed a blank work area at six and twelve seconds. Placing every block at an even address gave the same result on three more boots.
+
+### Changing one address at a time
+
+I used a second W16 build, G101, to change one of the five blocks per boot. I ran each row and the all-odd control three times. Each allocation included 16 extra bytes. The addresses below are hexadecimal segment values. The handle stayed the same within each row.
+
+| Handle | Block bytes | ELKS base | Control | Test | Result with that one change |
+| --- | ---: | --- | --- | --- | --- |
+| f000 | 272 | cc2d | cc2d | cc2e | Document1, File, exit 0 |
+| f002 | 4,096 | deb8 | deb9 | deb8 | Blank work area |
+| f004 | 240 | 3606 | 3607 | 3606 | Partly drawn window |
+| f006 | 12,288 | ad4d | ad4d | ad4e | Document1, File, exit 0 |
+| f008 | 8,560 | b04e | b04f | b04e | Blank work area |
+
+I saw the same result on all three boots of each setting. All three controls passed. Where the window failed to finish drawing, I compared the six- and twelve-second captures without sending input. I cannot tell from those two frames whether the program would eventually have recovered.
+
+![Partially drawn Word frame with a black rectangle covering the centre of the menu bar and window](images/p9partial.png)
+
+*Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, G101, 240-byte block at the allocation base, twelve seconds into the run.*
+
+### Is there a rule that every address has to be odd?
+
+I repeated the three failing cases with 48 extra bytes per block in G102. For one block at a time I tried the first odd address, one paragraph above it (even) and two paragraphs above it (odd). I kept the other blocks at the first odd address. That put the middle address between two controls within the same allocation.
+
+I ran three boots per setting, 21 in all. The shared control and all three upper odd placements reached Document1, opened File and exited with code 0. In this layout the 240-byte block **worked at an even address**. Its earlier failure at the base of the allocation does not establish a general odd-address requirement. The 4,096-byte and 8,560-byte blocks still failed at the middle address. The last case was already back at login when I checked, so I could not verify its live allocation table. I would keep the existing real-mode arrangement while investigating how the application uses each handle. I cannot change an ELKS selector to reproduce this layout in protected mode.
+
+## Can W16 get to a movable entry faster?
+
+The NE entry table groups records into bundles. In G96 I remembered where the first large movable bundle begins, how many code slots precede it and which ordinal starts there. I use this shortcut only after validating the table. Ordinals count gaps and code slots skip them. I compared both lookup methods on synthetic tables with gaps and movable data, and checked that a damaged entry or gate still fails validation.
+
+With networking stopped and 32 pages, median work in the lookup routine fell from 2.09 million weighted instructions in G86 to 0.83 million in G96. Total work to Document1 fell from 44.13 to 42.86 million. File still took 34 sector reads. I used three fresh boots per build. The change added 160 bytes to W16.
+
+With networking running at 13 pages, median startup work fell only from 50.62 to 50.01 million and File rose from 174 to 196 sector reads. At 32 pages with networking stopped, three G96 save and reopen pairs took a median 2,888 and 2,782 reads respectively. I repeated the four-boot correction test on one pair and verified the file and final screen. That leaves little reason to change the first hardware trial.
