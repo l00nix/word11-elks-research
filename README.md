@@ -2,6 +2,10 @@
 
 Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
+**[Phase 9 · PPC512 performance and segment arithmetic](phase9.md)**
+
+I tested the same program in real and protected mode. [The two console captures](phase9.md#what-happens-if-i-add-8-to-a-segment) show why adding eight to a selector can point into another allocation. I also checked [what the ordinary W16 loader can read from retail Word](phase9.md#can-w16-load-the-retail-file-on-its-own).
+
 **[Phase 8 · Real-mode memory and disk reads](phase8.md)**
 
 I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In a separate QEMU comparison, [G46 drew the bar 16 times and G60 drew it once](phase8.md#how-much-work-does-opening-file-take). Estimated CPU work inside the popup operation fell 45%. A physical timing of the new build is still pending.
