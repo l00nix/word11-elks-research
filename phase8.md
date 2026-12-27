@@ -233,3 +233,40 @@ I also tested a possible problem with locking code outside the usual call path. 
 In G75 and G76 I temporarily pinned the page during the fill. I saw zero such attempts in the same 16 cases for each build. Both builds try an application page first when a bank allocation fails. G75 uses 512-byte bank and file buffers. G76 keeps the original 128 and 256 bytes.
 
 Each build passed seven loader and four compatibility controls. I also tested both at 8, 13 and 18 pages with ten task slots and six mapping slots. All 12 sessions exited with code 0 and passed the heap checks. All six reopened documents matched the original bytes and screen.
+
+## What if I keep Telnet?
+
+I changed the daemon list on a disposable PPC disk copy. A separate QEMU boot showed the TCP stack and Telnet running, with FTP absent. I kept the normal kernel tables. I haven't tested a remote login during a Word session.
+
+![ELKS ps lists the TCP stack and Telnet in a PC guest](images/p8tel.png)
+
+*QEMU with Telnet as the only network daemon alongside the TCP stack.*
+
+At 13 pages with G60, the median of three pairs was **5,724** reads for the save session and **4,880** for the reopen session. With both services running the figures were 7,066 and 6,172. The extra room helped. Raising the limit to 18, 24 or 32 pages increased both totals in my single pairs at those settings.
+
+## Which build would I try on the PPC512?
+
+I’d start with **G60 and NX49 at 13 pages**, leaving networking and the boot disk configuration alone. That gives me a direct comparison with the [G43 video](#what-i-timed-on-the-amstrad). Changing networking at the same time would make it harder to explain the result.
+
+I also tried G75 and G76 with both services running. The table gives median 512-byte reads for three pairs at 13 pages per build. The first two intervals are part of the save session.
+
+| Build | To Document1 | First three letters | Whole save session | Whole reopen session |
+| --- | ---: | ---: | ---: | ---: |
+| G60 | 2,832 | 304 | 7,066 | 6,172 |
+| G75 | 2,744 | 376 | 6,778 | 5,706 |
+| G76 | 2,730 | 274 | 6,722 | 5,648 |
+
+G75’s larger transfers reduced the estimated startup work, but the first three letters took 72 more reads than G60. G76 had the fewest reads in this comparison. I’d time the keyboard response before picking a default.
+
+In separate four-boot tests I reopened the line on boot two, corrected a typo with Backspace and saved on boot three, then opened the file again on boot four. I checked G75 and G76 with both services at 13 pages, and G60 and G75 with network startup omitted at 32 pages. All four final screens matched [the earlier correction](images/p7edit.png). Each 2,048-byte document matched the file I had saved on the previous boot.
+
+## A low-memory check using the HP disk
+
+I ran one four-boot test per build using the [offline HP filesystem](phase6.md#preparing-the-offline-hp-test), its reduced shell, NX49 and a 14-page limit. This was a **626 KiB PC guest in QEMU**. The table counts demand loads over each boot’s Word session, a different measure from disk reads.
+
+| Build | Save four lines | Reopen | Edit and save | Reopen edit |
+| --- | ---: | ---: | ---: | ---: |
+| G60 | 1,462 | 812 | 2,184 | 810 |
+| G75 | 1,812 | 642 | 2,136 | 636 |
+
+All eight sessions exited with code 0 and passed the heap checks. The 1,713-byte and 2,048-byte documents survived their respective reboots byte for byte. Both final captures matched [the reference edit](images/p4edit.png). This check leaves the physical HP keyboard and the missing shell prompt after exit unresolved. I made no change to the HP.
