@@ -77,3 +77,40 @@ Changing the direct import alone selected the short path. I saw no CPU mode quer
 | System calls | The real-mode path installs interrupt handlers and reads the interrupt vector table. | Check the protected-mode routing separately. |
 
 I’ll keep the existing protected-mode guard on this build. The independent allocation test ran under both ELKS kernels. Word on the PPC512 still runs in real mode.
+
+## W16 chooses the startup segments
+
+**G80 reached Document1, opened File and exited cleanly in real-mode QEMU.** I also saved a line and reopened the same file on another boot. This is the original retail executable on a copy of my PPC512 setup. I have yet to time this build on the Amstrad.
+
+![ELKS console showing G80’s separate startup, 199 handles, four resident segments, intact guards and exit code zero](images/p9split.png)
+
+I captured the log in the guest after closing Word. The ordinary W16 fixup counter says zero because Word’s segment routine performs the relocations. I compared the [File menu](images/p7menu.png) with the previous capture. The pixels matched, so I reused the image.
+
+### What changed after Greg’s suggestion?
+
+I split the job in two. W16 decides which segments to load, allocates each one separately and assigns the handles. Word still reads and relocates each requested segment through its own `LoadAppSeg` callback. [Wine’s Win16 loader](https://github.com/wine-mirror/wine/blob/master/dlls/krnl386.exe16/ne_segment.c#L427-L461) also distinguishes startup from the later per-segment requests.
+
+1. I first tried assigning a handle to every segment in a private model. That failed for the data segment. Leaving its handle empty let the callback request memory for it.
+2. I then omitted the grouped `BootApp` callback, kept the real-mode import values and loaded data first. I compared the data segment, five preload code segments and two placements of each of the other 192 code segments with my earlier QEMU captures. **All 1,688,582 bytes matched** across 390 requests. I used the earlier addresses and the same simulated lookup answers for this comparison.
+3. In G80 I let ELKS choose the actual allocations. At the checkpoint before loading the application entry point, only the loader, data and two fixed code segments were resident. The previous path also loaded three movable segments together and then released them. I can now wait for a call to bring each one in.
+
+This is still a private experiment for a known layout. It uses real-mode address adjustments, still checks the old spacing on disk and changes which callbacks run. Programs that need their own startup callback require separate handling. I have kept the earlier loader available for comparison.
+
+## Does separate startup make the PPC512 workload faster?
+
+I ran three fresh real-mode QEMU boots per build with 735 KiB, networking running, saved settings, NX49 and a 13-page limit. The table shows medians. Work is measured in millions of weighted guest instructions. The [popup interval](phase8.md#how-much-work-does-opening-file-take) ends when the drawing routine returns. The 512-byte sector counts for File extend through screen capture.
+
+| Build | Change | Work to Document1 | Sectors to Document1 | Popup work | File sectors |
+| --- | --- | ---: | ---: | ---: | ---: |
+| G60 | Phase 8 baseline | 64.13 | 2,832 | 2.67 | 114 |
+| G77 | Reuse a validated entry lookup | 63.16 | 2,850 | 2.97 | 194 |
+| G78 | Also remember which segments contain exported code | 61.42 | 2,848 | 2.78 | 146 |
+| G75 | Phase 8 larger buffers and page replacement change | 57.05 | 2,744 | 2.41 | 156 |
+| G79 | G78 with G75’s buffers and replacement policy | 53.48 | 2,680 | 2.15 | 188 |
+| G80 | G79 with separate startup | 53.09 | 2,636 | 2.09 | 158 |
+
+**The isolated startup change was small.** From G79 to G80 I saved 44 sector reads and about 0.7% of estimated startup work. The main benefit is that I no longer need a contiguous 27,760-byte movable group. G80 also reduced the W16 file from 271,410 to 270,806 bytes.
+
+Across all the changes from G60 to G80, estimated startup work fell 17% and popup work fell 22%. File took 44 more sector reads. All 18 runs drew the menu bar once, matched the reference menu and exited with code 0. I need the physical timing to judge the tradeoff.
+
+The two smaller changes help explain the CPU measurements. I reduced work in the entry lookup routine from 3.76 to 2.50 million by avoiding a duplicate scan. I added a 32-byte map per module to skip scans for exported functions in segments that have none. Work in that routine fell from 2.03 to 0.19 million between G77 and G78. The larger 512-byte buffers still need more stack than G60’s.

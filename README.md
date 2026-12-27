@@ -4,7 +4,9 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **[Phase 9 · PPC512 performance and segment arithmetic](phase9.md)**
 
-I tested the same program in real and protected mode. [The two console captures](phase9.md#what-happens-if-i-add-8-to-a-segment) show why adding eight to a selector can point into another allocation. I also checked [what the ordinary W16 loader can read from retail Word](phase9.md#can-w16-load-the-retail-file-on-its-own).
+I gave W16 control of startup and [loaded the retail application one segment at a time](phase9.md#w16-chooses-the-startup-segments). In real-mode QEMU, G80 reached Document1 with the original executable and opened File. It needed four resident segments before loading the entry point, down from seven. [Estimated startup work fell 17% across several changes](phase9.md#does-separate-startup-make-the-ppc512-workload-faster). File caused more disk reads than G60.
+
+I tested the same independent allocation program in real and protected mode. [The two console captures](phase9.md#what-happens-if-i-add-8-to-a-segment) show why adding eight to a selector can point into another allocation. I also checked [what the ordinary W16 loader can read from retail Word](phase9.md#can-w16-load-the-retail-file-on-its-own).
 
 **[Phase 8 · Real-mode memory and disk reads](phase8.md)**
 
