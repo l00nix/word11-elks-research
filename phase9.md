@@ -160,3 +160,57 @@ I repeated the address test with that change in G92. All three odd runs reached 
 *Microsoft Word for Windows 1.1a. Used with permission from Microsoft. QEMU, real mode, G92 with the even data address.*
 
 Word’s message alone cannot tell me whether a memory allocation failed. The isolated test covers loading and relocation. The application also has to work with the resulting data segment after startup.
+
+I repeated one pair with the Win16 increment and shift set to 8 and 3 for the loader alone, and one pair with those values for both the loader and the application. All four runs reproduced the corresponding G92 screens. I kept the CPU in real mode and the grouped startup callback disabled. These controls change the constants without providing actual protected-mode selectors.
+
+I also logged API calls in a separate diagnostic build. On the working path, a call to GlobalHandle identified the data segment and GlobalSize returned 52,704 bytes. At the same point in the even run, the argument identified no known block. Both calls returned zero. Earlier lookups of the even data segment itself had succeeded. The instrumented even run stopped on a blank screen, so I cannot yet connect that lookup to G92’s dialog.
+
+## Which changes would I time on the Amstrad?
+
+**I would time G60 first with the network running.** It gives me a comparison with [the slow physical run](phase8.md) without changing the boot configuration. My next candidate for a separate, locally operated trial is G86 with the network temporarily stopped and 32 application pages. I have only tried the second configuration in QEMU.
+
+G86 changes the inner loop of the CRC-32 check that runs when W16 reads one of its own code banks. It uses 8086 instructions and the same 512-byte read buffer as G81. The W16 file remained 270,918 bytes. I ran the compiled loop against a reference implementation on 1,286 inputs, including short final reads and buffers at the end of a segment. The results matched and the stack and saved registers were restored.
+
+### CPU work and reads
+
+I repeated the earlier 735 KiB QEMU test. Each row gives medians from three boots. The work columns use millions of weighted instructions. The File sector count extends through the capture, beyond the popup work interval. Each run drew the menu bar once and produced the [same menu](images/p7menu.png).
+
+| Network / page limit | Build | Work to Document1 | Sectors to Document1 | Popup work | File sectors |
+| --- | --- | ---: | ---: | ---: | ---: |
+| On / 13 | G60 | 64.13 | 2,832 | 2.67 | 114 |
+| On / 13 | G81 | 53.44 | 2,698 | 1.68 | 100 |
+| On / 13 | G86 | 50.62 | 2,620 | 1.81 | 174 |
+| Stopped / 32 | G60 | 51.79 | 1,848 | 2.68 | 100 |
+| Stopped / 32 | G81 | 45.30 | 1,758 | 1.38 | 34 |
+| Stopped / 32 | G86 | 44.13 | 1,758 | 1.29 | 34 |
+
+At 32 pages G81 and G86 read the same number of sectors. G86 needed about 3% less startup work and 6% less popup work. At 13 pages G86 reached Document1 with less work, yet File cost 74 more sectors than G81. I can’t infer the time saved on the PPC512 from these counters.
+
+### What happened while typing?
+
+I measured 512-byte sectors on three separate save and reopen pairs per row. Each pair used a fresh guest, saved a line and reopened it on the next boot. The first three letters are part of the save session. I checked the reopened pixels and all 1,709 bytes in each document.
+
+| Network / page limit | Build | First three letters | Whole save session | Whole reopen session |
+| --- | --- | ---: | ---: | ---: |
+| On / 13 | G60 | 304 | 7,066 | 6,172 |
+| On / 13 | G80 | 474 | 6,686 | 5,520 |
+| On / 13 | G81 | 412 | 6,606 | 5,664 |
+| On / 13 | G86 | 474 | 6,708 | 5,442 |
+| Stopped / 32 | G60 | 76 | 3,056 | 2,962 |
+| Stopped / 32 | G80 | 56 | 2,882 | 2,786 |
+| Stopped / 32 | G81 | 56 | 2,900 | 2,786 |
+| Stopped / 32 | G86 | 56 | 2,890 | 2,786 |
+
+With both services running, G86 took 56% more reads than G60 for the first three letters. That matters on a machine where every key can feel slow. **The largest drop came from freeing memory for more pages.** Changing both the network state and page limit on G86 cut the first three letters from 474 reads to 56. I checked the guest process list before stopping networking, while it was stopped and after restarting it.
+
+I extended one pair each for G80, G81 and G86 at 13 pages and for G80 and G86 at 32 pages. On a third boot I corrected a typo with Backspace and saved again. On a fourth I reopened the [corrected line](images/p7edit.png). All five final screens matched and the 2,048-byte files survived the last reboot byte for byte.
+
+### Does the faster check still reject a damaged bank?
+
+I changed one byte away from the relocation sites in a disposable copy of W16’s own loader bank. I ran the independent seven-segment test with that copy and then with the clean one on the same QEMU boot. I repeated the experiment on a second boot.
+
+![ELKS console showing W16 rejecting bank 14 at stage 4 and the clean control exiting with status zero](images/p9bank.png)
+
+Both times the checksum check rejected the bank at stage 4. Both clean runs passed. I also checked the exact return codes and failure stages for the [eight launches](#what-happens-after-a-failed-load) that followed on each boot.
+
+The outer W16 error says “out of memory” even though I deliberately triggered a checksum mismatch. That misleading diagnostic is separate from the Word dialog in the data address experiment.
