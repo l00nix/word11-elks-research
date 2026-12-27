@@ -4,11 +4,12 @@ Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or
 
 **[Phase 8 · Real-mode memory and disk reads](phase8.md)**
 
-I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In QEMU I tested [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) and measured the cost in network services and free kernel heap. With an intermediate configuration, [median reads fell 37% from the File menu to the reopened document and 25% over the whole session](phase8.md#where-the-reads-went-when-i-reopened-the-file). [How to check the buffer counts](phase8.md#checking-the-counts).
+I timed G43 on the physical PPC512. Word took about **3 min 21 s** to reach Document1 and **21 s** to open File. I counted 16 draws of the menu bar. In QEMU the [menu fix brought that down to one](phase8.md#how-much-work-does-opening-file-take) and cut estimated CPU work inside the popup operation by 45%. A physical timing of the new build is still pending.
 
-In a separate 4 MiB QEMU guest, [256 KiB of XMS buffers let me open File without a disk read](phase8.md#what-extended-memory-changes). Larger buffers increased CPU work. I also [batched W16 relocation records](phase8.md#a-separate-test-in-the-elks-executable-loader) in a private guest kernel.
-
-I [saved and reopened the test line without rebooting](phase8.md#can-i-get-back-to-the-shell) in the 735 KiB guest, returned to the shell twice and restarted the network services. In a separate [32-page test with networking temporarily stopped](phase8.md#how-many-pages-can-i-use), reads fell 75% for the first three letters and 52% for the whole reopen session compared with 13 pages and networking active. The physical save and reopen test is pending.
+- [Greg’s smaller kernel settings](phase8.md#how-small-can-the-kernel-tables-go) · [Keeping Telnet and FTP](phase8.md#keeping-the-network-services) · [Counting buffer hits](phase8.md#checking-the-counts)
+- [Stopping networking temporarily and raising the page limit](phase8.md#how-many-pages-can-i-use) cut reads 75% for the first three letters and 52% for a whole reopen session in the 735 KiB guest.
+- [Returning to the same shell](phase8.md#can-i-get-back-to-the-shell) · [Four boots with the offline HP filesystem](phase8.md#a-low-memory-check-using-the-hp-disk)
+- [XMS buffers on a 4 MiB guest](phase8.md#what-extended-memory-changes) · [Reading relocation records in batches](phase8.md#a-separate-test-in-the-elks-executable-loader)
 
 **[Phase 7 · Improving PPC512 performance](phase7.md)**
 

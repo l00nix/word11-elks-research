@@ -14,6 +14,34 @@ I counted **16 left-to-right draws of the menu bar** in about 15 seconds, includ
 
 G43 logged 176 demand loads, 2,160 lookups and 26 adjustments. The heap checks passed and Word exited with code 0. Opening a menu is still too slow for practical work.
 
+## How much work does opening File take?
+
+A screenshot can arrive well after the menu is drawn. In three G60 runs at 13 pages I checked the screen as soon as I could after Alt+F, then again after a 120 ms host delay. Each time the first matching screen came after 98 sector reads. I counted another 16 reads and 213 to 222 calls to the ELKS `select` system call before the second capture. The pixels stayed identical.
+
+I added an optional measurement to the [QEMU counter](probe/count.c). I started counting at entry to W16’s `open_popup` and stopped when `draw_popup` returned to `menu_event`. The interval includes guest activity in Word, W16, Nano-X and ELKS. It excludes earlier key handling and can miss painting Nano-X completes later.
+
+I used saved settings, the usual PPC kernel tables and both network services. Each row covers three fresh QEMU boots. The work estimate is in millions of weighted guest instructions. All 15 runs reached [the same File menu](images/p7menu.png) and exited with code 0.
+
+| W16 | Graphics server | Page limit | Bar draws | Median work | Range |
+| --- | --- | ---: | ---: | ---: | ---: |
+| G43 | Original | 14 | 16 | 6.12 | 6.11–6.12 |
+| G46 | NX49 | 13 | 16 | 4.90 | 4.88–4.92 |
+| G60 | NX49 | 13 | 1 | 2.67 | 2.66–2.69 |
+| G75 | NX49 | 13 | 1 | 2.41 | 2.40–2.43 |
+| G76 | NX49 | 13 | 1 | 2.88 | 2.47–2.88 |
+
+**G46 to G60 isolates the [menu change](w16/README.md#optional-menu-repaint-experiment).** I measured 45% less work between the two W16 calls. The [earlier 29% figure](phase7.md#one-menu-bar-draw-instead-of-sixteen) used a wider interval ending at a screen capture. Neither estimate tells me how many seconds I’ll save on the Amstrad.
+
+### Repeating the measurement
+
+1. Build [count.c](probe/count.c) for QEMU plugin API 7 with `-DCOUNT_MARKS`. Use one virtual CPU and a fresh working directory. The default build still creates only `tb.bin`.
+2. Pause the guest after startup. Verify that the last of the 13 native unsigned 64-bit integers in `marks.bin` is positive. The first 12 should still be zero.
+3. Using your own loaded addresses, write four distinct, nonzero translated block starts below 1 MiB into slots 0–3. I used `open_popup`, `menu_draw_bar`, `draw_popup` and the return site in `menu_event`. I checked that the far call there targeted the loaded `draw_popup`. Arm the counter only once, with the guest stopped.
+4. Save the starting counters. Resume, press Alt+F and pause again once the menu is visible. Slots 4–7 give the cumulative work just before each first entry and 8–11 give the last. Subtract slot 4 from slot 7. Check that the three boundary blocks each ran once and use the change in the bar block’s entry count in `tb.bin` for the redraws.
+5. At each stop I checked that slot 12 equalled the sum of the block weights in `tb.bin`. I rejected missing or out-of-order marks and checked the screenshot, heap and exit status separately. Keep the local traces private.
+
+I tested repeated visits, unrelated blocks, visits before arming and the upper address boundary with sanitizers. On my host the default build generated identical assembly before and after this change.
+
 ## How small can the kernel tables go?
 
 I tried [Greg’s settings](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20778192) and followed his [advice to focus on real mode](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20782017). I left the Amstrad’s boot options alone. These are **QEMU** runs on a copy of the [735 KiB setup](phase5.md#can-networking-stay-up-at-735-kib), using the same real-mode ELKS kernel, G60, NX49, a 13-page limit and saved Word settings.
