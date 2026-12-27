@@ -43,3 +43,37 @@ The first version stopped twice during protected-mode cleanup after printing the
 Simply ignoring the self-loading flag would leave W16 without those ordinary relocation records. The last row is a comparison build. I cannot assume that its tables apply to a user’s own executable.
 
 The two questions are separate. W16 can give each segment it manages an independent allocation. In the current real-mode run, Word’s startup routine asks for two blocks for five preloaded code segments. Before changing their placement I need to account for how that routine locates the individual segments.
+
+### Do the loaded bytes actually differ?
+
+I compared the retail file with the two placements of every deferred segment from my earlier loader-only QEMU run. I applied W16’s ordinary adjustments to exported function entries before comparing. Both placements agreed on all 192 segments.
+
+- All 77 segments without the relocation flag matched the ordinary read.
+- All 115 marked for relocation differed. For example, segment 12 would have a zero count in the ordinary reader, yet 53 of its 3,010 bytes differed. Segment 7 matched across all 5,658 bytes. Neither example needed an exported entry adjustment.
+
+This comparison establishes that a simple read misses work. It does not identify the meaning of each changed byte. The [earlier research build comparison](phase4.md) and the retail test use different inputs.
+
+## How does the retail startup routine choose a path?
+
+I repeated the first loader callback in a private 16-bit instruction model. I varied the value W16 supplies for the direct import of `__AHINCR` and changed the later lookup values for `__AHINCR` and `__AHSHIFT` independently. I used three memory layouts and recorded 36 runs in total. The CPU stayed in the same mode throughout. I left the file unchanged.
+
+| Direct import | Runs | Instructions in the loader | Allocation requests | File reads | Resident segments on return |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4096 | 12 | 39,405 | 197 | 3 | 7 |
+| 8 | 24 | 42 | 0 | 0 | 1 |
+
+At 8 the routine looked up KERNEL ordinal 170. [Wine’s Win16 export table](https://github.com/wine-mirror/wine/blob/master/dlls/krnl386.exe16/krnl386.exe16.spec#L171) identifies it as `AllocCStoDSAlias`. I tried both a simulated address and a failed lookup. In both cases the startup callback returned without calling the function. Only the original loader segment was marked resident. This would fail my current W16 startup checks.
+
+Changing the direct import alone selected the short path. I saw no CPU mode query in the instructions traced during this callback. The result points to a Win16 selector service and gives me no evidence that this path requires 32-bit execution. The trace ends at the first callback return. It does not establish what happens in a complete protected-mode session.
+
+## Where W16 still assumes real mode
+
+| Area in my G60 build | What I found | What I need to test |
+| --- | --- | --- |
+| Deferred code | W16 already allocates each page separately. It can round the segment up to an odd value and undo the adjustment when freeing it. | Keep the exact returned selector and store bookkeeping separately. |
+| Preloads | Two allocations cover five code segments. I release the three movable ones together after startup. The loader uses metadata immediately before the groups. | Separate the allocation model from the grouped layout before splitting these blocks. |
+| Global memory | Handle calculations use odd and even segment values. | Resolve handles through a table and free by the original owner. |
+| Executable code | The entry gates and W16’s reloadable code banks need executable memory. Some routines also write through CS. | Check how the protected-mode implementation supplies executable selectors and writable aliases. |
+| System calls | The real-mode path installs interrupt handlers and reads the interrupt vector table. | Check the protected-mode routing separately. |
+
+I’ll keep the existing protected-mode guard on this build. The independent allocation test ran under both ELKS kernels. Word on the PPC512 still runs in real mode.
