@@ -25,11 +25,15 @@ I submitted these changes to [astrobleem/elks-w16](https://github.com/astrobleem
 - [#4 · Smaller code banks](https://github.com/astrobleem/elks-w16/pull/4) splits infrequently used W16 code into five banks so less code needs to be in memory at once.
 - [#5 · Demand loading](https://github.com/astrobleem/elks-w16/pull/5) adds experimental support for self-loading Windows 2.x programs behind `W16_SELFLOAD=1`, disabled by default.
 
-The video shows an earlier version of the code in #5. In the [Phase 9 prototype](phase9.md#w16-chooses-the-startup-segments), Word’s own routine still read and relocated individual segments. In #5, W16 reads the relocation tables itself, loads code on first use and discards idle segments when memory runs short. Drawing faults remain, and I haven’t tested printing or spelling.
+The video shows an earlier version of the code in #5. In the [Phase 9 prototype](phase9.md#w16-chooses-the-startup-segments), Word’s own routine still read and relocated individual segments. In #5, [W16 reads the relocation tables itself](phase10.md#where-are-the-relocation-records), loads code on first use and discards idle segments when memory runs short. Drawing faults remain, and I haven’t tested printing or spelling.
 
 ## Research log
 
 This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
+
+**[Phase 10 · A loader inside W16 and what became pull request #5](phase10.md)**
+
+W16 now [reads Word’s own relocation tables](phase10.md#where-are-the-relocation-records) without running Word’s loader. I list the [step times from the video](phase10.md#how-long-did-the-steps-in-the-video-take) and the drawing faults I saw. In QEMU, Word loaded [46 different segments 546 times](phase10.md#why-is-it-still-slow) before the document was ready. Upper memory needs [a recent ELKS kernel](phase10.md#what-else-did-word-need-at-640200).
 
 **[Phase 9 · PPC512 performance and segment arithmetic](phase9.md)**
 
