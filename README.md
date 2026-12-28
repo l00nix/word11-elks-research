@@ -1,6 +1,35 @@
 # Word for Windows 1.1a on ELKS
 
-Can a 1991 word processor open, edit and save a document on an Amstrad PPC512 or HP 200LX under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16)? This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
+**Development is paused for now.** I got the original Word for Windows 1.1a executable running on my Amstrad PPC512 under [ELKS](https://github.com/ghaerr/elks) and [W16](https://github.com/astrobleem/elks-w16). I typed “Test one small fox”, saved it as `TEST.DOC` and exited Word with status 0.
+
+**[Watch the PPC512 demonstration on YouTube](https://www.youtube.com/watch?v=INOiu3XwW8I)** · [Typing at 2:02](https://www.youtube.com/watch?v=INOiu3XwW8I&t=122s) · [Saving at 4:04](https://www.youtube.com/watch?v=INOiu3XwW8I&t=244s) · [ELKS discussion #2855](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20833585)
+
+## Final findings
+
+The recording covers **9 minutes 2 seconds** from the launch command through the return to the ELKS login prompt. I shortened 25 waits to make the 5:04 video. The clock below the screen shows the original elapsed time, and the yellow indicator shows when playback speeds up.
+
+My PPC512 had a PicoMEM 2.0, giving it 640 KB of conventional memory plus 64 KB of upper memory. Even with that extra memory, I spent much of the session waiting for Word to load or redraw the screen. Based on this run, I don’t think Word is practical for everyday use at the moment on an 8088/8086 IBM PC/XT-class machine with 512 or 640 KB of RAM.
+
+- **PPC512.** In [earlier timed runs](phase9.md#g60-on-the-physical-ppc512), startup fell from 3:21 to 2:36 and opening File from 21 seconds to about 9. The menu bar redrew once instead of 16 times. In the later video, Word displayed `TEST.DOC` in the title bar after saving. I haven’t verified reopening it on the PPC512.
+- **QEMU.** I [reopened a saved document after a reboot](phase5.md#did-the-edit-survive-the-fourth-boot) and verified that the edit survived. [Longer documents exposed scrolling problems](phase7.md#the-longer-document-still-scrolls-incorrectly).
+- **HP 200LX.** [Demand loading worked](phase6.md#demand-loading-on-the-hp-200lx) in a small test program. Keyboard input and recovery of the shell prompt remained unresolved. I didn’t verify Word on the physical palmtop.
+
+If I pick this up again, I’d start with a faster machine with more RAM and revisit native Win16 execution as W16’s protected-mode support develops. So far I’ve tested Word in real mode only.
+
+## Four pull requests for W16
+
+I submitted these changes to [astrobleem/elks-w16](https://github.com/astrobleem/elks-w16/pulls).
+
+- [#2 · CGA graphics](https://github.com/astrobleem/elks-w16/pull/2) adds the option to build Nano-X with dynamic clipping regions.
+- [#3 · Runtime and build fixes](https://github.com/astrobleem/elks-w16/pull/3) corrects character order, `-u` entry lookup and the native overlay build with regions enabled.
+- [#4 · Smaller code banks](https://github.com/astrobleem/elks-w16/pull/4) splits infrequently used W16 code into five banks so less code needs to be in memory at once.
+- [#5 · Demand loading](https://github.com/astrobleem/elks-w16/pull/5) adds experimental support for self-loading Windows 2.x programs behind `W16_SELFLOAD=1`, disabled by default.
+
+The video shows an earlier version of the code in #5. In the [Phase 9 prototype](phase9.md#w16-chooses-the-startup-segments), Word’s own routine still read and relocated individual segments. In #5, W16 reads the relocation tables itself, loads code on first use and discards idle segments when memory runs short. Drawing faults remain, and I haven’t tested printing or spelling.
+
+## Research log
+
+This independent, AI-assisted research log records the experiments, including failures. The project began with [toncho11's suggestion in the ELKS discussion](https://github.com/ghaerr/elks/discussions/2855#discussioncomment-20731612).
 
 **[Phase 9 · PPC512 performance and segment arithmetic](phase9.md)**
 
@@ -50,9 +79,9 @@ On a copy of the PPC disk in **QEMU**, G43 reduced estimated CPU work through Do
 
 I used a private 269,278-byte W16 build and [kept a reduced shell running](phase4.md#can-word-return-to-the-console). The [normal test launcher](phase4.md#four-boots-at-620-kib) completed one of three trials at the same memory limit. I also found [a failure on the ordinary loading path](phase4.md#checking-both-loading-paths-again). A separate [second launch without rebooting](phase4.md#removing-extended-ram-from-the-test) failed on exit in the 1 MiB guest.
 
-You can [build and inspect my five-segment test](phase4.md#build-the-five-segment-test-without-word) without Word. Running the self-loading test and reproducing the retail trials require an unpublished W16 build.
+You can [build and inspect my five-segment test](phase4.md#build-the-five-segment-test-without-word) without Word. I used a private W16 build for the self-loading test and the Phase 4 retail trials.
 
-The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. Saving and reopening on physical hardware remain unverified.
+The [published W16 revision 107](w16/README.md) rejects this executable. [Phase 3](compatibility.md) explains the custom loader, a dropped character and the repeat test. No Word software is hosted here. See the [final findings](#final-findings) for the later physical hardware results.
 
 ## Earlier source-build and hardware tests
 
@@ -62,7 +91,7 @@ The earlier QEMU results in this table use the 906,256-byte build from the Compu
 | --- | --- | --- |
 | QEMU, conventional memory | [Save and reopen at 636 and 639 KiB](native.md#experiment-43-four-document-tests-on-revision-95), [fresh save and reopen at 612 KiB](native.md#experiment-59-what-does-the-missing-file-alert-mean) | [Memory placement](native.md#experiment-53-is-630-kib-enough) and [kernel settings](native.md#experiment-60-buffers-and-kernel-tables) |
 | QEMU, kernel in high memory | Revision 71 completed edit, save, exit, reboot, reopen and exit | Longer documents and repeated edits |
-| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512), [retail Document1, File menu and exit 0](phase6.md#word-on-the-physical-ppc512) | [Retail Word performance](phase6.md#word-on-the-physical-ppc512) and document persistence |
+| [Physical PPC512](native.md#experiment-21-amstrad-ppc512) | Five loader checks, [demand loading and nested calls](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) and [a graphical keyboard test](native.md#experiment-45-keyboard-input-on-the-physical-ppc512), [retail Document1 and File menu](phase6.md#word-on-the-physical-ppc512), [typing, saving and exit 0](#final-findings) | Reopen the saved file on the PPC512 and verify its contents |
 | HP 200LX | [Headless demand loading and nested calls](phase6.md#demand-loading-on-the-hp-200lx), [console capture](images/p6hptiny.png) | [Complete keyboard sequence and prompt recovery](phase6.md#keyboard-on-the-physical-hp-200lx), then Word |
 
 [Revision 107 W16 patch](w16/README.md) · [CGA pattern comparison](native.md#how-to-see-the-difference) · [25 missing imports in revision 92 for the reference build](native.md#which-calls-still-stop) · [Checking which code can be released](native.md#experiment-37-which-code-can-w16-release) · [Remaining hardware and installation plan](#hardware-and-installation-plan)
@@ -247,9 +276,11 @@ With the 512 KiB BIOS limit, even `exec w16 bank.exe` failed to connect to Nano-
 
 ## Hardware and installation plan
 
-| Target | First check | Success criterion |
+The tests below record where I stopped. The private EPT installation experiment is on hold.
+
+| Target | Checks and prerequisites | Remaining test |
 | --- | --- | --- |
-| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [physical menu-key test](phase5.md#physical-ppc512-menu-key-check) passed on repeat with `Ffs+` and exit 0. | Measure delays after opening Word and verify save and reopen. |
+| Amstrad PPC512 with PicoMEM | 412 KiB free during preflight. The Nano-X keyboard test displayed `ab3` and exited with code 0. A [separate headless probe](phase5.md#nested-calls-and-repeated-loads-on-the-ppc512) passed nested calls. The [physical menu-key test](phase5.md#physical-ppc512-menu-key-check) passed on repeat with `Ffs+` and exit 0. | Reopen `TEST.DOC` after a reboot and compare the text with the [recorded run](#final-findings). |
 | HP 200LX | The input window appeared and the character count check failed. The [published kernel configuration](https://github.com/l00nix/elks-on-hp200lx/blob/175418de208c356711eae7e6e58aadea6e2b930c/configs/hp200lx_newton.config) enables the NE and medium-model loaders but lacks direct console and scancode input used in [W16's CGA build](https://github.com/astrobleem/elks-w16/blob/v0.1.2/docs/build.md). | Keep the shell alive and verify input and exit on the offline image. |
 | Private EPT experiment | Only after direct hardware tests. Keep the Word build local and use independently written installation logic or a harmless fixture for any shared package test. | Verify install, launch and removal without disturbing existing W16 files or documents. |
 

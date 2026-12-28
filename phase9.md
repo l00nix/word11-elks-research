@@ -1,6 +1,6 @@
 # Phase 9 · PPC512 performance and segment arithmetic
 
-[Research log](README.md) · [Physical timing and QEMU baseline](phase8.md)
+[Research log](README.md) · [Physical timing and QEMU baseline](phase8.md) · [Final findings and PPC512 video](README.md#final-findings)
 
 ## What happens if I add 8 to a segment?
 
