@@ -73,7 +73,7 @@ I only tried the 1,024 KiB setting. Phase 8 found that 256 KiB saved almost as m
 
 ## Did the pull request version still work?
 
-I rebuilt the changes on W16 master at `8ae6b95` and split them into [four pull requests](README.md#four-pull-requests-for-w16).
+I rebuilt the changes on W16 master at `8ae6b95` and split them into [four pull requests](README.md#five-pull-requests-for-w16), #2 to #5.
 
 - `make test` passes on #3, #4 and #5. #2 only changes a build script.
 - Six of W16’s small test programs ran in QEMU with the #3 and #4 builds and exited with code 0.
@@ -101,9 +101,9 @@ Run it as `w16 -u winword.exe` with your own copy of Word. `-u` is needed becaus
 
 ## What would I try next?
 
-These are ideas. None of them is finished or tested.
+Development is paused. These are ideas for later.
 
-1. Bring the [menu repaint fix](phase9.md#can-i-reproduce-the-redraws-on-current-w16-without-word) over to W16. It is not in any of the four pull requests, and the [published patch](w16/menu.patch) does not apply to them directly.
+1. Time #5 on the PPC512 together with the [menu repaint fix](phase9.md#can-i-reproduce-the-redraws-on-current-w16-without-word), which is now [pull request #6](https://github.com/astrobleem/elks-w16/pull/6). I have only run the two together in QEMU.
 2. Keep a copy of the pixels under menus and dialogs, so Word doesn’t have to repaint them.
 3. Keep Word’s segments in expanded memory on cards that have it, instead of reading them again.
 4. Time #5 and G60 on the PPC512 with the same saved settings and network state.

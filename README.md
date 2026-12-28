@@ -16,7 +16,7 @@ My PPC512 had a PicoMEM 2.0, giving it 640 KB of conventional memory plus 64 KB 
 
 If I pick this up again, I’d start with a faster machine with more RAM and revisit native Win16 execution as W16’s protected-mode support develops. So far I’ve tested Word in real mode only.
 
-## Four pull requests for W16
+## Five pull requests for W16
 
 I submitted these changes to [astrobleem/elks-w16](https://github.com/astrobleem/elks-w16/pulls).
 
@@ -24,6 +24,7 @@ I submitted these changes to [astrobleem/elks-w16](https://github.com/astrobleem
 - [#3 · Runtime and build fixes](https://github.com/astrobleem/elks-w16/pull/3) corrects character order, `-u` entry lookup and the native overlay build with regions enabled.
 - [#4 · Smaller code banks](https://github.com/astrobleem/elks-w16/pull/4) splits infrequently used W16 code into five banks so less code needs to be in memory at once.
 - [#5 · Demand loading](https://github.com/astrobleem/elks-w16/pull/5) adds experimental support for self-loading Windows 2.x programs behind `W16_SELFLOAD=1`, disabled by default.
+- [#6 · Menu bar repaints](https://github.com/astrobleem/elks-w16/pull/6) skips redrawing the menu bar when a program changes an item in a closed submenu. It is my [menu repaint fix](phase9.md#can-i-reproduce-the-redraws-on-current-w16-without-word) for current W16 and doesn’t depend on Word.
 
 The video shows an earlier version of the code in #5. In the [Phase 9 prototype](phase9.md#w16-chooses-the-startup-segments), Word’s own routine still read and relocated individual segments. In #5, [W16 reads the relocation tables itself](phase10.md#where-are-the-relocation-records), loads code on first use and discards idle segments when memory runs short. Drawing faults remain, and I haven’t tested printing or spelling.
 
